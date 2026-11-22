@@ -119,6 +119,7 @@ jobs:
           python scripts/patch-switch-tip.py
           python scripts/patch-bee-swamp.py
           python scripts/patch-shower-convert.py
+          python scripts/patch-continue-gems.py
           python scripts/android-setup.py
 
       - name: Build debug APK (Google test ads, safe to play on your own phone)
