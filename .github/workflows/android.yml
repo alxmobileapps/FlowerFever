@@ -114,6 +114,7 @@ jobs:
           python scripts/patch-diag-regions.py
           python scripts/patch-plant-all.py
           python scripts/patch-no-scroll.py
+          python scripts/patch-switch-tip.py
           python scripts/android-setup.py
 
       - name: Build debug APK (Google test ads, safe to play on your own phone)
