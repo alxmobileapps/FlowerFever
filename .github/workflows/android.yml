@@ -118,6 +118,7 @@ jobs:
           python scripts/patch-no-scroll.py
           python scripts/patch-switch-tip.py
           python scripts/patch-bee-swamp.py
+          python scripts/patch-shower-convert.py
           python scripts/android-setup.py
 
       - name: Build debug APK (Google test ads, safe to play on your own phone)
