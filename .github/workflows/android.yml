@@ -99,6 +99,8 @@ jobs:
           python scripts/patch-ad-levels.py
           python scripts/patch-level16-heart.py
           python scripts/patch-showcase-levels.py
+          python scripts/patch-new-shapes.py
+          python scripts/patch-hive-edges.py
           python scripts/patch-goals-swamp.py
           python scripts/patch-combo-shower-fx.py
           python scripts/patch-lift-overlay.py
