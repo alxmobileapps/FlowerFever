@@ -123,6 +123,7 @@ jobs:
           python scripts/patch-pano-resume.py
           python scripts/patch-boot-cover.py
           python scripts/patch-idle-draw.py
+          python scripts/patch-win-revamp.py
           python scripts/android-setup.py
 
       - name: Build debug APK (Google test ads, safe to play on your own phone)
