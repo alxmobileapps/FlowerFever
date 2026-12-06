@@ -360,10 +360,11 @@
     };
   }
 
-  /* ---------- Bouquet pictures: save or share (Messenger, Facebook…) through the phone's share menu ---------- */
-  // No photo-library permission (Google Play photo/video permissions policy): "Save" opens the share menu,
-  // where the person can pick Photos, Drive, Files and so on.
-  const FSys = P('Filesystem'), Shr = P('Share');
+  /* ---------- Bouquet pictures: save to the Gallery, or share (Messenger, Facebook…) through the share menu ---------- */
+  // "Save" puts the picture straight into a "Flower Fever" album in the Gallery. It is saved in the app's own media
+  // folder, so no photo permission is needed (Google Play photo/video permissions policy). If that fails, the share
+  // menu opens instead, where the person can pick Photos, Drive, Files and so on.
+  const FSys = P('Filesystem'), Shr = P('Share'), Med = P('Media');
   if (FSys && Shr) {
     const toCache = async (dataUrl, name) => {
       const r = await FSys.writeFile({ path: name, data: dataUrl.split(',')[1], directory: 'CACHE' });
@@ -371,6 +372,14 @@
     };
     window.FlowerFeverShare = {
       async save(dataUrl, name) {
+        if (Med) {
+          try {
+            const { path } = await Med.getAlbumsPath(), dir = path + '/Flower Fever';
+            try { await Med.createAlbum({ name: 'Flower Fever' }); } catch (e) { /* already there */ }
+            await Med.savePhoto({ path: dataUrl, albumIdentifier: dir, fileName: name.replace(/\.png$/, '') + '_' + Date.now() });
+            return true;
+          } catch (e) { log('save photo', e); }
+        }
         const uri = await toCache(dataUrl, name);
         try { await Shr.share({ title: 'Save picture', files: [uri], dialogTitle: 'Save your picture' }); return true; } catch (e) { return false; }
       },
