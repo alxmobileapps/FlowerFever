@@ -125,6 +125,7 @@ jobs:
           python scripts/patch-idle-draw.py
           python scripts/patch-win-revamp.py
           python scripts/patch-water-third.py
+          python scripts/patch-challenge-next.py
           python scripts/android-setup.py
 
       - name: Build debug APK (Google test ads, safe to play on your own phone)
