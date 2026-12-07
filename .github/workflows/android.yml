@@ -113,6 +113,7 @@ jobs:
           python scripts/patch-tablet-board.py
           python scripts/patch-friends-scroll.py
           python scripts/patch-audio-resume.py
+          python scripts/patch-audio-rebuild.py
           python scripts/patch-diag-regions.py
           python scripts/patch-plant-all.py
           python scripts/patch-no-scroll.py
