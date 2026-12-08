@@ -217,7 +217,7 @@ async function socWater(pid, name) {
   return { ok: true, got };
 }
 // coin gifts start once the player has planted their first flower (so new players don't give away their starting coins)
-const gardenStarted = () => { const f = save.farm; return !!(f && (f.tut || [...(f.beds || []), ...Object.values(f.areas || {})].some(s => (s.plots || []).some(Boolean)))); };
+const gardenStarted = () => { const f = save.farm; return !!(f && (f.tut || f.xp > 0 || [...(f.beds || []), ...Object.values(f.areas || {})].some(s => (s.plots || []).some(Boolean)))); };   // xp: has picked flowers before, even if the garden is empty right now
 const GIFT_LOCKED = "Plant your first flower in My Garden first. Then you can send coin gifts to friends.";
 async function socGift(pid, name) {
   const S = SOC(); if (!S) return { msg: "Friends' gardens work in the Flower Fever app." };
