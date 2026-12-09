@@ -116,7 +116,6 @@ jobs:
           python scripts/patch-audio-rebuild.py
           python scripts/patch-voice-count.py
           python scripts/patch-shuffle-good.py
-          python scripts/patch-gems-first.py
           python scripts/patch-diag-regions.py
           python scripts/patch-plant-all.py
           python scripts/patch-no-scroll.py
@@ -130,6 +129,7 @@ jobs:
           python scripts/patch-win-revamp.py
           python scripts/patch-water-third.py
           python scripts/patch-challenge-next.py
+          python scripts/patch-gems-first.py
           python scripts/android-setup.py
 
       - name: Build debug APK (Google test ads, safe to play on your own phone)
