@@ -115,6 +115,7 @@ jobs:
           python scripts/patch-audio-resume.py
           python scripts/patch-audio-rebuild.py
           python scripts/patch-voice-count.py
+          python scripts/patch-shuffle-good.py
           python scripts/patch-diag-regions.py
           python scripts/patch-plant-all.py
           python scripts/patch-no-scroll.py
