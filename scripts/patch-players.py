@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """See other players: friends and other people playing Flower Fever.
 
+- Home: the Profile button shows the player's name once they have one.
 - Your name: after Level 10 every player picks a name once (no skip). If they signed in with Google or Apple,
   their first name is already filled in; they just tap OK (or type another name). Rude names are refused.
 - Level map: small round badges with a first letter show where your friends are (pink ring) and a few other
@@ -58,6 +59,10 @@ rep("<span>Friends' Gardens</span><em class=\"h3new\">",
 rep('{ const nf = el.querySelector("#nFriends"); if (nf) nf.onclick = () => showFriends(back); }',
     '{ const nf = el.querySelector("#nFriends"); if (nf) nf.onclick = () => showFriends(back); homeNow(el); }')
 
+# --- Home: the Profile button shows the player's name -------------------------------------------------------
+rep('<button class="h3pill" id="hProfile"><span class="h3av"><img alt="" src="${SPRITE_SRC[av] || flowerIcon(av)}"></span>Profile</button>',
+    '<button class="h3pill" id="hProfile"><span class="h3av"><img alt="" src="${SPRITE_SRC[av] || flowerIcon(av)}"></span><span class="h3nm">${socEsc(profName())}</span></button>')
+
 # --- Level map: friends and players near your level ----------------------------------------------------------
 rep('  const sc = el.querySelector(".mscroll"), pgs = [...el.querySelectorAll(".mpage")], jump = el.querySelector(".mnav.jump");',
     '  const sc = el.querySelector(".mscroll"), pgs = [...el.querySelectorAll(".mpage")], jump = el.querySelector(".mnav.jump");\n  mapPlayers(el, onClose);   // PLAYERS_PATCH')
@@ -98,15 +103,22 @@ async function homeNow(el) {
   const n = list.filter(x => Date.now() - x.at < NOW_MS).length + 1;   // + you
   t.textContent = n >= NOW_SHOW_MIN ? `🟢 ${n >= 100 ? "100+" : n} playing now` : "";   // real numbers only, and only once there are enough
 }
+// the name on the Home "Profile" button (until a name is picked it says Profile)
+function profName() { const n = String(save.nick || ""); return n && !/^Gardener [A-Z0-9]{4}$/.test(n) ? n : "Profile"; }
 // after Level 10: everyone picks a name once (first name from Google/Apple already filled in)
 function nameDue() { return !!(SOC() && booted && (save.unlocked || 1) > 10 && !save.nickOk); }
 function nameWindow(then) {
   socEnsure(); busy = true;
   const acc = (ACCT() && ACCT().user && ACCT().user.name) || "";
   const fn = firstName(acc).replace(/[<>&"]/g, "").slice(0, 16), mine = /^Gardener [A-Z0-9]{4}$/.test(save.nick || "") ? "" : (save.nick || "");
+  const signBox = ACCT() && !ACCT().user ? `<div class="nmsign">${acctBox(() => nameWindow(then))}</div>` : "";
   show(`<div class="ribbon">Your name</div><h2>What's your name?</h2><p>Friends and other players will see this name.</p>
     <input class="codein nickin" id="nmIn" maxlength="16" autocomplete="given-name" value="${socEsc(fn || mine)}" aria-label="Your name"><p class="llnote" id="nmMsg"></p>
-    <div class="btns"><button class="btn" id="nmOk">OK</button></div>`, el => {
+    <div class="btns"><button class="btn" id="nmOk">OK</button></div>${signBox}`, el => {
+    // sign in here: the first name from Google/Apple fills the box (and the progress is saved to the account)
+    const reopen = () => { if (nameDue()) nameWindow(then); else { hide(); busy = false; then(); } };
+    const g = el.querySelector("#aIn"); if (g) g.onclick = () => acctSignIn(reopen, "google");
+    const ap = el.querySelector("#aInApple"); if (ap) ap.onclick = () => acctSignIn(reopen, "apple");
     const inp = el.querySelector("#nmIn"), msg = el.querySelector("#nmMsg");
     const ok = () => { const v = inp.value.replace(/[<>&"]/g, "").replace(/\s+/g, " ").trim(), bad = nickProblem(v);
       if (bad) { msg.textContent = bad; return; }
@@ -165,6 +177,8 @@ function playerCard(mapEl, x, onClose) {
 }
 setInterval(() => { if (!document.hidden && SOC() && save.pid) socPublish(); }, 300000);   // keep "playing now" right while the game is open
 document.head.insertAdjacentHTML("beforeend", `<style>
+.h3nm{display:inline-block;max-width:6.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.nmsign{margin-top:10px}
 .h3now{display:block;font-size:.72em;font-weight:800;color:#2f8f4e;margin-top:1px}
 .h3now:empty{display:none}
 .plhide{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:800;font-size:.9em;margin:6px 0 2px;color:#6b3a4e}
