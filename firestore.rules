@@ -6,12 +6,15 @@ service cloud.firestore {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
 
-    // Player ID profiles: anyone in the game can look one up (nickname, levels, garden picture);
+    // Player ID profiles: anyone in the game can look one up (nickname, levels, garden picture), and the game
+    // lists the most recent ones (newest "at" first) for "playing now" and the level map; hide=true keeps a player
+    // off that list for people who aren't their friends (the game filters them out).
     // only the player who made it can change it. The document id is the Player ID, e.g. FF7K3Q9A.
     match /profiles/{pid} {
       function okProfile() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['uid', 'name', 'av', 'lv', 'stars', 'glv', 'g', 'at', 'ask'])
+        return d.keys().hasOnly(['uid', 'name', 'av', 'lv', 'stars', 'glv', 'g', 'at', 'ask', 'hide'])
+          && (!('hide' in d) || d.hide is bool)
           && (!('ask' in d) || (d.ask is map && d.ask.keys().hasOnly(['f', 'at']) && d.ask.f is string && d.ask.f.size() <= 40 && d.ask.at is number))
           && d.uid == request.auth.uid
           && d.name is string && d.name.size() >= 1 && d.name.size() <= 16
