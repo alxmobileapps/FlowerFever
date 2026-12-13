@@ -8,7 +8,7 @@
   Tap a badge: their name, level, garden level and when they last played, with Visit garden, Add friend,
   Report and Block. Other players only see a first name, never a photo.
 - Friends' Gardens: each friend shows "Playing now" or when they last played.
-- Home: the Friends' Gardens row shows how many players are playing now (real numbers only).
+- Home: the Friends' Gardens row shows how many players are playing now (real numbers only), once 50 or more are.
 - "Show me to other players" (on by default) in the Friends window. Turned off, you are not shown to people
   who are not your friends.
 - While the game is open, the profile is refreshed every 5 minutes so "playing now" is right.
@@ -63,7 +63,7 @@ rep('  const sc = el.querySelector(".mscroll"), pgs = [...el.querySelectorAll(".
     '  const sc = el.querySelector(".mscroll"), pgs = [...el.querySelectorAll(".mpage")], jump = el.querySelector(".mnav.jump");\n  mapPlayers(el, onClose);   // PLAYERS_PATCH')
 
 code = r"""/* ===== PLAYERS_PATCH: see friends and other players ===== */
-const NOW_MS = 10 * 60000;
+const NOW_MS = 10 * 60000, NOW_SHOW_MIN = 50;   // the Home line shows only when 50+ are playing now
 function seenTxt(at) {
   if (!at) return ""; const m = (Date.now() - at) / 60000;
   return m < 10 ? " · 🟢 Playing now" : m < 60 ? ` · played ${Math.max(1, Math.round(m))} min ago` : m < 1440 ? ` · played ${Math.round(m / 60)} h ago` : m < 2880 ? " · played yesterday" : "";
@@ -96,7 +96,7 @@ async function homeNow(el) {
   const t = el.querySelector("#plNow"); if (!t) return;
   const list = await playersNow(); if (!t.isConnected) return;
   const n = list.filter(x => Date.now() - x.at < NOW_MS).length + 1;   // + you
-  t.textContent = n > 1 ? `🟢 ${n >= 100 ? "100+" : n} playing now` : "";
+  t.textContent = n >= NOW_SHOW_MIN ? `🟢 ${n >= 100 ? "100+" : n} playing now` : "";   // real numbers only, and only once there are enough
 }
 // after Level 10: everyone picks a name once (first name from Google/Apple already filled in)
 function nameDue() { return !!(SOC() && booted && (save.unlocked || 1) > 10 && !save.nickOk); }
