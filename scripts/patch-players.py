@@ -2,8 +2,8 @@
 """See other players: friends and other people playing Flower Fever.
 
 - Home: the Profile button shows the player's name once they have one.
-- Your name: after Level 10 every player picks a name once (no skip). If they signed in with Google or Apple,
-  their first name is already filled in; they just tap OK (or type another name). Rude names are refused.
+- Your name: after Level 10 every player needs a name. Signed in with Google or Apple: their first name is used
+  by itself, no window. Not signed in: they pick a name once (no skip). Rude names are refused.
 - Level map: small round badges with a first letter show where your friends are (pink ring) and a few other
   players near your level (white ring). A green dot means they are playing now (last 10 minutes).
   Tap a badge: their name, level, garden level and when they last played, with Visit garden, Add friend,
@@ -106,7 +106,14 @@ async function homeNow(el) {
 // the name on the Home "Profile" button (until a name is picked it says Profile)
 function profName() { const n = String(save.nick || ""); return n && !/^Gardener [A-Z0-9]{4}$/.test(n) ? n : "Profile"; }
 // after Level 10: everyone picks a name once (first name from Google/Apple already filled in)
-function nameDue() { return !!(SOC() && booted && (save.unlocked || 1) > 10 && !save.nickOk); }
+function nameDue() { return !!(SOC() && booted && (save.unlocked || 1) > 10 && !save.nickOk && !autoName()); }
+// signed in with Google/Apple: their first name becomes the name, no window (unless the name isn't allowed)
+function autoName() {
+  if (save.nickOk) return true;
+  const A = ACCT(), fn = firstName(A && A.user && A.user.name).replace(/[<>&"]/g, "").slice(0, 16);
+  if (!fn || nickProblem(fn) || /^Gardener [A-Z0-9]{4}$/i.test(fn)) return false;
+  save.nick = fn; save.nickOk = 1; persist(); socPublish(true); track("nickname_first", { prefilled: 1, auto: 1 }); return true;
+}
 function nameWindow(then) {
   socEnsure(); busy = true;
   const acc = (ACCT() && ACCT().user && ACCT().user.name) || "";
@@ -116,7 +123,7 @@ function nameWindow(then) {
     <input class="codein nickin" id="nmIn" maxlength="16" autocomplete="given-name" value="${socEsc(fn || mine)}" aria-label="Your name"><p class="llnote" id="nmMsg"></p>
     <div class="btns"><button class="btn" id="nmOk">OK</button></div>${signBox}`, el => {
     // sign in here: the first name from Google/Apple fills the box (and the progress is saved to the account)
-    const reopen = () => { if (nameDue()) nameWindow(then); else { hide(); busy = false; then(); } };
+    const reopen = () => { if (nameDue()) nameWindow(then); else { hide(); busy = false; then(); } };   // signed in: the name is set by itself
     const g = el.querySelector("#aIn"); if (g) g.onclick = () => acctSignIn(reopen, "google");
     const ap = el.querySelector("#aInApple"); if (ap) ap.onclick = () => acctSignIn(reopen, "apple");
     const inp = el.querySelector("#nmIn"), msg = el.querySelector("#nmMsg");
