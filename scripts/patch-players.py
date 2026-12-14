@@ -4,7 +4,7 @@
 - Home: the Profile button shows the player's name once they have one.
 - Your name: after Level 10 every player needs a name. Signed in with Google or Apple: their first name is used
   by itself, no window. Not signed in: they pick a name once (no skip). Rude names are refused.
-- Level map: small round badges with a first letter show where your friends are (pink ring) and a few other
+- Level map (friends further ahead than the map shows sit on its last level with "↑ their level"): small round badges with a first letter show where your friends are (pink ring) and a few other
   players near your level (white ring). A green dot means they are playing now (last 10 minutes).
   Tap a badge: their name, level, garden level and when they last played, with Visit garden, Add friend,
   Report and Block. Other players only see a first name, never a photo.
@@ -147,13 +147,19 @@ async function mapPlayers(el, onClose) {
     .sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 5);
   const per = {};
   [...fr.filter(x => !isBlocked(x.p)), ...near].forEach(x => {
-    const i = Math.min(LEVELS.length - 1, Math.max(0, (x.lv || 1) - 1)), b = el.querySelector(`.mn[data-i="${i}"]`); if (!b) return;
+    let i = Math.min(LEVELS.length - 1, Math.max(0, (x.lv || 1) - 1)), b = el.querySelector(`.mn[data-i="${i}"]`), ahead = false;
+    if (!b) {   // further than the map shows yet: put them at the last level on the map, with their level number
+      const shown = [...el.querySelectorAll(".mn[data-i]")].map(n => +n.dataset.i), hi = Math.max(...shown);
+      if (!shown.length || i < hi) return;
+      i = hi; b = el.querySelector(`.mn[data-i="${hi}"]`); ahead = true;
+    }
     const k = per[i] = (per[i] || 0) + 1; if (k > 3) return;
     const d = document.createElement("button");
     d.className = "mpl" + (x.friend ? " fr" : "") + (Date.now() - (x.at || 0) < NOW_MS ? " on" : "");
     d.style.left = b.style.left; d.style.top = b.style.top; d.style.setProperty("--k", k - 1); d.dataset.p = x.p;
     if (parseFloat(b.style.top) < 12) d.classList.add("dn");   // near the top edge of a map page: show it under the level instead
     d.textContent = (firstName(x.name) || "?").charAt(0).toUpperCase();
+    if (ahead) { d.classList.add("ahead"); d.insertAdjacentHTML("beforeend", `<small>↑${x.lv}</small>`); }
     d.setAttribute("aria-label", `${x.friend ? x.name : firstName(x.name)}, level ${x.lv || 1}`);
     d.onclick = ev => { ev.stopPropagation(); playerCard(el, x, onClose); };
     b.parentElement.appendChild(d);
@@ -193,6 +199,7 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 .mpl{position:absolute;z-index:3;width:34px;height:34px;border-radius:50%;border:3px solid #fff;background:#8a6cd8;color:#fff;font-family:inherit;font-weight:900;font-size:17px;line-height:28px;
   text-align:center;padding:0;box-shadow:0 2px 6px rgba(0,0,0,.35);transform:translate(calc(-50% + 30px + var(--k) * 22px),calc(-50% - 28px))}
 .mpl.fr{border-color:#ff7fab;background:#e0457b}
+.mpl.ahead small{position:absolute;left:50%;top:100%;transform:translate(-50%,2px);background:#fff;color:#6b2147;border-radius:9px;padding:0 5px;font-size:11px;line-height:16px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 .mpl.dn{transform:translate(calc(-50% + 30px + var(--k) * 22px),calc(-50% + 28px))}
 .mpl.on::after{content:"";position:absolute;right:-3px;bottom:-3px;width:11px;height:11px;border-radius:50%;background:#2ecc5f;border:2px solid #fff}
 .plcard{position:absolute;inset:0;z-index:30;background:rgba(40,20,30,.45);display:flex;align-items:center;justify-content:center;padding:16px}
