@@ -138,11 +138,15 @@ const shareBonusToday = () => { const f = farm(); return f.shareDay !== new Date
 // nicknames: free text, but no rude words (English and Filipino), checked after undoing look-alike letters
 const NICK_BAD = ["fuck", "fuk", "fck", "shit", "bitch", "cunt", "asshole", "bastard", "whore", "slut", "nigg", "faggot", "retard", "rapist", "porn", "penis", "vagina", "boob", "puta", "putang", "tangina", "tanginamo", "gago", "ulol", "tarantado", "kantot", "kupal", "pakyu", "pakshet", "burat", "pokpok", "hindot", "punyeta", "pucha", "jakol", "bilat", "kingina", "inamo", "motherf", "dickhead", "pussy"];
 const NICK_BAD_WORD = ["sex", "dick", "cock", "tanga", "bobo", "titi", "puke", "suso", "tae", "leche", "shet", "inutil", "kiki", "nazi", "hitler", "kill", "die"];
+// 7 or more number-like characters in a row (0-9, and O o I l | that look like numbers; spaces, dashes, dots,
+// + and brackets between them don't break the row), with at least one real digit: looks like a phone number
+function looksLikePhone(t) { return (String(t).replace(/[\s\-.+()]/g, "").match(/[0-9OoIl|]{7,}/g) || []).some(r => /[0-9]/.test(r)); }
 function nickProblem(v) {
   const t = String(v || "").replace(/\s+/g, " ").trim();
   if (t.length < 2) return "Please use at least 2 letters.";
   if (t.length > 16) return "Please use 16 letters or fewer.";
   if (/https?:|www\.|\.com|@/i.test(t)) return "Please don't use links or emails in your name.";
+  if (looksLikePhone(t)) return "Please don't use your phone number. Type your name 🌷";   // phone numbers stay private
   const leet = t.toLowerCase().replace(/[4@]/g, "a").replace(/3/g, "e").replace(/[1!|]/g, "i").replace(/0/g, "o").replace(/[5$]/g, "s").replace(/7/g, "t");
   const joined = leet.replace(/[^a-z]/g, ""), words = leet.split(/[^a-z]+/).filter(Boolean);
   if (NICK_BAD.some(w => joined.includes(w)) || words.some(w => NICK_BAD_WORD.includes(w))) return "Please choose a kinder name 🌷";

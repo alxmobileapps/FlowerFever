@@ -331,14 +331,18 @@
       return anonWait;
     };
     const needUid = async () => { const u = await authUid(); if (!u) throw new Error('offline: not signed in'); return u; };
+    // Names from other players: a phone number (7+ number-like characters in a row) or a link/email is shown as "Player"
+    const phoneLike = t => (String(t).replace(/[\s\-.+()]/g, '').match(/[0-9OoIl|]{7,}/g) || []).some(r => /[0-9]/.test(r));
+    const cleanName = d => { if (d && typeof d.name === 'string' && (phoneLike(d.name) || /https?:|www\.|\.com|@/i.test(d.name))) d.name = 'Player'; return d; };
+    const cleanAll = arr => arr.map(x => (cleanName(x.data), x));
     window.FlowerFeverSocial = {
       uid: authUid,
-      async get(ref) { await needUid(); const r = await FS.getDocument({ reference: ref }); return (r && r.snapshot && r.snapshot.data) || null; },
+      async get(ref) { await needUid(); const r = await FS.getDocument({ reference: ref }); return cleanName((r && r.snapshot && r.snapshot.data) || null); },
       async set(ref, data) { await needUid(); await FS.setDocument({ reference: ref, data }); },
       async del(ref) { await needUid(); await FS.deleteDocument({ reference: ref }); },
-      async list(ref) { await needUid(); const r = await FS.getCollection({ reference: ref }); return ((r && r.snapshots) || []).filter(s => s.data).map(s => ({ id: s.id, data: s.data })); },
+      async list(ref) { await needUid(); const r = await FS.getCollection({ reference: ref }); return cleanAll(((r && r.snapshots) || []).filter(s => s.data).map(s => ({ id: s.id, data: s.data }))); },
       // the players who played most recently (newest first), for "playing now" and the level map
-      async recent(n) { await needUid(); const r = await FS.getCollection({ reference: 'profiles', queryConstraints: [{ type: 'orderBy', fieldPath: 'at', directionStr: 'desc' }, { type: 'limit', limit: n }] }); return ((r && r.snapshots) || []).filter(s => s.data).map(s => ({ id: s.id, data: s.data })); },
+      async recent(n) { await needUid(); const r = await FS.getCollection({ reference: 'profiles', queryConstraints: [{ type: 'orderBy', fieldPath: 'at', directionStr: 'desc' }, { type: 'limit', limit: n }] }); return cleanAll(((r && r.snapshots) || []).filter(s => s.data).map(s => ({ id: s.id, data: s.data }))); },
       // live updates: calls cb(count) whenever the collection changes (first call right away); returns a function that stops it
       async watch(ref, cb) {
         await needUid();

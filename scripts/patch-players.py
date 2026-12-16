@@ -105,6 +105,8 @@ async function homeNow(el) {
 }
 // the name on the Home "Profile" button (until a name is picked it says Profile)
 function profName() { const n = String(save.nick || ""); return n && !/^Gardener [A-Z0-9]{4}$/.test(n) ? n : "Profile"; }
+// a name that is not allowed any more (a phone number, a link): back to the default, so a new one is picked
+if (save.nick && !/^Gardener [A-Z0-9]{4}$/.test(save.nick) && nickProblem(save.nick)) { save.nick = "Gardener " + String(save.pid || "0000").slice(-4); save.nickOk = 0; try { persist(); } catch (e) {} }
 // after Level 10: everyone picks a name once (first name from Google/Apple already filled in)
 function nameDue() { return !!(SOC() && booted && (save.unlocked || 1) > 10 && !save.nickOk && !autoName()); }
 // signed in with Google/Apple: their first name becomes the name, no window (unless the name isn't allowed)
