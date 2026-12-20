@@ -460,4 +460,22 @@ r('intro: frog && firstFrog ? "frog" : null,','intro: frog && firstFrog ? "frog"
 r('    if (frog) firstFrog = false;\n','    if (frog) firstFrog = false; if (lay.includes("M")) firstMush = false;\n')
 # Android Back during the Level 1000 film: use its Close button once it is there, otherwise stay in the film
 r('window.FlowerFeverBack = function () {\n','window.FlowerFeverBack = function () {\n  const nf = document.getElementById("nightFilm"); if (nf) { const b = nf.querySelector(".nfclose"); if (b && !b.hidden) b.click(); return true; }\n')
+# iOS 15 / older WebViews have no roundRect on canvas paths: add one so boards still draw with round corners
+RR='''<script>(function () {
+  function rr(x, y, w, h, r) {
+    r = r === undefined ? 0 : r; if (!Array.isArray(r)) r = [r];
+    r = r.map(function (v) { return v && typeof v === "object" ? (+v.x || 0) : (+v || 0); });
+    var a = r.length === 1 ? [r[0], r[0], r[0], r[0]] : r.length === 2 ? [r[0], r[1], r[0], r[1]] : r.length === 3 ? [r[0], r[1], r[2], r[1]] : r.slice(0, 4);
+    if (w < 0) { x += w; w = -w; } if (h < 0) { y += h; h = -h; }
+    var e = 1e-9, f = Math.min(1, w / Math.max(a[0] + a[1], e), w / Math.max(a[3] + a[2], e), h / Math.max(a[0] + a[3], e), h / Math.max(a[1] + a[2], e));
+    a = a.map(function (v) { return Math.max(0, v * f); });
+    this.moveTo(x + a[0], y); this.arcTo(x + w, y, x + w, y + h, a[1]); this.arcTo(x + w, y + h, x, y + h, a[2]);
+    this.arcTo(x, y + h, x, y, a[3]); this.arcTo(x, y, x + w, y, a[0]); this.closePath();
+  }
+  [window.CanvasRenderingContext2D, window.Path2D, window.OffscreenCanvasRenderingContext2D].forEach(function (C) {
+    if (C && C.prototype && !C.prototype.roundRect) C.prototype.roundRect = rr;
+  });
+})();</script>
+'''
+r('<head>\n','<head>\n'+RR)
 p.write_text(s,encoding='utf-8');print('night levels, frog, map and music added')
