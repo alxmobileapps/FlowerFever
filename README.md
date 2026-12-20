@@ -1,6 +1,6 @@
 # Flower Fever 🌸
 
-Flower match-3 puzzles (1,000 levels) plus a garden to grow: plant 54 kinds of flowers, earn flower coins,
+Flower match-3 puzzles (2,000 levels, 40 gardens) plus a garden to grow: plant 54 kinds of flowers, earn flower coins,
 buy houses and garden visitors. Portrait Android game built from a web page with Capacitor.
 
 ## How the Android app is built
