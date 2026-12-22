@@ -98,11 +98,49 @@ function homeAlive(home, full) {
   raf = requestAnimationFrame(frame);
 }
 function showHome() {''')
+# Top 3 of the level moves from the map to the level start window; tapping a player opens their garden
+rep("  mapTop(el, onClose);   // LEVEL_TOP_PATCH\n", "")
+rep('    <div class="goals">${goalsHTML(goals, false)}</div>\n    ${first ? legendHTML() : ""}',
+    '    <div class="goals">${goalsHTML(goals, false)}</div>\n    ${!challenge && SOC() ? `<div class="stop3" id="sTop" aria-live="polite"></div>` : ""}\n    ${first ? legendHTML() : ""}')
+rep('      el.querySelector("#sHome").onclick = showHome;\n      const go = el.querySelector("#go");',
+    '      el.querySelector("#sHome").onclick = showHome;\n      startTop(el);   // ALIVE_PATCH\n      const go = el.querySelector("#go");')
+rep("function showStart() {", r"""async function startTop(el) {   // ALIVE_PATCH: the level's Top 3 in the start window
+  const box = el.querySelector("#sTop"); if (!box) return;
+  const i = levelIdx, ch = Math.floor(i / 25);
+  let d; try { d = await topChapter(ch); } catch (e) { box.remove(); return; }
+  if (!box.isConnected || levelIdx !== i) return;
+  const fr = new Set((save.friends || []).map(x => x.p)), l = topClean(d["a" + (i % 25)]).filter(x => !isBlocked(x.p));
+  if (!l.length) { box.innerHTML = `<p class="stop3e">🏆 Be the first in this level's Top 3!</p>`; return; }
+  box.innerHTML = `<p class="stop3t">🏆 Top players on this level</p><div class="stop3r">${l.map((x, r) => {
+    const me = x.p === save.pid, f = fr.has(x.p), nm = me ? "You" : f ? x.n : firstName(x.n);
+    return `<button class="stp${me ? " me" : ""}" data-r="${r}" ${me ? "disabled" : ""} aria-label="${["1st", "2nd", "3rd"][r]}: ${socEsc(nm)}, ${x.s.toLocaleString()} points${me ? "" : ", visit garden"}"><span class="tpav m${r + 1}${f ? " fr" : ""}">${TOP_SIL}</span><b>${socEsc(nm)}</b><small>${x.s.toLocaleString()}</small></button>`;
+  }).join("")}</div>`;
+  box.querySelectorAll(".stp:not(.me)").forEach(b => b.onclick = () => {
+    const x = l[+b.dataset.r]; track("top_visit", { rank: +b.dataset.r + 1, from: "start" });
+    hide(); busy = false; visitFriend(x.p, () => startLevel(i), null, true);
+  });
+}
+function showStart() {""")
+# view-only visits from the Top 3: no auto "add friend", no Water or Gift buttons; if the garden can't be opened, go back
+rep("async function visitFriend(pid, back, msgEl) {", "async function visitFriend(pid, back, msgEl, only) {")
+rep('  catch (e) { if (msgEl && msgEl.isConnected) msgEl.textContent = socWhy(e); return; }\n  if (!d) { if (msgEl',
+    '  catch (e) { if (only) { back(); return; } if (msgEl && msgEl.isConnected) msgEl.textContent = socWhy(e); return; }\n  if (!d && only) { back(); return; }\n  if (!d) { if (msgEl')
+rep('  addFriend({ p: pid, n: name, lv: d.lv, glv: d.glv, av: d.av }); persist(); track("friend_visit", {});',
+    '  if (!only) { addFriend({ p: pid, n: name, lv: d.lv, glv: d.glv, av: d.av }); persist(); } track("friend_visit", { only: !!only });')
+rep('  hide(); showMyGarden(back, null, { pid, name, lv: d.lv || 1, farm: farmFromPublic(g) });',
+    '  hide(); showMyGarden(back, null, { pid, name, lv: d.lv || 1, farm: farmFromPublic(g), only: !!only });')
+rep('    btns.querySelector("#fBack").onclick = close;\n    if (!done) btns.querySelector("#vWater").onclick = waterIt;',
+    '    if (visit.only) { btns.innerHTML = `<button class="btn alt" id="fBack">⬅ Back</button>`; btns.querySelector("#fBack").onclick = close; return; }   // ALIVE_PATCH: Top 3 visit\n    btns.querySelector("#fBack").onclick = close;\n    if (!done) btns.querySelector("#vWater").onclick = waterIt;')
 # players on the level map: a grey silhouette in place of the first letter of the name
 rep('    d.textContent = (firstName(x.name) || "?").charAt(0).toUpperCase();', '    d.innerHTML = TOP_SIL;   // ALIVE_PATCH: silhouette, no initials')
 rep("</head>", "<style>/* ALIVE_PATCH */ .h3alive{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}"
     ".mpl{display:grid;place-items:center;overflow:hidden;padding:0;background:radial-gradient(circle at 35% 30%,#fff,#e4dcf7 65%,#bfb0e8)!important}"
     ".mpl svg{width:92%;height:92%;margin-top:14%}"
+    ".stop3{min-height:96px;margin:8px 0 2px}.stop3t,.stop3e{margin:0 0 6px!important;font-weight:800;color:#7a3a55!important;font-size:.95em}"
+    ".stop3e{padding-top:30px}.stop3r{display:flex;justify-content:center;gap:10px}"
+    ".stp{flex:1;max-width:33%;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:#fff;border-radius:16px;padding:8px 4px 6px;box-shadow:0 3px 0 #f3d6e2;font-family:inherit;color:#7a3a55;cursor:pointer}"
+    ".stp .tpav{width:44px;height:44px;border-width:3px}.stp b{font-size:.9em;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stp small{font-size:.8em;color:#8a5e6e}"
+    ".stp.me{opacity:1;cursor:default;box-shadow:0 0 0 2px #ffd23a,0 3px 0 #f3d6e2}"
     ".mpl.fr{background:radial-gradient(circle at 35% 30%,#fff,#ffd3e4 65%,#ff9cc1)!important;border-color:#ff5c9a!important;animation:mtpglow 1.6s ease-in-out infinite}"
     "</style>\n</head>")
 path.write_text(src, encoding="utf-8"); print("living garden on the home panorama")
