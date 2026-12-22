@@ -134,6 +134,7 @@ jobs:
           python scripts/patch-fewer-reads.py
           python scripts/patch-level-top.py
           python scripts/patch-night-levels.py
+          python scripts/patch-polish.py
           python scripts/android-setup.py
 
       - name: Build debug APK (Google test ads, safe to play on your own phone)
