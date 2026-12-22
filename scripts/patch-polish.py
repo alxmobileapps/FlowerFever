@@ -1,6 +1,4 @@
 """Polish batch (Dec 2026):
-- Animated logo (video/logo-intro.mp4, ~4 s) when the app is opened; a tap skips it. The home garden's opening
-  pan waits until it is over.
 - The level map shows the move to the new level: a pin hops from the last level seen on the map to the new one.
 - Home: logo ~13% smaller; left/right arrows on the garden panorama; the current dot of the 5-win track is solid
   pink with a white number, thicker lines between dots; the hearts sit on the right of the Play button; the ad
@@ -15,27 +13,6 @@ def rep(a, b, count=1):
     global src
     if src.count(a) != count: raise SystemExit(f"patch-polish: anchor found {src.count(a)}x, wanted {count}: " + a[:80])
     src = src.replace(a, b)
-
-# ---------- animated logo when the app opens ----------
-rep("<body>\n", '''<body>
-<div id="ffSplash" aria-label="Flower Fever"><video id="ffSplashV" muted playsinline webkit-playsinline autoplay preload="auto" src="video/logo-intro.mp4"></video></div>
-<script>/* POLISH_PATCH: animated logo on app open; a tap skips it */
-(() => {
-  const el = document.getElementById("ffSplash"), v = document.getElementById("ffSplashV");
-  window.ffSplashOn = true;
-  let done = false;
-  const end = () => { if (done) return; done = true; window.ffSplashOn = false; el.classList.add("out"); setTimeout(() => el.remove(), 450); };
-  v.addEventListener("ended", end);
-  v.addEventListener("error", end);
-  el.addEventListener("pointerdown", end);
-  setTimeout(() => { if (v.paused || v.currentTime === 0) end(); }, 1500);   // the video could not start: go straight on
-  setTimeout(end, 5200);
-  const p = v.play(); if (p && p.catch) p.catch(end);
-})();
-</script>
-''')
-rep("    if (introStart === null) introStart = panoT0 = now;",
-    "    if (window.ffSplashOn) { homeRaf = requestAnimationFrame(animatePanorama); return; }   // POLISH_PATCH: wait for the logo\n    if (introStart === null) introStart = panoT0 = now;")
 
 # ---------- home ----------
 rep('<div class="h3labels"></div></div></div></div></div>',
@@ -99,9 +76,6 @@ function showMap(onClose, page) {""")
 
 # ---------- styles ----------
 rep("</head>", """<style>/* POLISH_PATCH */
-#ffSplash{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:radial-gradient(circle at 50% 50%,#086a43 0,#065b3e 31vmin,#064635 47vmin,#03352f 66vmin,#022c28 110vmax);transition:opacity .4s ease}
-#ffSplash video{width:min(100vw,100vh);height:min(100vw,100vh);object-fit:cover;-webkit-mask-image:radial-gradient(circle,#000 58%,transparent 71%);mask-image:radial-gradient(circle,#000 58%,transparent 71%)}
-#ffSplash.out{opacity:0;pointer-events:none}
 .h3top .h3name{font-size:calc(130 * var(--u))!important}
 .h3top{height:calc(160 * var(--u))!important}
 .h3arr{position:absolute;top:50%;z-index:3;width:calc(78 * var(--u));height:calc(78 * var(--u));margin-top:calc(-39 * var(--u));border:0;border-radius:50%;background:rgba(255,255,255,.82);color:#c11d5c;font:800 calc(60 * var(--u))/1 sans-serif;padding:0 0 calc(8 * var(--u));box-shadow:0 calc(3 * var(--u)) calc(10 * var(--u)) rgba(0,0,0,.18);animation:h3arr 1.4s ease-in-out 3}

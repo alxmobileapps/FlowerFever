@@ -111,9 +111,9 @@ rep("function showStart() {", r"""async function startTop(el) {   // ALIVE_PATCH
   if (!box.isConnected || levelIdx !== i) return;
   const fr = new Set((save.friends || []).map(x => x.p)), l = topClean(d["a" + (i % 25)]).filter(x => !isBlocked(x.p));
   if (!l.length) { box.innerHTML = `<p class="stop3e">🏆 Be the first in this level's Top 3!</p>`; return; }
-  box.innerHTML = `<p class="stop3t">🏆 Top players on this level</p><div class="stop3r">${l.map((x, r) => {
+  box.innerHTML = `<p class="stop3t">🏆 Top 3 on this level</p><div class="stop3r">${l.map((x, r) => {
     const me = x.p === save.pid, f = fr.has(x.p), nm = me ? "You" : f ? x.n : firstName(x.n);
-    return `<button class="stp${me ? " me" : ""}" data-r="${r}" ${me ? "disabled" : ""} aria-label="${["1st", "2nd", "3rd"][r]}: ${socEsc(nm)}, ${x.s.toLocaleString()} points${me ? "" : ", visit garden"}"><span class="tpav m${r + 1}${f ? " fr" : ""}">${TOP_SIL}</span><b>${socEsc(nm)}</b><small>${x.s.toLocaleString()}</small></button>`;
+    return `<button class="stp${me ? " me" : ""}" data-r="${r}" ${me ? "disabled" : ""} aria-label="${["1st", "2nd", "3rd"][r]}: ${socEsc(nm)}, ${x.s.toLocaleString()} points${me ? "" : ", visit garden"}"><span class="tpav m${r + 1}${f ? " fr" : ""}">${TOP_SIL}</span><i><b>${socEsc(nm)}</b><small>${x.s.toLocaleString()}</small></i></button>`;
   }).join("")}</div>`;
   box.querySelectorAll(".stp:not(.me)").forEach(b => b.onclick = () => {
     const x = l[+b.dataset.r]; track("top_visit", { rank: +b.dataset.r + 1, from: "start" });
@@ -142,14 +142,18 @@ rep('  const sc = el.querySelector(".mscroll"), pgs = [...el.querySelectorAll(".
     '  const sc = el.querySelector(".mscroll"), pgs = [...el.querySelectorAll(".mpage")], jump = el.querySelector(".mnav.jump");\n  { const foot = document.createElement("div"); foot.className = "mfoot"; foot.style.background = MAP_THEMES[0].lawn[1]; sc.appendChild(foot); }   // ALIVE_PATCH')
 rep("function showMap(onClose, page) {", "const MAP_K = 1.35;   // ALIVE_PATCH: a map page is this many screens tall\nfunction showMap(onClose, page) {")
 # players on the level map: a grey silhouette in place of the first letter of the name
-rep('    d.textContent = (firstName(x.name) || "?").charAt(0).toUpperCase();', '    d.innerHTML = TOP_SIL;   // ALIVE_PATCH: silhouette, no initials')
+rep('    d.textContent = (firstName(x.name) || "?").charAt(0).toUpperCase();', '    d.innerHTML = TOP_SIL;   // ALIVE_PATCH: silhouette, no initials\n    if (b.classList.contains("cur")) d.classList.add("dn", "cur");')
 rep("</head>", "<style>/* ALIVE_PATCH */ .h3alive{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}"
-    ".mpl{display:grid;place-items:center;overflow:hidden;padding:0;background:radial-gradient(circle at 35% 30%,#fff,#e4dcf7 65%,#bfb0e8)!important}"
-    ".mpl svg{width:92%;height:92%;margin-top:14%}" ".mfoot{height:104px}"
-    ".stop3{min-height:96px;margin:8px 0 2px}.stop3t,.stop3e{margin:0 0 6px!important;font-weight:800;color:#7a3a55!important;font-size:.95em}"
-    ".stop3e{padding-top:30px}.stop3r{display:flex;justify-content:center;gap:10px}"
-    ".stp{flex:1;max-width:33%;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:#fff;border-radius:16px;padding:8px 4px 6px;box-shadow:0 3px 0 #f3d6e2;font-family:inherit;color:#7a3a55;cursor:pointer}"
-    ".stp .tpav{width:44px;height:44px;border-width:3px}.stp b{font-size:.9em;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stp small{font-size:.8em;color:#8a5e6e}"
+    ".mpl{display:grid;place-items:center;overflow:hidden;padding:0;background:radial-gradient(circle at 35% 30%,#f1ebff,#b8a3ee 60%,#8a6cd8)!important}"
+    ".mpl svg{width:92%;height:92%;margin-top:14%}"
+    ".mpl{width:26px!important;height:26px!important;border-width:2px!important;z-index:4!important;transform:translate(calc(-50% - 20px + var(--k) * 20px),calc(-50% - 46px))!important}"
+    ".mpl.dn{transform:translate(calc(-50% - 20px + var(--k) * 20px),calc(-50% + 50px))!important}.mpl.dn.cur{transform:translate(calc(-50% - 20px + var(--k) * 20px),calc(-50% + 62px))!important}"
+    ".mpl.on::after{width:9px!important;height:9px!important;right:-2px!important;bottom:-2px!important}" ".mfoot{height:104px}"
+    ".stop3{min-height:52px;margin:6px 0 0}.stop3t,.stop3e{margin:0 0 4px!important;font-weight:800;color:#7a3a55!important;font-size:.8em}"
+    ".stop3e{padding-top:14px}.stop3r{display:flex;justify-content:center;gap:6px}"
+    ".stp{flex:0 1 33%;min-width:0;display:flex;align-items:center;gap:5px;border:0;background:#fff;border-radius:999px;padding:3px 8px 3px 3px;box-shadow:0 2px 0 #f3d6e2;font-family:inherit;color:#7a3a55;cursor:pointer;text-align:left}"
+    ".stp .tpav{flex:none;width:28px;height:28px;border-width:2px;box-shadow:none}.stp i{display:flex;flex-direction:column;min-width:0;font-style:normal;line-height:1.1}"
+    ".stp b{font-size:.72em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stp small{font-size:.66em;color:#8a5e6e}"
     ".stp.me{opacity:1;cursor:default;box-shadow:0 0 0 2px #ffd23a,0 3px 0 #f3d6e2}"
     ".mpl.fr{background:radial-gradient(circle at 35% 30%,#fff,#ffd3e4 65%,#ff9cc1)!important;border-color:#ff5c9a!important;animation:mtpglow 1.6s ease-in-out infinite}"
     "</style>\n</head>")
