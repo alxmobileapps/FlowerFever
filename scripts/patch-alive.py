@@ -131,11 +131,21 @@ rep('  hide(); showMyGarden(back, null, { pid, name, lv: d.lv || 1, farm: farmFr
     '  hide(); showMyGarden(back, null, { pid, name, lv: d.lv || 1, farm: farmFromPublic(g), only: !!only });')
 rep('    btns.querySelector("#fBack").onclick = close;\n    if (!done) btns.querySelector("#vWater").onclick = waterIt;',
     '    if (visit.only) { btns.innerHTML = `<button class="btn alt" id="fBack">⬅ Back</button>`; btns.querySelector("#fBack").onclick = close; return; }   // ALIVE_PATCH: Top 3 visit\n    btns.querySelector("#fBack").onclick = close;\n    if (!done) btns.querySelector("#vWater").onclick = waterIt;')
+# level map: pages 35% taller so levels sit further apart, and room under Level 1 so the Play button covers nothing
+rep('  const size = () => { const h = sc.clientHeight; pgs.forEach(p => p.style.height = h + "px"); visible.forEach(paint); };',
+    '  const size = () => { const h = sc.clientHeight * MAP_K; pgs.forEach(p => p.style.height = h + "px"); visible.forEach(paint); };')
+rep("const pgEl = b.closest(\".mpage\"), y = pgEl.offsetTop + parseFloat(b.style.top) / 100 * sc.clientHeight - sc.clientHeight * .55;",
+    "const pgEl = b.closest(\".mpage\"), y = pgEl.offsetTop + parseFloat(b.style.top) / 100 * pgEl.offsetHeight - sc.clientHeight * .55;")
+rep("k = Math.min(pgs.length - 1, Math.max(0, Math.floor(mid / sc.clientHeight)));",
+    "k = Math.min(pgs.length - 1, Math.max(0, Math.floor(mid / (sc.clientHeight * MAP_K))));")
+rep('  const sc = el.querySelector(".mscroll"), pgs = [...el.querySelectorAll(".mpage")], jump = el.querySelector(".mnav.jump");',
+    '  const sc = el.querySelector(".mscroll"), pgs = [...el.querySelectorAll(".mpage")], jump = el.querySelector(".mnav.jump");\n  { const foot = document.createElement("div"); foot.className = "mfoot"; foot.style.background = MAP_THEMES[0].lawn[1]; sc.appendChild(foot); }   // ALIVE_PATCH')
+rep("function showMap(onClose, page) {", "const MAP_K = 1.35;   // ALIVE_PATCH: a map page is this many screens tall\nfunction showMap(onClose, page) {")
 # players on the level map: a grey silhouette in place of the first letter of the name
 rep('    d.textContent = (firstName(x.name) || "?").charAt(0).toUpperCase();', '    d.innerHTML = TOP_SIL;   // ALIVE_PATCH: silhouette, no initials')
 rep("</head>", "<style>/* ALIVE_PATCH */ .h3alive{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}"
     ".mpl{display:grid;place-items:center;overflow:hidden;padding:0;background:radial-gradient(circle at 35% 30%,#fff,#e4dcf7 65%,#bfb0e8)!important}"
-    ".mpl svg{width:92%;height:92%;margin-top:14%}"
+    ".mpl svg{width:92%;height:92%;margin-top:14%}" ".mfoot{height:104px}"
     ".stop3{min-height:96px;margin:8px 0 2px}.stop3t,.stop3e{margin:0 0 6px!important;font-weight:800;color:#7a3a55!important;font-size:.95em}"
     ".stop3e{padding-top:30px}.stop3r{display:flex;justify-content:center;gap:10px}"
     ".stp{flex:1;max-width:33%;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:#fff;border-radius:16px;padding:8px 4px 6px;box-shadow:0 3px 0 #f3d6e2;font-family:inherit;color:#7a3a55;cursor:pointer}"
