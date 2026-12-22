@@ -339,6 +339,8 @@
       uid: authUid,
       async get(ref) { await needUid(); const r = await FS.getDocument({ reference: ref }); return cleanName((r && r.snapshot && r.snapshot.data) || null); },
       async set(ref, data) { await needUid(); await FS.setDocument({ reference: ref, data }); },
+      // writes only the given fields and keeps the rest of the document (level Top 3)
+      async merge(ref, data) { await needUid(); await FS.setDocument({ reference: ref, data, merge: true }); },
       async del(ref) { await needUid(); await FS.deleteDocument({ reference: ref }); },
       async list(ref) { await needUid(); const r = await FS.getCollection({ reference: ref }); return cleanAll(((r && r.snapshots) || []).filter(s => s.data).map(s => ({ id: s.id, data: s.data }))); },
       // the players who played most recently (newest first), for "playing now" and the level map

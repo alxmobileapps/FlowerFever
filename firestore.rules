@@ -82,6 +82,42 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/profiles/$(request.resource.data.by)).data.uid == request.auth.uid;
     }
 
+    // Level Top 3: one document per chapter of 25 levels (id c0, c1, ...), fields a0..a24 = the level's Top 3
+    // [{p: Player ID, n: name, s: score}]. Every player in the game can read them and add their own winning score.
+    match /lvtop/{cid} {
+      function okTop() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9', 'a10', 'a11', 'a12', 'a13', 'a14', 'a15', 'a16', 'a17', 'a18', 'a19', 'a20', 'a21', 'a22', 'a23', 'a24'])
+          && (!('a0' in d) || (d.a0 is list && d.a0.size() <= 3))
+          && (!('a1' in d) || (d.a1 is list && d.a1.size() <= 3))
+          && (!('a2' in d) || (d.a2 is list && d.a2.size() <= 3))
+          && (!('a3' in d) || (d.a3 is list && d.a3.size() <= 3))
+          && (!('a4' in d) || (d.a4 is list && d.a4.size() <= 3))
+          && (!('a5' in d) || (d.a5 is list && d.a5.size() <= 3))
+          && (!('a6' in d) || (d.a6 is list && d.a6.size() <= 3))
+          && (!('a7' in d) || (d.a7 is list && d.a7.size() <= 3))
+          && (!('a8' in d) || (d.a8 is list && d.a8.size() <= 3))
+          && (!('a9' in d) || (d.a9 is list && d.a9.size() <= 3))
+          && (!('a10' in d) || (d.a10 is list && d.a10.size() <= 3))
+          && (!('a11' in d) || (d.a11 is list && d.a11.size() <= 3))
+          && (!('a12' in d) || (d.a12 is list && d.a12.size() <= 3))
+          && (!('a13' in d) || (d.a13 is list && d.a13.size() <= 3))
+          && (!('a14' in d) || (d.a14 is list && d.a14.size() <= 3))
+          && (!('a15' in d) || (d.a15 is list && d.a15.size() <= 3))
+          && (!('a16' in d) || (d.a16 is list && d.a16.size() <= 3))
+          && (!('a17' in d) || (d.a17 is list && d.a17.size() <= 3))
+          && (!('a18' in d) || (d.a18 is list && d.a18.size() <= 3))
+          && (!('a19' in d) || (d.a19 is list && d.a19.size() <= 3))
+          && (!('a20' in d) || (d.a20 is list && d.a20.size() <= 3))
+          && (!('a21' in d) || (d.a21 is list && d.a21.size() <= 3))
+          && (!('a22' in d) || (d.a22 is list && d.a22.size() <= 3))
+          && (!('a23' in d) || (d.a23 is list && d.a23.size() <= 3))
+          && (!('a24' in d) || (d.a24 is list && d.a24.size() <= 3));
+      }
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && cid.matches('c[0-9]{1,3}') && okTop();
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
