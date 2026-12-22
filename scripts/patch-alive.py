@@ -141,6 +141,11 @@ rep("k = Math.min(pgs.length - 1, Math.max(0, Math.floor(mid / sc.clientHeight))
 rep('  const sc = el.querySelector(".mscroll"), pgs = [...el.querySelectorAll(".mpage")], jump = el.querySelector(".mnav.jump");',
     '  const sc = el.querySelector(".mscroll"), pgs = [...el.querySelectorAll(".mpage")], jump = el.querySelector(".mnav.jump");\n  { const foot = document.createElement("div"); foot.className = "mfoot"; foot.style.background = MAP_THEMES[0].lawn[1]; sc.appendChild(foot); }   // ALIVE_PATCH')
 rep("function showMap(onClose, page) {", "const MAP_K = 1.35;   // ALIVE_PATCH: a map page is this many screens tall\nfunction showMap(onClose, page) {")
+# back from a player's garden opened on the map: the map opens where it was, not at the current level
+rep('    else if (k === "visit") { mapEl.remove(); mapOpen = null; busy = false; track("player_visit", { friend: isFr }); visitFriend(x.p, () => showMap(onClose)); }',
+    '    else if (k === "visit") { const mb = mapBackTo(mapEl, onClose); mapEl.remove(); mapOpen = null; busy = false; track("player_visit", { friend: isFr }); visitFriend(x.p, mb); }')
+rep("  scrollTo(Math.min(want, cur)); header();\n", "  scrollTo(Math.min(want, cur)); header();\n  if (mapBackTop != null) { sc.scrollTop = mapBackTop; mapBackTop = null; header(); }   // ALIVE_PATCH\n")
+rep("const MAP_K = 1.35;", "let mapBackTop = null;\nconst mapBackTo = (mapEl, onClose) => { const sc = mapEl.querySelector('.mscroll'), t = sc ? sc.scrollTop : null; return () => { mapBackTop = t; showMap(onClose); }; };\nconst MAP_K = 1.35;")
 # players on the level map: a grey silhouette in place of the first letter of the name
 rep('    d.textContent = (firstName(x.name) || "?").charAt(0).toUpperCase();', '    d.innerHTML = TOP_SIL;   // ALIVE_PATCH: silhouette, no initials\n    if (b.classList.contains("cur")) d.classList.add("dn", "cur");')
 rep("</head>", "<style>/* ALIVE_PATCH */ .h3alive{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}"
