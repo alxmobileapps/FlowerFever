@@ -423,7 +423,7 @@ class Art(ctx: Context) {
         p.setShadowLayer(sigR(16f), 0f, 0f, Ctx.parseColor("rgba(255,217,120,.6)")); g.canvas.drawPath(path, p)
         p.clearShadowLayer(); g.canvas.drawPath(path, p)
     }
-    private fun sigR(blur: Float) = max(.01f, (blur / 2f - .5f) / .57735f)
+    private fun sigR(blur: Float) = max(.01f, blur / 2f)
 
     fun drawChutes(ctx: Ctx, t: Float, S: Float, portals: List<IntArray>) {
         if (portals.isEmpty()) return

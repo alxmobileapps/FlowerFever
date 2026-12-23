@@ -22,6 +22,9 @@ class MainActivity : Activity() {
     private lateinit var board: BoardView
     private lateinit var info: TextView
     private var level = 0
+    private var sound: com.alxmobileapps.flowerfever.ui.Sound? = null
+    override fun onPause() { super.onPause(); sound?.pause() }
+    override fun onResume() { super.onResume(); sound?.resume() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -29,7 +32,13 @@ class MainActivity : Activity() {
         val levels = Levels.all.map { it.raw }
         val art = Art(this)
         board = BoardView(this, art, levels)
-        board.scene.screen = object : BoardScene.Screen { override fun hud() = showInfo(); override fun renderGoal(g: Goal) = showInfo() }
+        val sound = com.alxmobileapps.flowerfever.ui.Sound(this); this.sound = sound
+        board.scene.screen = object : BoardScene.Screen {
+            override fun hud() = showInfo(); override fun renderGoal(g: Goal) = showInfo()
+            override fun sfx(name: String, n: Int) = sound.sfx(name, n); override fun haptic(kind: String) = sound.haptic(kind)
+            override fun praise(text: String) { sound.sfx("praise", 1); sound.say(text) }
+            override fun bigPraise(text: String) { sound.say(text); sound.haptic("big") }
+        }
         board.onTurnEnd = { end -> showInfo(when (end) { TurnEnd.WON -> "Level complete! ${board.game.starsFor(board.game.score)} stars"; TurnEnd.LOST -> "Out of moves"; else -> null }) }
         level = getPreferences(MODE_PRIVATE).getInt("lv", 0)
 
@@ -48,7 +57,7 @@ class MainActivity : Activity() {
     }
     private fun go(i: Int) {
         level = i.coerceIn(0, Levels.all.size - 1); getPreferences(MODE_PRIVATE).edit().putInt("lv", level).apply()
-        board.startLevel(level); showInfo()
+        board.startLevel(level); sound?.pick(level); sound?.music(true); showInfo()
     }
     private fun showInfo(extra: String? = null) {
         val g = board.game

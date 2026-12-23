@@ -157,9 +157,8 @@ class Ctx(var canvas: Canvas) {
     private fun shadow() {
         if (Color.alpha(st.shadowColor) == 0 || (st.shadowBlur <= 0f && st.sx == 0f && st.sy == 0f)) return
         val k = scaleNow   // HTML shadows are in screen pixels; Android's follow the transform
-        val sigma = st.shadowBlur / 2f
-        val radius = if (sigma <= .5f) .01f else (sigma - .5f) / .57735f
-        paint.setShadowLayer(max(.01f, radius / k), st.sx / k, st.sy / k, st.shadowColor)
+        // Chrome turns shadowBlur b into a blur radius of b/2 (sigma = 0.577 * b/2 + 0.5), the same radius Android takes
+        paint.setShadowLayer(max(.01f, st.shadowBlur / 2f / k), st.sx / k, st.sy / k, st.shadowColor)
     }
     fun fill() { if (path.isEmpty) return; prep(st.fill, false); canvas.drawPath(localPath(), paint) }
     fun stroke() { if (path.isEmpty) return; prep(st.stroke, true); canvas.drawPath(localPath(), paint) }
@@ -175,15 +174,18 @@ class Ctx(var canvas: Canvas) {
     /** HTML image shadows: the picture's own outline, blurred, in the shadow colour (screen-pixel blur and offset) */
     private fun imgShadow(b: Bitmap, src: Rect?, dst: RectF) {
         if (Color.alpha(st.shadowColor) == 0 || (st.shadowBlur <= 0f && st.sx == 0f && st.sy == 0f)) return
-        val k = scaleNow; val sigma = st.shadowBlur / 2f
+        val k = scaleNow
         shPaint.reset(); shPaint.isAntiAlias = true; shPaint.isFilterBitmap = true; shPaint.color = st.shadowColor
         shPaint.alpha = (Color.alpha(st.shadowColor) * st.alpha).roundToInt().coerceIn(0, 255)
-        if (sigma > .5f) shPaint.maskFilter = BlurMaskFilter(max(.01f, (sigma - .5f) / .57735f / k), BlurMaskFilter.Blur.NORMAL)
+        if (st.shadowBlur > 0f) shPaint.maskFilter = BlurMaskFilter(max(.01f, st.shadowBlur / 2f / k), BlurMaskFilter.Blur.NORMAL)
         st.comp?.let { shPaint.xfermode = PorterDuffXfermode(it) }
-        val a = alphaOf(b); rf2.set(dst); rf2.offset(st.sx / k, st.sy / k); canvas.drawBitmap(a, src, rf2, shPaint)
+        val a = alphaOf(b, src); rf2.set(dst); rf2.offset(st.sx / k, st.sy / k); canvas.drawBitmap(a, null, rf2, shPaint)
     }
-    private val alphaCache = java.util.WeakHashMap<Bitmap, Bitmap>()
-    private fun alphaOf(b: Bitmap): Bitmap = alphaCache.getOrPut(b) { b.extractAlpha() }
+    private val alphaCache = java.util.WeakHashMap<Bitmap, HashMap<String, Bitmap>>()
+    /** the outline of the picture (or of one frame of a sheet, cut out first so the blur never picks up its neighbours) */
+    private fun alphaOf(b: Bitmap, src: Rect?): Bitmap = alphaCache.getOrPut(b) { HashMap() }.getOrPut(src?.flattenToString() ?: "") {
+        if (src == null) b.extractAlpha() else Bitmap.createBitmap(b, src.left.coerceAtLeast(0), src.top.coerceAtLeast(0), src.width().coerceAtMost(b.width - src.left.coerceAtLeast(0)), src.height().coerceAtMost(b.height - src.top.coerceAtLeast(0))).extractAlpha()
+    }
     fun drawImage(b: Bitmap?, x: Number, y: Number) { if (b == null) return; drawImage(b, x, y, b.width, b.height) }
     fun drawImage(b: Bitmap?, x: Number, y: Number, w: Number, h: Number) {
         if (b == null || b.width == 0) return; rf.set(x.toFloat(), y.toFloat(), x.toFloat() + w.toFloat(), y.toFloat() + h.toFloat())
