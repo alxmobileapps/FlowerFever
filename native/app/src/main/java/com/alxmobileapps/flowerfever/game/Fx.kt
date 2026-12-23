@@ -15,12 +15,14 @@ open class Fx {
     /** waits until every flower has finished moving */
     open suspend fun settle() {}
     open fun moveTween(p: Piece, r: Int, c: Int, dur: Long) { p.px = c.toFloat(); p.py = r.toFloat() }
+    /** a piece was cleared (dying animation in the original) */
+    open fun dying(p: Piece) {}
 
     open fun sfx(name: String, n: Int = 1) {}
     open fun haptic(kind: String) {}
     open fun shake(power: Int) {}
     open fun sparkle(r: Int, c: Int, n: Int) {}
-    open fun burst(r: Float, c: Float, color: Int, n: Int = 10, size: Float = 1f) {}
+    open fun burst(r: Float, c: Float, color: Int, n: Int = 7, speed: Float = 1f) {}
     open fun dirt(r: Int, c: Int, ice: Boolean) {}
     open fun crack(r: Int, c: Int) {}
     open fun popup(r: Float, c: Float, points: Int, color: Int) {}
@@ -44,9 +46,15 @@ open class Fx {
     open fun frogSwell(r: Int, c: Int, on: Boolean) {}
     open fun hiveCracked(h: Hive) {}
     open fun spore(sr: Int, sc: Int, er: Int, ec: Int, ms: Long, frog: Boolean) {}
-    open fun sporeShow(on: Boolean) {}
+    open fun sporeShow(on: Boolean, cells: List<IntArray>) {}
     open fun fanBlow(f: Fan) {}
     /** the end-of-level shower waits for the effect before it to finish (waitForShowerBeat) */
     open suspend fun showerBeat() {}
     open fun showerEffect() {}
+    /** the shower begins (Skip and Fast buttons appear) */
+    open fun showerStart() {}
+    /** the finale burst of flowers; false if it was skipped (turbo) */
+    open fun showerFinale(): Boolean = false
+    /** the shower is over (Skip and Fast buttons hide; a turbo skip clears its effects) */
+    open fun showerDone() {}
 }

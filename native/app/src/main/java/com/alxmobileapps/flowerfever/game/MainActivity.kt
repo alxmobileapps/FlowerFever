@@ -1,18 +1,58 @@
 package com.alxmobileapps.flowerfever.game
 
 import android.app.Activity
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.drawable.BitmapDrawable
 import android.os.Bundle
+import android.view.Gravity
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.widget.TextView
+import com.alxmobileapps.flowerfever.ui.Art
+import com.alxmobileapps.flowerfever.ui.BoardScene
+import com.alxmobileapps.flowerfever.ui.BoardView
 
-/** Development build only: checks that the level data loads. The real screens are ported step by step. */
+/**
+ * Development build only (installs as "Flower Fever" .nativedev beside the real app): plays any level on the native
+ * board, to check the gameplay and the board art. The real Home, map, HUD and popups are being ported next.
+ */
 class MainActivity : Activity() {
+    private lateinit var board: BoardView
+    private lateinit var info: TextView
+    private var level = 0
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Levels.load(this)
-        val l = Levels.all[88]
-        setContentView(TextView(this).apply {
-            textSize = 18f; setPadding(40, 120, 40, 40)
-            text = "Flower Fever native (dev)\n${Levels.all.size} levels loaded\nLevel ${l.number}: ${l.moves} moves, goals ${l.goals.joinToString { it.kind + " " + it.n }}"
-        })
+        val levels = Levels.all.map { it.raw }
+        val art = Art(this)
+        board = BoardView(this, art, levels)
+        board.scene.screen = object : BoardScene.Screen { override fun hud() = showInfo(); override fun renderGoal(g: Goal) = showInfo() }
+        board.onTurnEnd = { end -> showInfo(when (end) { TurnEnd.WON -> "Level complete! ${board.game.starsFor(board.game.score)} stars"; TurnEnd.LOST -> "Out of moves"; else -> null }) }
+        level = getPreferences(MODE_PRIVATE).getInt("lv", 0)
+
+        val root = FrameLayout(this)
+        try { assets.open("bg/g01.webp").use { root.background = BitmapDrawable(resources, BitmapFactory.decodeStream(it)) } } catch (_: Exception) { root.setBackgroundColor(Color.rgb(159, 211, 168)) }
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        info = TextView(this).apply { textSize = 16f; setTextColor(Color.WHITE); setShadowLayer(4f, 0f, 1f, Color.BLACK); gravity = Gravity.CENTER; setPadding(16, 60, 16, 8) }
+        val bar = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        fun btn(t: String, f: () -> Unit) = Button(this).apply { text = t; setOnClickListener { f() } }.also { bar.addView(it) }
+        btn("◀ Level") { go(level - 1) }; btn("Restart") { go(level) }; btn("Level ▶") { go(level + 1) }; btn("+10") { go(level + 10) }
+        col.addView(info); col.addView(bar)
+        col.addView(board, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        root.addView(col)
+        setContentView(root)
+        board.post { go(level) }
+    }
+    private fun go(i: Int) {
+        level = i.coerceIn(0, Levels.all.size - 1); getPreferences(MODE_PRIVATE).edit().putInt("lv", level).apply()
+        board.startLevel(level); showInfo()
+    }
+    private fun showInfo(extra: String? = null) {
+        val g = board.game
+        val goals = g.goals.joinToString("   ") { (if (it.k == "color") Art.col(it.c).name else it.k) + " " + (if (it.k == "score") maxOf(0, it.n - g.score) else it.left).let { n -> if (n > 0) n.toString() else "✓" } }
+        info.text = "Level ${level + 1}   ·   Moves ${g.moves}   ·   Score ${g.score}\n$goals" + (extra?.let { "\n$it" } ?: "")
     }
 }

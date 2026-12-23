@@ -24,7 +24,7 @@ enum class TurnEnd { PLAY_ON, WON, LOST, NOTHING }
  * beehives and bees, swamp, frogs, mushrooms, fans, portals), goals and score, shuffles and the end-of-level Flower
  * Shower. Function names and constants follow the original so each part can be checked against it.
  */
-class Game(val levels: List<JSONObject>, val fx: Fx = Fx(), val rng: Random = Random.Default) {
+class Game(val levels: List<JSONObject>, var fx: Fx = Fx(), val rng: Random = Random.Default) {
     lateinit var board: Board; private set
     lateinit var L: JSONObject; private set
     var levelIdx = 0; private set
@@ -68,7 +68,7 @@ class Game(val levels: List<JSONObject>, val fx: Fx = Fx(), val rng: Random = Ra
     fun start(i: Int, asChallenge: Boolean = false) {
         levelIdx = i; challenge = asChallenge; L = levels[i]
         val lay = L.getJSONArray("layout").let { a -> (0 until a.length()).map { a.getString(it) } }
-        board = Board(lay.size, lay[0].length, rng)
+        board = Board(lay.size, lay[0].length, rng); board.onTween = { p, r, c, d -> fx.moveTween(p, r, c, d) }
         board.palette = L.getJSONArray("colors").let { a -> (0 until a.length()).map { a.getInt(it) } }
         moves = if (challenge) max(8, (L.getInt("moves") * .85).roundToInt()) else L.getInt("moves")
         score = 0; comboLevel = 0; roundMaxCascade = 0; chainCount = 0; movesUsed = 0; board.showerGen = 1.0
@@ -132,16 +132,17 @@ class Game(val levels: List<JSONObject>, val fx: Fx = Fx(), val rng: Random = Ra
     }
 
     /** computeRegions: separate parts of the board, so a diagonal slide never jumps into another part. */
+    var regions = listOf<List<IntArray>>(); private set
     private fun computeRegions() {
-        val id = Array(ROWS) { IntArray(COLS) { -1 } }; var n = 0
+        val id = Array(ROWS) { IntArray(COLS) { -1 } }; var n = 0; val regs = mutableListOf<MutableList<IntArray>>()
         for (r in 0 until ROWS) for (c in 0 until COLS) {
             if (mask[r][c] == 0 || id[r][c] >= 0) continue
-            val st = ArrayDeque<IntArray>(); st.add(intArrayOf(r, c)); id[r][c] = n
-            while (st.isNotEmpty()) { val (y, x) = st.removeLast()
+            val st = ArrayDeque<IntArray>(); st.add(intArrayOf(r, c)); id[r][c] = n; val reg = mutableListOf<IntArray>(); regs.add(reg)
+            while (st.isNotEmpty()) { val (y, x) = st.removeLast(); reg.add(intArrayOf(y, x))
                 for ((dy, dx) in listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)) { val ny = y + dy; val nx = x + dx; if (inB(ny, nx) && mask[ny][nx] != 0 && id[ny][nx] < 0) { id[ny][nx] = n; st.add(intArrayOf(ny, nx)) } } }
             n++
         }
-        board.regionOf = { r, c -> id[r][c] }
+        board.regionOf = { r, c -> id[r][c] }; regions = regs
     }
 
     private fun placeStarters() {
@@ -172,7 +173,7 @@ class Game(val levels: List<JSONObject>, val fx: Fx = Fx(), val rng: Random = Ra
     // ---------------- destroying and power-ups ----------------
     private fun destroy(p: Piece, noAnim: Boolean = false, silent: Boolean = false) {
         if (inB(p.r, p.c) && grid[p.r][p.c] === p) grid[p.r][p.c] = null
-        if (!noAnim) fx.burst(p.r.toFloat(), p.c.toFloat(), p.color)
+        if (!noAnim) { fx.dying(p); fx.burst(p.r.toFloat(), p.c.toFloat(), p.color) }
         score += ppp()
         if (p.color >= 0 && p.type != "bomb") collectColor(p.color, p.r, p.c, silent)
         if (!silent) fx.sfx("pop", comboLevel)
@@ -316,7 +317,7 @@ class Game(val levels: List<JSONObject>, val fx: Fx = Fx(), val rng: Random = Ra
             val src = if (far.isNotEmpty()) far else pool; val (r, c) = src[rnd(src.size)]; used.add(r * COLS + c); jobs.add(Job(r0, c0, r, c, type, grid[r][c]))
         }
         if (inShower) { fx.showerBeat(); if (showerSkip) return@coroutineScope; fx.showerEffect() }
-        val q8 = if (inShower) .6 else 1.0; val fly = (900 * q8).toLong(); fx.sporeShow(true)
+        val q8 = if (inShower) .6 else 1.0; val fly = (900 * q8).toLong(); fx.sporeShow(true, list)
         sleep((260 * q8).toLong())
         jobs.mapIndexed { i, j -> async {
             sleep((i * 130 * q8).toLong()); fx.spore(j.r0, j.c0, j.r, j.c, fly, j.type == "frog"); fx.sfx("star", i % 3)
@@ -326,7 +327,7 @@ class Game(val levels: List<JSONObject>, val fx: Fx = Fx(), val rng: Random = Ra
             j.p!!.type = if (j.type == "stripe") (if (rng.nextBoolean()) "stripeH" else "stripeV") else j.type; if (j.type == "bomb") j.p.color = -1
             j.p.pop = T(); fx.sparkle(j.r, j.c, if (j.type == "bomb") 22 else 12); fx.sfx("create")
         } }.awaitAll()
-        sleep((1000 * q8).toLong()); fx.sporeShow(false); sleep((480 * q8).toLong())
+        sleep((1000 * q8).toLong()); fx.sporeShow(false, emptyList()); sleep((480 * q8).toLong())
     }
     private fun mushHit(r: Int, c: Int) {
         if (ground[r][c] <= 0) return
@@ -349,7 +350,7 @@ class Game(val levels: List<JSONObject>, val fx: Fx = Fx(), val rng: Random = Ra
         val wasSwamp = gt(r, c) == 'W'; if (wasSwamp) d = 1
         ground[r][c] = max(0, hp - d)
         val wasIce = gt(r, c) == 'E'
-        fx.dirt(r, c, wasIce)
+        fx.dirt(r, c, false)
         fx.sfx(if (wasIce) "ice" else if (ground[r][c] > 0) "crack" else "dirt")
         if (ground[r][c] == 0) {
             groundType[r][c] = 0.toChar()
@@ -737,11 +738,12 @@ class Game(val levels: List<JSONObject>, val fx: Fx = Fx(), val rng: Random = Ra
         run { val allowed = movesUsed + moves; val ratio = if (allowed > 0) movesUsed.toDouble() / allowed else 1.0; board.showerGen = if (ratio < 1.0 / 3) 3.0 else 1.0 }
         inShower = true; showerT0 = fx.gameNow(); board.showerCalm = false; showerSkip = false; chainCount = 0
         board.luckyRefill = if (board.showerGen == 3.0) .45 else if (board.showerGen == 2.0) .22 else 0.0
+        fx.showerStart()
         val left = moves
         sleep(400); if (left > 0) fx.praise("Flower Shower!")
         frogsBurst(); sleep(500); comboLevel = 1; fx.settle()
         popAllSpecials(); fx.showerBeat(); comboLevel = 1
-        if (moves > 12 && !showerSkip) { val extra = moves - 12; val bonus = extra * 900; moves = 12; score += bonus; fx.hud(); fx.popupText(COLS / 2f, ROWS * .3f, "+" + "%,d".format(bonus), "#c48a00"); fx.sfx("create"); sleep(500) }
+        if (moves > 12 && !showerSkip) { val extra = moves - 12; val bonus = extra * 900; moves = 12; score += bonus; fx.hud(); fx.popupText(COLS / 2f, ROWS * .3f, "+" + "%,d".format(java.util.Locale.US, bonus), "#c48a00"); fx.sfx("create"); sleep(500) }
         while (moves > 0 && !showerSkip) {
             val ns = mutableListOf<Piece>(); board.eachPiece { p, _, _ -> if (p.type == "normal" && !p.frozen) ns.add(p) }
             if (ns.isEmpty()) break
@@ -755,10 +757,12 @@ class Game(val levels: List<JSONObject>, val fx: Fx = Fx(), val rng: Random = Ra
         if (showerSkip) {
             var sp = 0; board.eachPiece { p, _, _ -> if (p.type != "normal") sp++ }
             val bonus = moves * 900 + sp * 500; score += bonus; moves = 0
-            if (bonus > 0) fx.popupText(COLS / 2f, ROWS / 2f, "+" + "%,d".format(bonus), "#c48a00")
+            if (bonus > 0) fx.popupText(COLS / 2f, ROWS / 2f, "+" + "%,d".format(java.util.Locale.US, bonus), "#c48a00")
             fx.hud(); fx.sfx("win")
         }
         fx.showerBeat()
+        if (left > 0 && !showerSkip && fx.showerFinale()) fx.showerBeat()
+        fx.showerDone()
         inShower = false; board.luckyRefill = 0.0; board.showerCalm = false; fx.celebrateEnd(); fx.hud(); sleep(400)
     }
 }

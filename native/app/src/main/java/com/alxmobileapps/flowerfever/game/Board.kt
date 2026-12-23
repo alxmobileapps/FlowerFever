@@ -18,6 +18,8 @@ class Piece(var color: Int, var type: String = "normal") {
     var radius = 1
     // timing marks used by the turn flow (ms of the game clock, 0 = not set), same names as the original
     var marked = 0L; var later = false; var queued = false; var charge = 0L; var pop = 0L; var spinGrow = 0L; var nope = 0L; var thawT = 0L
+    var land = 0L                       // when it landed after a fall (squash and hop)
+    var tw: FloatArray? = null          // a move tween: sx, sy, ex, ey, t0, dur
     val kind get() = if (type == "stripeH" || type == "stripeV") "stripe" else type
     val isSpecial get() = type != "normal"
     companion object { var nextId = 1 }
@@ -39,6 +41,7 @@ class Board(val rows: Int = 10, val cols: Int = 9, val rng: Random = Random.Defa
     var noSpawn: Set<Int> = emptySet()
     var portals: List<IntArray> = emptyList()   // [er, ec, nr, nc]
     var regionOf: ((Int, Int) -> Int)? = null
+    var onTween: ((Piece, Int, Int, Long) -> Unit)? = null   // the slide animation (moveTween)
     var inShower = false
     var forceFill = false
     var luckyRefill = 0.0; var luckyLeft = 0
@@ -221,7 +224,7 @@ class Board(val rows: Int = 10, val cols: Int = 9, val rng: Random = Random.Defa
                 val p = grid[r - 1][sc]; if (p == null || p.frozen || staysInShower(p) || p.id in used) continue
                 val reg = regionOf; if (reg != null && reg(r, c) != reg(r - 1, sc)) continue   // never into another board part
                 if (!blockedCell(r, sc) && grid[r][sc] == null) continue
-                grid[r][c] = p; grid[r - 1][sc] = null; p.r = r; p.c = c; p.falling = false; p.vy = 0f; used.add(p.id); moved = true; break
+                grid[r][c] = p; grid[r - 1][sc] = null; p.r = r; p.c = c; p.falling = false; p.vy = 0f; onTween?.invoke(p, r, c, 147L); used.add(p.id); moved = true; break
             }
         }
         return moved
