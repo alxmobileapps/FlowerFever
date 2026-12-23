@@ -97,7 +97,7 @@ open class Box(init: Box.() -> Unit = {}) {
             var cx = ix + when (justify) { "center" -> rest / 2; "end" -> rest; else -> 0f }
             val between = if (justify == "between" && flow.size > 1) rest / (flow.size - 1) else 0f
             flow.forEachIndexed { i, k ->
-                val a = k.self ?: align; val kh0 = sizes[i].second
+                val a = k.self ?: align; val kh0 = k.measure(ws[i]).second
                 val kh = if (a == "stretch" && k.height == null) ih - k.margin[0] - k.margin[2] else kh0
                 val ky = iy + k.margin[0] + when (a) { "center" -> (ih - k.margin[0] - k.margin[2] - kh) / 2; "end" -> ih - k.margin[0] - k.margin[2] - kh; else -> 0f }
                 k.place(cx + k.margin[3], ky, ws[i], kh); cx += ws[i] + k.margin[1] + k.margin[3] + gap + between
