@@ -62,12 +62,24 @@ open class Box(init: Box.() -> Unit = {}) {
         } else if (img != null && kids.isEmpty()) { cw = width?.let { it - pad[1] - pad[3] } ?: img!!.width.toFloat(); ch = height?.let { it - pad[0] - pad[2] } ?: cw * img!!.height / img!!.width }
         else {
             val flow = kids.filter { it.visible && it.abs == null }
-            if (row) { cw = 0f; ch = 0f; flow.forEachIndexed { i, k -> val (w, h) = k.measure(innerAvail); cw += w + k.margin[1] + k.margin[3] + (if (i > 0) gap else 0f); ch = max(ch, h + k.margin[0] + k.margin[2]) } }
+            if (row) { val ws = rowWidths(flow, innerAvail); val totalGrow = flow.sumOf { it.grow.toDouble() }.toFloat()
+                val free = innerAvail - ws.sum() - flow.sumOf { (it.margin[1] + it.margin[3]).toDouble() }.toFloat() - gap * max(0, flow.size - 1)
+                if (totalGrow > 0 && free > 0 && innerAvail < Float.MAX_VALUE / 8) flow.forEachIndexed { i, k -> ws[i] += free * k.grow / totalGrow }
+                cw = 0f; ch = 0f; flow.forEachIndexed { i, k -> val (_, h) = k.measure(ws[i]); cw += ws[i] + k.margin[1] + k.margin[3] + (if (i > 0) gap else 0f); ch = max(ch, h + k.margin[0] + k.margin[2]) } }
             else { cw = 0f; ch = 0f; flow.forEachIndexed { i, k -> val (w, h) = k.measure(innerAvail - k.margin[1] - k.margin[3]); cw = max(cw, w + k.margin[1] + k.margin[3]); ch += h + k.margin[0] + k.margin[2] + (if (i > 0) gap else 0f) } }
         }
         val w = (width ?: (cw + pad[1] + pad[3])).coerceIn(minW, maxW)
         val h = max(minH, height ?: (ch + pad[0] + pad[2]))
         return w to h
+    }
+    /** widths of a row's children: natural sizes, shrunk to fit like CSS flex-shrink (only boxes without a fixed width shrink) */
+    private fun rowWidths(flow: List<Box>, avail: Float): FloatArray {
+        val nat = FloatArray(flow.size) { if (flow[it].grow > 0f && flow[it].width == null) flow[it].minW else flow[it].measure(Float.MAX_VALUE / 4).first }   // flex: 1 = basis 0
+        val used = nat.sum() + flow.sumOf { (it.margin[1] + it.margin[3]).toDouble() }.toFloat() + gap * max(0, flow.size - 1)
+        val over = used - avail
+        if (over > .5f) { val shrinkable = flow.indices.filter { flow[it].width == null }; val tot = shrinkable.sumOf { nat[it].toDouble() }.toFloat()
+            if (tot > 0) for (i in shrinkable) nat[i] = max(flow[i].minW, nat[i] - over * nat[i] / tot) }
+        return nat
     }
     /** places this box at x,y with size w,h and lays out its children */
     open fun place(x: Float, y: Float, w: Float, h: Float) {
@@ -75,7 +87,7 @@ open class Box(init: Box.() -> Unit = {}) {
         val ix = x + pad[3]; val iy = y + pad[0]; val iw = max(0f, w - pad[1] - pad[3]); val ih = max(0f, h - pad[0] - pad[2])
         if (text != null) { measure(w); return }
         val flow = kids.filter { it.visible && it.abs == null }
-        val sizes = flow.map { k -> k.measure(if (row) iw else iw - k.margin[1] - k.margin[3]) }
+        val sizes = if (row) rowWidths(flow, iw).let { ws -> flow.mapIndexed { i, k -> ws[i] to k.measure(ws[i]).second } } else flow.map { k -> k.measure(iw - k.margin[1] - k.margin[3]) }
         if (row) {
             var used = sizes.sumOf { it.first.toDouble() }.toFloat() + flow.sumOf { (it.margin[1] + it.margin[3]).toDouble() }.toFloat() + gap * max(0, flow.size - 1)
             val totalGrow = flow.sumOf { it.grow.toDouble() }.toFloat(); val free = iw - used

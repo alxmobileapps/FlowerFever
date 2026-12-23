@@ -128,7 +128,7 @@ class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String)
         layoutMap(gi)
     }
     private fun pill(w: Float, justify: String, init: Box.() -> Unit) = Box { row = true; width = w; height = 104 * u; radius = 52 * u; bg = WHITE_BTN; shadow = btnShadow(); gap = 14 * u; align = "center"; this.justify = justify; p(0f, 20 * u, 0f, if (justify == "start") 18 * u else 20 * u); init() }
-    private fun half(gift: Boolean, done: Boolean = false, init: Box.() -> Unit) = Box { grow = 1f; minH = 210 * u; p(18 * u, 20 * u, 18 * u, 20 * u); gap = 12 * u; justify = "between"
+    private fun half(gift: Boolean, done: Boolean = false, init: Box.() -> Unit) = Box { grow = 1f; width = null; minH = 242 * u; p(18 * u, 20 * u, 18 * u, 20 * u); gap = 12 * u; justify = "between"
         radius = 48 * u
         if (gift) { bg = "radial-gradient(120% 140% at 50% 0%,#fff,#fff4d6)"; shadow = "0 0 0 ${4 * u}px #fff,0 ${8 * u}px 0 ${4 * u}px #f2c94c" }
         else { bg = WHITE_BTN; radius = 40 * u; shadow = if (done) "inset 0 ${-4 * u}px 0 #cdeccf,0 ${9 * u}px 0 #8fd39a" else btnShadow() }
@@ -140,10 +140,11 @@ class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String)
         paintExtra = { ctx, r, _ -> Css.text(ctx, label, r.centerX(), r.top, r.height(), Css.Font(Css.BALOO, fs, 800), col, "center") }
         this.onTap = onTap }
     private fun navRow(icon: String, label: String, badge: String?, arrow: String, last: Boolean = false, onTap: () -> Unit) = Box {
-        row = true; align = "center"; width = 873 * u; height = if (last) 148 * u else 120 * u; m(26 * u, 0f, 0f, 0f); p(0f, 36 * u, 0f, 40 * u); gap = 36 * u; radius = 40 * u; bg = WHITE_BTN; shadow = btnShadow()
+        val (c1, c2) = when (arrow) { "#3a8be0" -> "rgb(214, 236, 251)" to "rgb(159, 208, 245)"; "#35a64a" -> "rgb(216, 240, 211)" to "rgb(163, 217, 156)"; else -> "rgb(233, 224, 251)" to "rgb(201, 182, 242)" }
+        row = true; align = "center"; width = 873 * u; height = if (last) 148 * u else 120 * u; m(26 * u, 0f, 0f, 0f); p(0f, 36 * u, 0f, 40 * u); gap = 36 * u; radius = 40 * u; bg = WHITE_BTN; shadow = "$c1 0px ${-4 * u}px 0px 0px inset, $c2 0px ${9 * u}px 0px 0px"
         box { width = 104 * u; height = 104 * u; img = bmp(icon); imgFit = "contain" }
         txt(label) { font = Css.Font(Css.BALOO, 52 * u, 800); color = PINK_INK; lineH = 70 * u; grow = 1f }
-        if (badge != null) txt(badge) { font = Css.Font(Css.BALOO, 36 * u, 800); color = "#c11d5c"; lineH = 50 * u; p(4 * u, 22 * u); radius = 30 * u; bg = "#ffe3ee" }
+        if (badge != null) txt(badge) { font = Css.Font(Css.BALOO, 36 * u, 800); color = "rgb(47, 122, 51)"; lineH = 58 * u; p(4 * u, 22 * u); radius = 30 * u; bg = "rgb(226, 245, 222)" }
         box { width = 30 * u; height = 70 * u; paintExtra = { ctx, r, _ -> Css.text(ctx, "›", r.centerX(), r.top - 8 * u, 70 * u, Css.Font(Css.BALOO, 70 * u, 800), arrow, "center") } }
         this.onTap = onTap
     }
@@ -155,7 +156,7 @@ class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String)
         val fs = 130 * u; val lh = fs * 1.25f; val f = Css.Font("Pacifico", fs, 400); val em = fs
         val w1 = Css.measure("Flower", f); val rb = .6f * em; val w2 = Css.measure("Fever", f); val gapL = .05f * em; val gapR = .03f * em
         val total = w1 + gapL + rb + gapR + w2; var x = r.centerX() - total / 2; val top = r.bottom - lh
-        val sh = "0 0 ${.041f * em}px #fff,0 0 ${.081f * em}px #ff3fae,0 0 ${.135f * em}px #ff3fae," + listOf(".068 0", "-.068 0", "0 .068", "0 -.068", ".054 .054", "-.054 .054", ".054 -.054", "-.054 -.054", ".041 .081", "-.041 .081", ".081 .041", "-.081 .041", "0 .095").joinToString(",") { val (a, b) = it.split(" "); "${a.toFloat() * em}px ${b.toFloat() * em}px 0 #5a0718" } + ",0 0 ${.19f * em}px #ff4fbf,0 0 ${.38f * em}px #ff2ea6,0 0 ${.65f * em}px #ff2ea6,0 0 ${1.08f * em}px rgba(255,46,166,.7)"
+        val sh = "0 0 ${.041f * em}px #fff,0 0 ${.081f * em}px #ff3fae,0 0 ${.135f * em}px #ff3fae," + listOf(".068 0", "-.068 0", "0 .068", "0 -.068", ".054 .054", "-.054 .054", ".054 -.054", "-.054 -.054", ".041 .081", "-.041 .081", ".081 .041", "-.081 .041", "0 .095").joinToString(",") { val (a, b) = it.split(" "); "${a.toFloat() * em}px ${b.toFloat() * em}px 0 #5a0718" } + ",0 0 ${.14f * em}px rgba(255,79,191,.75),0 0 ${.26f * em}px rgba(255,46,166,.4)"
         Css.text(ctx, "Flower", x, top, lh, f, "#fff0fa", "left", sh, .034f * em, "#ff3fae", true); x += w1 + gapL
         val img = bmp("art/sprite_src_rainbow.webp")
         if (img != null) { val baseline = Css.baseline(f, top, lh); val cy = baseline + .04f * em - rb / 2
