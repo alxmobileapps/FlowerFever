@@ -235,11 +235,11 @@ class Ctx(var canvas: Canvas) {
     }
 
     // ---------- text ----------
-    private fun textPaint(style: Style, stroke: Boolean) { prep(style, stroke); paint.typeface = st.font; paint.textSize = st.fontSize; paint.textAlign = st.align; if (letterSpacing != 0f) paint.letterSpacing = letterSpacing / st.fontSize; if (textSkew != 0f) paint.textSkewX = textSkew }
+    private fun textPaint(style: Style, stroke: Boolean) { prep(style, stroke); paint.typeface = st.font; paint.textSize = st.fontSize; paint.textAlign = st.align; paint.letterSpacing = letterSpacing / st.fontSize; paint.textSkewX = textSkew }
     private fun baseY(y: Float): Float { val fm = paint.fontMetrics; return when (st.baseline) { "middle" -> y - (fm.ascent + fm.descent) / 2f; "top", "hanging" -> y - fm.ascent; "bottom", "ideographic" -> y - fm.descent; else -> y } }
     fun fillText(s: String, x: Number, y: Number) { textPaint(st.fill, false); canvas.drawText(s, x.toFloat(), baseY(y.toFloat()), paint) }
     fun strokeText(s: String, x: Number, y: Number) { textPaint(st.stroke, true); canvas.drawText(s, x.toFloat(), baseY(y.toFloat()), paint) }
-    fun measureText(s: String): Float { paint.reset(); paint.typeface = st.font; paint.textSize = st.fontSize; return paint.measureText(s) }
+    fun measureText(s: String): Float { paint.reset(); paint.typeface = st.font; paint.textSize = st.fontSize; paint.letterSpacing = letterSpacing / st.fontSize; paint.textSkewX = textSkew; return paint.measureText(s) }
 
     companion object {
         private val cache = HashMap<String, Int>()
