@@ -170,21 +170,51 @@ class Ctx(var canvas: Canvas) {
 
     private fun imgPaint() { paint.reset(); paint.isAntiAlias = true; paint.isFilterBitmap = true; paint.alpha = (st.alpha * 255).roundToInt(); st.comp?.let { paint.xfermode = PorterDuffXfermode(it) } }
     private val shPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val rf2 = RectF()
-    /** HTML image shadows: the picture's own outline, blurred, in the shadow colour (screen-pixel blur and offset) */
+    /**
+     * HTML image shadows: the picture's own outline in the shadow colour, blurred like Chrome (sigma = 0.577 * b/2 + 0.5,
+     * in screen pixels) and offset in screen pixels. Done in software so it looks the same on every phone.
+     */
     private fun imgShadow(b: Bitmap, src: Rect?, dst: RectF) {
         if (Color.alpha(st.shadowColor) == 0 || (st.shadowBlur <= 0f && st.sx == 0f && st.sy == 0f)) return
-        val k = scaleNow
-        shPaint.reset(); shPaint.isAntiAlias = true; shPaint.isFilterBitmap = true; shPaint.color = st.shadowColor
+        val dev = RectF(dst); st.m.mapRect(dev)
+        val sigma = if (st.shadowBlur > 0f) .57735f * st.shadowBlur / 2f + .5f else 0f
+        val m = ceil(sigma * 3).toInt() + 2
+        val w = ceil(dev.width()).toInt() + 2 * m; val h = ceil(dev.height()).toInt() + 2 * m
+        if (w <= 0 || h <= 0 || w * h > 16_000_000) return
+        val off = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val oc = Canvas(off)
+        val fx = dev.left - floor(dev.left); val fy = dev.top - floor(dev.top)
+        shPaint.reset(); shPaint.isAntiAlias = true; shPaint.isFilterBitmap = true
+        shPaint.colorFilter = PorterDuffColorFilter(st.shadowColor or (0xFF shl 24), PorterDuff.Mode.SRC_IN)
+        oc.drawBitmap(b, src, RectF(m + fx, m + fy, m + fx + dev.width(), m + fy + dev.height()), shPaint)
+        if (sigma > .6f) blurAlpha(off, sigma)
+        shPaint.reset(); shPaint.isFilterBitmap = true
         shPaint.alpha = (Color.alpha(st.shadowColor) * st.alpha).roundToInt().coerceIn(0, 255)
-        if (st.shadowBlur > 0f) shPaint.maskFilter = BlurMaskFilter(max(.01f, st.shadowBlur / 2f / k), BlurMaskFilter.Blur.NORMAL)
         st.comp?.let { shPaint.xfermode = PorterDuffXfermode(it) }
-        val a = alphaOf(b, src); rf2.set(dst); rf2.offset(st.sx / k, st.sy / k); canvas.drawBitmap(a, null, rf2, shPaint)
+        canvas.save(); canvas.setMatrix(Matrix())
+        canvas.drawBitmap(off, floor(dev.left) - m + st.sx, floor(dev.top) - m + st.sy, shPaint)
+        canvas.restore(); canvas.setMatrix(st.m)
+        off.recycle()
     }
-    private val alphaCache = java.util.WeakHashMap<Bitmap, HashMap<String, Bitmap>>()
-    /** the outline of the picture (or of one frame of a sheet, cut out first so the blur never picks up its neighbours) */
-    private fun alphaOf(b: Bitmap, src: Rect?): Bitmap = alphaCache.getOrPut(b) { HashMap() }.getOrPut(src?.flattenToString() ?: "") {
-        if (src == null) b.extractAlpha() else Bitmap.createBitmap(b, src.left.coerceAtLeast(0), src.top.coerceAtLeast(0), src.width().coerceAtMost(b.width - src.left.coerceAtLeast(0)), src.height().coerceAtMost(b.height - src.top.coerceAtLeast(0))).extractAlpha()
+    /** a Gaussian blur of the picture (three box blurs, each pass horizontal then vertical) */
+    private fun blurAlpha(bm: Bitmap, sigma: Float) {
+        val w = bm.width; val h = bm.height; val px = IntArray(w * h); bm.getPixels(px, 0, w, 0, 0, w, h)
+        val col = px.firstOrNull { (it ushr 24) != 0 }?.and(0xFFFFFF) ?: 0
+        var a = IntArray(w * h) { px[it] ushr 24 }; var t = IntArray(w * h)
+        // box sizes for 3 passes (Kovesi)
+        val n = 3; val wIdeal = sqrt(12.0 * sigma * sigma / n + 1); var wl = floor(wIdeal).toInt(); if (wl % 2 == 0) wl--; val wu = wl + 2
+        val mIdeal = (12.0 * sigma * sigma - n * wl * wl - 4 * n * wl - 3 * n) / (-4 * wl - 4); val mm = Math.round(mIdeal).toInt()
+        for (i in 0 until n) {
+            val r = ((if (i < mm) wl else wu) - 1) / 2; if (r <= 0) continue
+            val dv = 2 * r + 1
+            for (y in 0 until h) { var sum = 0; val row = y * w
+                for (x in -r..r) sum += a[row + x.coerceIn(0, w - 1)]
+                for (x in 0 until w) { t[row + x] = sum / dv; sum += a[row + (x + r + 1).coerceAtMost(w - 1)] - a[row + (x - r).coerceAtLeast(0)] } }
+            for (x in 0 until w) { var sum = 0
+                for (y in -r..r) sum += t[y.coerceIn(0, h - 1) * w + x]
+                for (y in 0 until h) { a[y * w + x] = sum / dv; sum += t[(y + r + 1).coerceAtMost(h - 1) * w + x] - t[(y - r).coerceAtLeast(0) * w + x] } }
+        }
+        for (i in px.indices) px[i] = (a[i] shl 24) or col
+        bm.setPixels(px, 0, w, 0, 0, w, h)
     }
     fun drawImage(b: Bitmap?, x: Number, y: Number) { if (b == null) return; drawImage(b, x, y, b.width, b.height) }
     fun drawImage(b: Bitmap?, x: Number, y: Number, w: Number, h: Number) {

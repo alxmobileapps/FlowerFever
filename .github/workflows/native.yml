@@ -31,3 +31,9 @@ jobs:
           git init -q -b native-screens && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "screens ${{ github.sha }}"
           git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" native-screens
+      - name: Publish the test APK to the native-apk branch (direct download link)
+        run: |
+          mkdir -p /tmp/apk && cp native/app/build/outputs/apk/debug/*.apk /tmp/apk/flower-fever-native-dev.apk
+          cd /tmp/apk && git init -q -b native-apk && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "native dev apk ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" native-apk
