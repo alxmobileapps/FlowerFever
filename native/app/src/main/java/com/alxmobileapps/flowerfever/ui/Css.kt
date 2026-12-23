@@ -240,7 +240,8 @@ object Blur {
     fun gauss(bm: Bitmap, sigma: Float) {
         if (sigma < .6f) return
         val w = bm.width; val h = bm.height; val px = IntArray(w * h); bm.getPixels(px, 0, w, 0, 0, w, h)
-        val ch = Array(4) { c -> IntArray(w * h) { (px[it] ushr (c * 8)) and 0xFF } }; val t = IntArray(w * h)
+        // blur premultiplied colour (like the browser), so a coloured glow does not darken towards its transparent edge
+        val ch = Array(4) { c -> IntArray(w * h) { val v = (px[it] ushr (c * 8)) and 0xFF; if (c == 3) v else v * (px[it] ushr 24) / 255 } }; val t = IntArray(w * h)
         val n = 3; val wIdeal = sqrt(12.0 * sigma * sigma / n + 1); var wl = floor(wIdeal).toInt(); if (wl % 2 == 0) wl--; val wu = wl + 2
         val mm = Math.round((12.0 * sigma * sigma - n * wl * wl - 4 * n * wl - 3 * n) / (-4 * wl - 4)).toInt()
         for (a in ch) for (pass in 0 until n) {
@@ -250,7 +251,8 @@ object Blur {
             for (x in 0 until w) { var sum = 0; for (y in -r..r) sum += t[y.coerceIn(0, h - 1) * w + x]
                 for (y in 0 until h) { a[y * w + x] = sum / dv; sum += t[(y + r + 1).coerceAtMost(h - 1) * w + x] - t[(y - r).coerceAtLeast(0) * w + x] } }
         }
-        for (i in px.indices) px[i] = (ch[3][i] shl 24) or (ch[2][i] shl 16) or (ch[1][i] shl 8) or ch[0][i]
+        for (i in px.indices) { val a = ch[3][i]; fun un(v: Int) = if (a == 0) 0 else min(255, v * 255 / a)
+            px[i] = (a shl 24) or (un(ch[2][i]) shl 16) or (un(ch[1][i]) shl 8) or un(ch[0][i]) }
         bm.setPixels(px, 0, w, 0, 0, w, h)
     }
 }
