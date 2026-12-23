@@ -67,3 +67,26 @@ class RenderTest {
         }
     }
 }
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34])
+class ScreenRenderTest {
+    @Test fun gameScreen() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>(); Css.init(ctx.assets)
+        val levels = Game.fromJson(File("src/main/assets/levels.json").readText())
+        val art = Art(ctx); art.DPR = 2f
+        val game = Game(levels, rng = Random(5)); val scene = BoardScene(art, game); game.fx = scene
+        val screen = GameScreen(art, scene) { n -> try { ctx.assets.open(n).use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } }
+        game.start(11); scene.reset(); game.board.eachPiece { p, r, c -> p.falling = false; p.px = c.toFloat(); p.py = r.toFloat() }
+        screen.background(11); screen.layout(393f, 851f); screen.hudChanged(0)
+        val bmp = Bitmap.createBitmap(786, 1702, Bitmap.Config.ARGB_8888); val g = Ctx(Canvas(bmp)); g.setTransform(2f, 0f, 0f, 2f, 0f, 0f)
+        screen.draw(g, 100000L)
+        File("build/screens").mkdirs(); File("build/screens/game_12.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        // with praise and a lit star, mid-animation
+        game.score = 9999; screen.hudChanged(200000L); screen.showPraise("Gorgeous!", false, 200000L)
+        val b2 = Bitmap.createBitmap(786, 1702, Bitmap.Config.ARGB_8888); val g2 = Ctx(Canvas(b2)); g2.setTransform(2f, 0f, 0f, 2f, 0f, 0f)
+        screen.draw(g2, 200600L)
+        File("build/screens/game_12_praise.png").outputStream().use { b2.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+}

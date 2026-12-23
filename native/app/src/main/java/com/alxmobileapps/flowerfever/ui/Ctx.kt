@@ -66,7 +66,10 @@ class Ctx(var canvas: Canvas) {
     var textAlign: String get() = ""; set(v) { st.align = when (v) { "center" -> Paint.Align.CENTER; "right", "end" -> Paint.Align.RIGHT; else -> Paint.Align.LEFT } }
     var textBaseline: String get() = st.baseline; set(v) { st.baseline = v }
     fun font(face: Typeface, px: Float) { st.font = face; st.fontSize = px }
+    /** CSS letter-spacing in px */
+    var letterSpacing = 0f
     fun setLineDash(d: FloatArray) { st.dash = if (d.isEmpty()) null else d }
+    var lineDashOffset = 0f
 
     fun save() { stack.add(st.copy()); canvas.save() }
     fun restore() { if (stack.isEmpty()) return; st = stack.removeAt(stack.size - 1); canvas.restore(); canvas.setMatrix(st.m) }
@@ -149,7 +152,7 @@ class Ctx(var canvas: Canvas) {
         paint.reset(); paint.isAntiAlias = true; paint.isFilterBitmap = true
         when (style) { is Solid -> { paint.color = style.color }; is Grad -> { paint.color = Color.BLACK; paint.shader = style.shader() } }
         paint.alpha = ((if (style is Solid) Color.alpha(style.color) else 255) * st.alpha).roundToInt().coerceIn(0, 255)
-        if (stroke) { paint.style = Paint.Style.STROKE; paint.strokeWidth = st.lineWidth; paint.strokeCap = st.cap; paint.strokeJoin = st.join; st.dash?.let { paint.pathEffect = DashPathEffect(if (it.size % 2 == 1) it + it else it, 0f) } }
+        if (stroke) { paint.style = Paint.Style.STROKE; paint.strokeWidth = st.lineWidth; paint.strokeCap = st.cap; paint.strokeJoin = st.join; st.dash?.let { paint.pathEffect = DashPathEffect(if (it.size % 2 == 1) it + it else it, lineDashOffset) } }
         else paint.style = Paint.Style.FILL
         st.comp?.let { paint.xfermode = PorterDuffXfermode(it) }
         shadow()
@@ -164,6 +167,8 @@ class Ctx(var canvas: Canvas) {
     fun stroke() { if (path.isEmpty) return; prep(st.stroke, true); canvas.drawPath(localPath(), paint) }
     fun clip() { canvas.clipPath(localPath()) }
     fun clip(p: Path) { canvas.clipPath(p) }
+    /** fills an Android path given in local coordinates */
+    fun fillPath(p: Path, color: Int) { paint.reset(); paint.isAntiAlias = true; paint.color = color; paint.alpha = (Color.alpha(color) * st.alpha).roundToInt(); canvas.drawPath(p, paint) }
     fun fillRect(x: Number, y: Number, w: Number, h: Number) { prep(st.fill, false); canvas.drawRect(x.toFloat(), y.toFloat(), x.toFloat() + w.toFloat(), y.toFloat() + h.toFloat(), paint) }
     fun strokeRect(x: Number, y: Number, w: Number, h: Number) { prep(st.stroke, true); canvas.drawRect(x.toFloat(), y.toFloat(), x.toFloat() + w.toFloat(), y.toFloat() + h.toFloat(), paint) }
     fun clearRect(x: Number, y: Number, w: Number, h: Number) { paint.reset(); paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR); canvas.drawRect(x.toFloat(), y.toFloat(), x.toFloat() + w.toFloat(), y.toFloat() + h.toFloat(), paint) }
@@ -228,7 +233,7 @@ class Ctx(var canvas: Canvas) {
     }
 
     // ---------- text ----------
-    private fun textPaint(style: Style, stroke: Boolean) { prep(style, stroke); paint.typeface = st.font; paint.textSize = st.fontSize; paint.textAlign = st.align }
+    private fun textPaint(style: Style, stroke: Boolean) { prep(style, stroke); paint.typeface = st.font; paint.textSize = st.fontSize; paint.textAlign = st.align; if (letterSpacing != 0f) paint.letterSpacing = letterSpacing / st.fontSize }
     private fun baseY(y: Float): Float { val fm = paint.fontMetrics; return when (st.baseline) { "middle" -> y - (fm.ascent + fm.descent) / 2f; "top", "hanging" -> y - fm.ascent; "bottom", "ideographic" -> y - fm.descent; else -> y } }
     fun fillText(s: String, x: Number, y: Number) { textPaint(st.fill, false); canvas.drawText(s, x.toFloat(), baseY(y.toFloat()), paint) }
     fun strokeText(s: String, x: Number, y: Number) { textPaint(st.stroke, true); canvas.drawText(s, x.toFloat(), baseY(y.toFloat()), paint) }

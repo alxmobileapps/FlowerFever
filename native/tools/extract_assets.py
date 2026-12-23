@@ -36,4 +36,7 @@ from fontTools.ttLib import TTFont
 for f in os.listdir(os.path.join(www, "fonts")):
     if f.endswith(".woff2"):
         t = TTFont(os.path.join(www, "fonts", f)); t.flavor = None; t.save(os.path.join(fonts, f[:-6] + ".ttf"))
+for m in re.finditer(r'font-family:"([^"]+)"[^}]*?src:url\(data:font/woff2;base64,([A-Za-z0-9+/=]+)\)', s):
+    import io
+    t = TTFont(io.BytesIO(base64.b64decode(m.group(2)))); t.flavor = None; t.save(os.path.join(fonts, m.group(1).lower().replace(" ", "-") + ".ttf"))
 print(len(os.listdir(art)), "images")

@@ -1,0 +1,149 @@
+package com.alxmobileapps.flowerfever.ui
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.view.MotionEvent
+import android.view.View
+import com.alxmobileapps.flowerfever.game.Game
+import com.alxmobileapps.flowerfever.game.Goal
+import com.alxmobileapps.flowerfever.game.TurnEnd
+import kotlinx.coroutines.*
+import org.json.JSONObject
+import kotlin.math.*
+
+/**
+ * The play screen as one hardware-accelerated view: GameScreen draws it each frame (in dp), touches on the board
+ * become swaps exactly like the original pointer handlers, taps on the HUD go to [onMenu] / [onGoals] / [onLifeline].
+ */
+@SuppressLint("ViewConstructor")
+class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : View(context) {
+    val art = Art(context).also { Css.init(context.assets) }
+    val game = Game(levels)
+    val scene = BoardScene(art, game).also { game.fx = it }
+    private val bmpCache = HashMap<String, Bitmap?>()
+    val screen = GameScreen(art, scene) { name -> bmpCache.getOrPut(name) { try { context.assets.open(name).use { BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } } }
+    val scope = MainScope()
+    private val c2 = Ctx(Canvas())
+    private var last = 0L
+    var onTurnEnd: ((TurnEnd) -> Unit)? = null
+    var onMenu: (() -> Unit)? = null; var onGoals: (() -> Unit)? = null; var onLifeline: (() -> Unit)? = null
+    /** system bars (px) */
+    var insetTop = 0; var insetBottom = 0
+    private var started = false
+
+    init {
+        setLayerType(LAYER_TYPE_HARDWARE, null)
+        scene.screen = object : BoardScene.Screen {
+            override fun sfx(name: String, n: Int) { sound?.sfx(name, n) }
+            override fun haptic(kind: String) { sound?.haptic(kind) }
+            override fun shake(mag: Int) = screen.shake(mag, scene.now())
+            override fun praise(text: String) { praiseQueue(text) }
+            override fun bigPraise(text: String) { clearPraise(); showPraise(text, true); praiseUntil = max(praiseUntil, scene.now() + 2000); screen.shake(if (text == "Phenomenal!") 12 else if (text == "Amazing!") 6 else 9, scene.now()); sound?.haptic("big") }
+            override fun flyIcon(g: Goal, r: Float, c: Float) { screen.flyIcon(g, r, c, scene.now()) { g.shown = max(g.left, g.shown - 1); screen.bumpT[g] = scene.now() } }
+            override fun renderGoal(g: Goal) {}
+            override fun hud() = screen.hudChanged(scene.now())
+            override fun celebrate(level: Int) { screen.celebrate(level, scene.now()); val nn = min(level, 9)
+                if (level >= 4 && screen.pops.size < 100) for (k in 0 until ceil(min(4, nn - 2) * .75).toInt()) {
+                    val cx = screen.frame.left + screen.frame.width() * (.15f + kotlin.random.Random.nextFloat() * .7f); val cy = screen.frame.top + screen.frame.height() * (.1f + kotlin.random.Random.nextFloat() * .6f)
+                    screen.popBurst(cx, cy, 12, .25f, .2f, .12f, 16f, 12f, 1300f, k * 140f) }
+                if (level >= 4) screen.shake(min(14, (6 + nn * 1.2f).toInt()), scene.now())
+                if (level >= 3) sound?.sfx("fever", level) }
+            override fun celebrateEnd() = screen.celebrateEnd(scene.now())
+            override fun boardPetals(r: Float, c: Float, n: Int) = screen.boardPetals(r, c, n)
+            override fun showerFinale() { val cx = screen.frame.centerX(); val cy = screen.frame.top + screen.frame.height() * .3f; screen.popBurst(cx, cy, 12, .28f, .22f, .14f, 20f, 16f, 500f) }
+        }
+    }
+
+    // ---- praise queue (praise / showPraise / nextPraise of the original) ----
+    private var praiseUntil = 0L; private val praiseQ = ArrayList<String>(); private var praiseJob: Job? = null; private var praiseWord = ""
+    private fun praiseQueue(text: String) {
+        val now = scene.now()
+        if (now < praiseUntil || praiseQ.isNotEmpty()) {
+            if (praiseQ.contains(text) || (praiseWord == text && now < praiseUntil)) return
+            praiseQ.add(text); if (praiseQ.size > 2) praiseQ.removeAt(0)
+            if (praiseJob == null) praiseJob = scope.launch { delay(max(30L, praiseUntil - now)); nextPraise() }
+            return
+        }
+        showPraise(text, false)
+    }
+    private fun nextPraise() { praiseJob = null; if (praiseQ.isNotEmpty()) showPraise(praiseQ.removeAt(0), false); if (praiseQ.isNotEmpty()) praiseJob = scope.launch { delay(max(30L, praiseUntil - scene.now())); nextPraise() } }
+    private fun clearPraise() { praiseQ.clear(); praiseJob?.cancel(); praiseJob = null; praiseUntil = 0 }
+    private fun showPraise(text: String, big: Boolean) {
+        val vd = sound?.voiceDuration(text)?.let { if (it > 0) it + 150 else 0 } ?: 0
+        praiseUntil = scene.now() + max(1400L, vd); praiseWord = text
+        screen.showPraise(text, big, scene.now()); sound?.sfx("praise", 1); sound?.say(text)
+    }
+
+    fun startLevel(i: Int, challenge: Boolean = false) {
+        game.start(i, challenge); scene.reset(); scene.busy = false; started = true
+        screen.background(i); relayout(); screen.hudChanged(scene.now()); screen.fillShown = 0f
+        invalidate()
+    }
+    private fun relayout() { if (width == 0 || !started) return; val d = resources.displayMetrics.density; art.DPR = d; screen.layout(width / d, (height - insetTop - insetBottom) / d) }
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) = relayout()
+
+    override fun onDraw(canvas: Canvas) {
+        if (!started) return
+        val t = scene.now(); val dt = min(40L, t - last).toFloat().coerceAtLeast(0f); last = t
+        if (scene.showerTurbo) repeat(30) { scene.gameOff += 40; scene.update(t, 40f) } else scene.update(t, if (scene.fastFwd) dt * scene.SHOWER_FAST_SPEED else dt)
+        c2.reset(canvas); val d = art.DPR
+        c2.setTransform(d, 0f, 0f, d, 0f, insetTop.toFloat())
+        screen.draw(c2, t)
+        postInvalidateOnAnimation()
+    }
+
+    private fun cellAt(x: Float, y: Float): IntArray { val d = art.DPR; return intArrayOf(floor(((y - insetTop) / d - screen.boardY) / art.CELL).toInt(), floor((x / d - screen.boardX) / art.CELL).toInt()) }
+    private var downX = 0f; private var downY = 0f
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (!started) return true
+        val b = game.board; val d = art.DPR; val px = e.x / d; val py = (e.y - insetTop) / d
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                if (screen.menuBtn.contains(px, py)) { onMenu?.invoke(); return true }
+                if (screen.lifeBtn.contains(px, py)) { onLifeline?.invoke(); return true }
+                if (screen.goalsArea.contains(px, py) || screen.helpBtn.contains(px, py)) { onGoals?.invoke(); return true }
+                if (scene.busy) return true
+                val (r, c) = cellAt(e.x, e.y).toList(); if (!b.inB(r, c) || b.mask[r][c] != 1) return true
+                scene.lastInput = scene.now(); scene.hint = null
+                scene.down = BoardScene.Down(r, c); downX = e.x; downY = e.y; sound?.sfx("pick")
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val dn = scene.down ?: return true; if (dn.moved || scene.busy) return true
+                val dx = (e.x - downX) / d; val dy = (e.y - downY) / d; val S = art.CELL
+                if (abs(dx) > abs(dy)) { dn.ox = (dx / S).coerceIn(-.28f, .28f); dn.oy = 0f } else { dn.oy = (dy / S).coerceIn(-.28f, .28f); dn.ox = 0f }
+                if (max(abs(dx), abs(dy)) < S * .35f) return true
+                dn.moved = true
+                val (dr, dc) = if (abs(dx) > abs(dy)) 0 to sign(dx).toInt() else sign(dy).toInt() to 0
+                val r2 = dn.r + dr; val c2 = dn.c + dc
+                if (b.inB(r2, c2)) swap(dn.r, dn.c, r2, c2)
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val dd = scene.down ?: return true; scene.down = null
+                if (dd.moved || scene.busy || e.actionMasked == MotionEvent.ACTION_CANCEL) return true
+                val s = scene.selected
+                if (s != null && abs(s[0] - dd.r) + abs(s[1] - dd.c) == 1) { scene.selected = null; swap(s[0], s[1], dd.r, dd.c) }
+                else if (s != null && s[0] == dd.r && s[1] == dd.c) scene.selected = null
+                else scene.selected = intArrayOf(dd.r, dd.c)
+            }
+        }
+        return true
+    }
+
+    fun swap(r1: Int, c1: Int, r2: Int, c2: Int) {
+        if (scene.busy) return
+        scene.busy = true; scene.selected = null
+        scope.launch {
+            val did = game.trySwap(r1, c1, r2, c2)
+            val end = if (did) game.afterTurn() else TurnEnd.NOTHING
+            scene.busy = end == TurnEnd.WON || end == TurnEnd.LOST
+            scene.lastInput = scene.now()
+            if (did) onTurnEnd?.invoke(end)
+        }
+    }
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); scope.cancel() }
+}
