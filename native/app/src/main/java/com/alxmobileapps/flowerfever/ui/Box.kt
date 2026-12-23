@@ -108,11 +108,12 @@ open class Box(init: Box.() -> Unit = {}) {
             val hs = flow.mapIndexed { i, k -> sizes[i].second + if (totalGrow > 0 && free > 0) free * k.grow / totalGrow else 0f }
             val rest = max(0f, ih - (hs.sum() + flow.sumOf { (it.margin[0] + it.margin[2]).toDouble() }.toFloat() + gap * max(0, flow.size - 1)))
             var cy = iy + when (justify) { "center" -> rest / 2; "end" -> rest; else -> 0f }
+            val betweenV = if (justify == "between" && flow.size > 1) rest / (flow.size - 1) else 0f
             flow.forEachIndexed { i, k ->
                 val a = k.self ?: align; val kw0 = sizes[i].first
                 val kw = if (a == "stretch" && k.width == null) iw - k.margin[1] - k.margin[3] else min(kw0, iw)
                 val kx = ix + k.margin[3] + when (a) { "center" -> (iw - k.margin[1] - k.margin[3] - kw) / 2; "end" -> iw - k.margin[1] - k.margin[3] - kw; else -> 0f }
-                k.place(kx, cy + k.margin[0], kw, hs[i]); cy += hs[i] + k.margin[0] + k.margin[2] + gap
+                k.place(kx, cy + k.margin[0], kw, hs[i]); cy += hs[i] + k.margin[0] + k.margin[2] + gap + betweenV
             }
         }
         for (k in kids.filter { it.visible && it.abs != null }) {

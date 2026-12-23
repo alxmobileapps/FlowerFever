@@ -99,14 +99,14 @@ class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String)
             // daily gift + weekly
             if (wk >= 0) box { row = true; gap = 22 * U; width = 871 * U; m(26 * U, 0f, 0f, 0f)
                 add(half(true) {
-                    box { row = true; gap = 14 * U; align = "center"; box { width = 92 * U; img = bmp("art/home_img_gift.webp") }
+                    box { row = true; gap = 14 * U; align = "center"; grow = 1f; box { width = 92 * U; img = bmp("art/home_img_gift.webp") }
                         box { grow = 1f; txt("Daily Gift") { font = Css.Font(Css.BALOO, 40 * U, 800); color = PINK_INK; lineH = 42 * U }
                             val (d, n) = dailyAmount(); txt(if (daily) "Day ${d + 1}: +$n 💎" else "Next in ${fmtWait(msToTomorrow())}") { font = Css.Font(Css.BALOO, 35 * U, 600); color = "#8a5e6e"; lineH = 38.5f * U } } }
                     add(gold(if (daily) "Collect" else if (save.adLeft("gems") > 0) "▶ +1 💎" else "Shop") { if (daily) actions?.collect() else if (save.adLeft("gems") > 0) actions?.adGems() else actions?.shop() })
                 })
                 val done = save.s.optString("weekly") == save.weekKey()
                 add(half(false, done) {
-                    box { row = true; gap = 14 * U; align = "center"; box { width = 92 * U; height = 92 * U; paintExtra = { ctx, r, _ -> Css.text(ctx, "🏆", r.centerX(), r.top, r.height(), Css.Font("system", 70 * U, 400), "#000", "center") } }
+                    box { row = true; gap = 14 * U; align = "center"; grow = 1f; box { width = 92 * U; height = 92 * U; paintExtra = { ctx, r, _ -> Css.text(ctx, "🏆", r.centerX(), r.top, r.height(), Css.Font("system", 70 * U, 400), "#000", "center") } }
                         box { grow = 1f; txt("Weekly Challenge") { font = Css.Font(Css.BALOO, 40 * U, 800); color = PINK_INK; lineH = 42 * U }
                             txt(if (done) "Done this week ✓" else "Win +10 💎") { font = Css.Font(Css.BALOO, 35 * U, if (done) 800 else 600); color = if (done) "#2f8a3e" else "#8a5e6e"; lineH = 38.5f * U } } }
                     add(gold(if (done) "Play again" else "Play ›", if (done) "green" else "weekly") { actions?.weekly(wk) })
