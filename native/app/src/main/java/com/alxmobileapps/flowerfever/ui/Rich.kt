@@ -8,7 +8,7 @@ import kotlin.math.*
  */
 object Rich { const val B = "\u0001"; const val COIN = "\uE000"; const val GEM = "\uE001"; fun b(s: Any) = "$B$s$B" }
 
-class RichBox(val src: String, var rf: Css.Font, var bf: Css.Font, var col: String, var boldCol: String? = null, var lh: Float = rf.size * 1.4f, var align: String = "center") : Box() {
+class RichBox(val src: String, var rf: Css.Font, var bf: Css.Font, var col: String, var boldCol: String? = null, var lh: Float = rf.size * 1.4f, var ta: String = "center") : Box() {
     private class Seg(val s: String, val bold: Boolean, val icon: Int)   // icon 0 none, 1 coin, 2 gem
     private class Word(val segs: List<Seg>, val w: Float)
     private var lines: List<List<Word>> = emptyList()
@@ -47,7 +47,7 @@ class RichBox(val src: String, var rf: Css.Font, var bf: Css.Font, var col: Stri
         ctx.save(); if (opacity < 1f) ctx.globalAlpha = ctx.globalAlpha * opacity
         if (bg != null || shadow != null) Css.box(ctx, frame.left, frame.top, frame.width(), frame.height(), radius, bg, shadow, border, borderColor)
         val ix = frame.left + pad[3]; val iw = frame.width() - pad[1] - pad[3]; var top = frame.top + pad[0]; val sp = Css.measure(" ", rf)
-        for (l in lines) { var x = when (align) { "center" -> ix + (iw - lineW(l)) / 2; "right" -> ix + iw - lineW(l); else -> ix }
+        for (l in lines) { var x = when (ta) { "center" -> ix + (iw - lineW(l)) / 2; "right" -> ix + iw - lineW(l); else -> ix }
             l.forEachIndexed { i, wd -> if (i > 0) x += sp
                 for (g in wd.segs) { val sw = segW(g)
                     when (g.icon) { 1 -> Cards.drawCoin(ctx, x + 1f, top + (lh - rf.size * 1.1f) / 2 + rf.size * .08f, rf.size * 1.1f)

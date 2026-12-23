@@ -283,7 +283,7 @@ class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitma
     private fun needList(okLv: Boolean, lvNeed: Int, okC: Boolean, cost: Int): Box = Box { m(10f, 0f, 10f, 0f)
         val L = lv()
         for ((ok, s) in listOf(okLv to "${if (okLv) "✓" else "✗"} Garden Level $lvNeed ${B}\u0002(you are Level $L)$B", okC to "${if (okC) "✓" else "✗"} $COIN$cost (you have $coins)"))
-            add(RichBox(s.replace("$B\u0002", "").replace(B, ""), Css.Font(Css.NUNITO, 16f, 900), Css.Font(Css.NUNITO, 16f, 900), if (ok) "#2f8a3a" else "#b04a3a", lh = 22.4f, align = "left").also { it.bg = "#fff"; it.radius = 12f; it.p(9f, 12f, 9f, 12f); it.m(6f, 0f, 6f, 0f) })
+            add(RichBox(s.replace("$B\u0002", "").replace(B, ""), Css.Font(Css.NUNITO, 16f, 900), Css.Font(Css.NUNITO, 16f, 900), if (ok) "#2f8a3a" else "#b04a3a", lh = 22.4f, ta = "left").also { it.bg = "#fff"; it.radius = 12f; it.p(9f, 12f, 9f, 12f); it.m(6f, 0f, 6f, 0f) })
     }
     fun openBed(bi: Int) {
         area = null; val bd = Farm.BEDS[bi]; val s = f.getJSONArray("beds").getJSONObject(bi)
@@ -389,9 +389,9 @@ class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitma
                 add(RichBox("$GEM${save.gems}", Css.Font(Css.BALOO, 20f, 800), Css.Font(Css.BALOO, 20f, 800), "#3d2a1e", lh = 38f).also { it.bg = "#fff"; it.radius = 999f; it.p(0f, 16f, 0f, 12f); it.shadow = "inset 0 -1.7px 0 #f3d6e2,0 3px 0 #f0bfd2" })
                 add(RichBox("$COIN${coins}", Css.Font(Css.BALOO, 18f, 800), Css.Font(Css.BALOO, 18f, 800), INK, lh = 26f).also { it.bg = "#fff"; it.radius = 14f; it.p(6f, 12f, 6f, 12f); it.shadow = "inset 0 -2px 0 #efe0c6" }) }
             p("Buy: 1 diamond → $COIN${Farm.FC_PER_GEM} · Sell: $COIN${Farm.FC_SELL} → 1 diamond")
-            add(RichBox("$GEM → $COIN", Css.Font(Css.BALOO, 21f, 800), Css.Font(Css.BALOO, 21f, 800), H3, lh = 25f, align = "left").also { it.m(10f, 0f, 0f, 0f) })
+            add(RichBox("$GEM → $COIN", Css.Font(Css.BALOO, 21f, 800), Css.Font(Css.BALOO, 21f, 800), H3, lh = 25f, ta = "left").also { it.m(10f, 0f, 0f, 0f) })
             grid(2, listOf(1, 5, 10, 25).map { cv(false, it) }, 8f).also { it.p(0f); it.m(10f, 0f, 10f, 0f) }
-            add(RichBox("$COIN → $GEM (${left} of ${Farm.SELL_DAY} left today)", Css.Font(Css.BALOO, 21f, 800), Css.Font(Css.BALOO, 21f, 800), H3, lh = 25f, align = "left").also { it.m(10f, 0f, 0f, 0f) })
+            add(RichBox("$COIN → $GEM (${left} of ${Farm.SELL_DAY} left today)", Css.Font(Css.BALOO, 21f, 800), Css.Font(Css.BALOO, 21f, 800), H3, lh = 25f, ta = "left").also { it.m(10f, 0f, 0f, 0f) })
             grid(2, listOf(1, 2, 3, 5).map { cv(true, it) }, 8f).also { it.p(0f); it.m(10f, 0f, 10f, 0f) }
             btns { btn("Close", "alt") { closeSheet() } } }
     }

@@ -134,7 +134,7 @@ class Bouquets(val g: GardenScreen) {
     }
     private fun Box.whyBox(title: String, why: List<String>) { if (why.isEmpty()) return
         add(Box { bg = "#fff6ea"; radius = 12f; p(8f, 10f, 8f, 10f); m(8f, 0f, 8f, 0f); txt(title) { font = Css.Font(Css.NUNITO, 14f, 900); color = "#5a2e44"; lineH = 18f }
-            for (w in why) add(RichBox(w, Css.Font(Css.NUNITO, 14f, 700), Css.Font(Css.NUNITO, 14f, 900), "#6b4a2e", lh = 18.2f, align = "left").also { it.m(4f, 0f, 0f, 0f) }) }) }
+            for (w in why) add(RichBox(w, Css.Font(Css.NUNITO, 14f, 700), Css.Font(Css.NUNITO, 14f, 900), "#6b4a2e", lh = 18.2f, ta = "left").also { it.m(4f, 0f, 0f, 0f) }) }) }
     fun plantAll(no: Int) {
         val bq = BQ.find { it.no == no } ?: return; val pl = plantPlan(bq)
         if (pl.plan.isEmpty()) { val poor = pl.why.any { "not enough coins" in it || "not enough water" in it }
