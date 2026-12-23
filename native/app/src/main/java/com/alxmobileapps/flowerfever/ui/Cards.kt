@@ -107,5 +107,9 @@ object Cards {
     }
     /** cubic-bezier(.2, 1.7, .4, 1) */
     fun overshoot(x: Float): Float { var lo = 0f; var hi = 1f; var u = x; repeat(22) { val bx = 3 * (1 - u) * (1 - u) * u * .2f + 3 * (1 - u) * u * u * .4f + u * u * u; if (bx < x) lo = u else hi = u; u = (lo + hi) / 2 }; return 3 * (1 - u) * (1 - u) * u * 1.7f + 3 * (1 - u) * u * u * 1f + u * u * u }
-    fun mixC(a: String, b: String, k: Float): String { val ca = Ctx.parseColor(a); val cb = Ctx.parseColor(b); fun m(x: Int, y: Int) = (x + (y - x) * k).roundToInt(); return "rgb(${m(ca shr 16 and 255, cb shr 16 and 255)},${m(ca shr 8 and 255, cb shr 8 and 255)},${m(ca and 255, cb and 255)})" }
+    fun mixC(a: String, b: String, k: Float): String {
+        val ca = Ctx.parseColor(a); val cb = Ctx.parseColor(b)
+        fun m(x: Int, y: Int): Int = (x + (y - x) * k).roundToInt()
+        return "rgb(" + m((ca shr 16) and 255, (cb shr 16) and 255) + "," + m((ca shr 8) and 255, (cb shr 8) and 255) + "," + m(ca and 255, cb and 255) + ")"
+    }
 }
