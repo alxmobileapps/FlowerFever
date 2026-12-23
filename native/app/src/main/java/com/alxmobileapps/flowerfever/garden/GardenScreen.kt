@@ -217,7 +217,7 @@ class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitma
 
     // ---------- sheets ----------
     fun sheetShow(build: Box.() -> Unit) {
-        val card = Box { bg = "#fffaf0"; radius = 24f; p(18f, 18f, 14f, 18f); shadow = "0 10px 30px rgba(0,0,0,.3)" }
+        val card = Box { bg = "#fffaf0"; radius = 24f; p(18f, 18f, 14f, 18f); shadow = "0 10px 30px rgba(0,0,0,.3)"; collapse = true }
         card.build(); val cw = min(440f, W - 24f); card.width = cw; card.maxH = (H - 24f) * .9f
         val (_, h) = card.measure(cw); card.place((W - cw) / 2, H - 12f - h, cw, h)
         val first = sheet == null; sheet = card; if (first) sheetT0 = now
@@ -411,7 +411,7 @@ class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitma
                 for (pt in Farm.PETS) { val n = Farm.petCount(f, pt.k); val full = n >= pt.max; val lock = pt.lv > L; val price = Farm.petPrice(pt, n)
                     box { row = true; align = "center"; gap = 10f; bg = "#fff"; radius = 14f; p(8f, 10f, 8f, 10f); shadow = "inset 0 -3px 0 #efe0c6"; if (lock) opacity = .6f
                         box { width = 46f; height = 46f; radius = 12f; p(5f); bg = "radial-gradient(circle,#eaf7dc,#d4ecc0)"; add(Box { img = bmp("art/farm_pet_${pt.k}_0.webp"); imgFit = "contain"; width = 36f; height = 36f; if (lock) grey = 1f }) }
-                        box { grow = 1f; txt(pt.n) { font = Css.Font(Css.BALOO, 15f, 800); color = "#5a3a22"; lineH = 18f }; txt(pt.what) { font = Css.Font(Css.NUNITO, 13f, 700); color = "#8a6a50"; lineH = 16.25f }
+                        box { grow = 1f; txt(pt.n) { font = Css.Font(Css.BALOO, 15f, 800); color = "#5a3a22"; lineH = 18f }; txt(pt.what) { font = Css.Font(Css.NUNITO, 10.83f, 700); color = "#8a6a50"; lineH = 13.5f }
                             if (n > 0) txt("You have $n" + if (pt.max > 1) " of ${pt.max}" else "") { font = Css.Font(Css.NUNITO, 12f, 700); color = "#3d8a2e"; lineH = 14.4f } }
                         add(RichBox(if (full) "✓ Owned" else if (lock) "🔒 Lv ${pt.lv}" else "$COIN$price", Css.Font(Css.BALOO, 15f, 800), Css.Font(Css.BALOO, 15f, 800), if (full) "#3d8a2e" else "#5a3a22", lh = 15f))
                         onTap = { petTap(pt) } } } })

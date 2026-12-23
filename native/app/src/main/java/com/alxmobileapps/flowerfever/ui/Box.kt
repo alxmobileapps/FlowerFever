@@ -36,6 +36,8 @@ open class Box(init: Box.() -> Unit = {}) {
     var aspect: Float? = null
     /** CSS filter grayscale(1) brightness() on the picture */
     var grey: Float? = null
+    /** CSS margin collapsing between the children of a column (block flow) */
+    var collapse = false
     val kids = ArrayList<Box>()
     val frame = RectF()
     private var layout: StaticLayout? = null
@@ -73,7 +75,7 @@ open class Box(init: Box.() -> Unit = {}) {
                 val free = innerAvail - ws.sum() - flow.sumOf { (it.margin[1] + it.margin[3]).toDouble() }.toFloat() - gap * max(0, flow.size - 1)
                 if (totalGrow > 0 && free > 0 && innerAvail < Float.MAX_VALUE / 8) flow.forEachIndexed { i, k -> ws[i] += free * k.grow / totalGrow }
                 cw = 0f; ch = 0f; flow.forEachIndexed { i, k -> val (_, h) = k.measure(ws[i]); cw += ws[i] + k.margin[1] + k.margin[3] + (if (i > 0) gap else 0f); ch = max(ch, h + k.margin[0] + k.margin[2]) } }
-            else { cw = 0f; ch = 0f; flow.forEachIndexed { i, k -> val (w, h) = k.measure(innerAvail - k.margin[1] - k.margin[3]); cw = max(cw, w + k.margin[1] + k.margin[3]); ch += h + k.margin[0] + k.margin[2] + (if (i > 0) gap else 0f) } }
+            else { cw = 0f; ch = 0f; flow.forEachIndexed { i, k -> val (w, h) = k.measure(innerAvail - k.margin[1] - k.margin[3]); cw = max(cw, w + k.margin[1] + k.margin[3]); ch += h + k.margin[0] + k.margin[2] + (if (i > 0) gap else 0f) - (if (collapse && i > 0) min(flow[i - 1].margin[2], k.margin[0]) else 0f) } }
         }
         val w = (width ?: (cw + pad[1] + pad[3])).coerceIn(minW, maxW)
         var h = max(minH, height ?: (ch + pad[0] + pad[2]))
@@ -126,6 +128,7 @@ open class Box(init: Box.() -> Unit = {}) {
                 val a = k.self ?: align; val kw0 = sizes[i].first
                 val kw = if (a == "stretch" && k.width == null) iw - k.margin[1] - k.margin[3] else min(kw0, iw)
                 val kx = ix + k.margin[3] + when (a) { "center" -> (iw - k.margin[1] - k.margin[3] - kw) / 2; "end" -> iw - k.margin[1] - k.margin[3] - kw; else -> 0f }
+                if (collapse && i > 0) cy -= min(flow[i - 1].margin[2], k.margin[0])
                 k.place(kx, cy + k.margin[0], kw, hs[i]); cy += hs[i] + k.margin[0] + k.margin[2] + gap + betweenV
             }
         }
