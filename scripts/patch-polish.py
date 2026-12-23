@@ -53,7 +53,7 @@ function mapWinAnim(el, sc, won) {
   let done = false;
   const later = (ms, f) => timers.push(setTimeout(() => { if (el.isConnected && !done) f(); }, ms));
   const ready = () => {
-    done = true; timers.forEach(clearTimeout);
+    done = true; timers.forEach(clearTimeout); el.querySelectorAll(".mzoom").forEach(x => x.remove());
     stars.forEach(s => s.classList.remove("pend")); if (title) title.classList.remove("pend");
     if (nx) { place(nx); nx.classList.remove("pre"); }
     setTimeout(() => hop.remove(), 50);
@@ -61,9 +61,28 @@ function mapWinAnim(el, sc, won) {
   };
   skipB.onclick = ready;
   if (playB) playB.onclick = () => nx.click();
-  let t = 500;
-  stars.forEach(s => { later(t, () => { s.classList.remove("pend"); s.classList.add("popin"); }); t += 380; });
-  if (title) { t += 150; later(t, () => { title.classList.remove("pend"); title.classList.add("stamp"); }); t += 900; }
+  // a close-up in the middle of the map: big level disc, the stars slam in one by one, then the title with confetti; then it flies into the level
+  const nOn = stars.filter(s => s.classList.contains("on")).length, tl = title ? title.textContent.trim() : "", tk = title ? ([...title.classList].find(c => /^t[0-9]$/.test(c)) || "") : "";
+  const z = document.createElement("div"); z.className = "mzoom";
+  z.innerHTML = `<div class="mzin"><div class="mzstars">${[1, 2, 3].map(k => `<i class="${k <= nOn ? "on" : ""}">★</i>`).join("")}</div><div class="mzdisc">${won + 1}</div>${tl ? `<div class="mztitle ${tk}">${tl}!</div>` : ""}</div>`;
+  mv.appendChild(z);
+  const burst = (e, n, col) => { const zr = z.getBoundingClientRect(), r = e.getBoundingClientRect(), cx = r.left + r.width / 2 - zr.left, cy = r.top + r.height / 2 - zr.top;
+    for (let k = 0; k < n; k++) { const d = document.createElement("i"), a = Math.random() * 6.283, v = 60 + Math.random() * (col ? 70 : 150);
+      d.className = "mzp" + (col ? " st" : ""); d.textContent = col ? "★" : ""; d.style.left = cx + "px"; d.style.top = cy + "px";
+      d.style.setProperty("--dx", Math.cos(a) * v + "px"); d.style.setProperty("--dy", Math.sin(a) * v + "px");
+      d.style.background = col ? "none" : ["#ff5c9a", "#ffd23a", "#6fd3ff", "#8ee07a", "#b98cff"][k % 5]; if (col) d.style.color = col;
+      z.appendChild(d); setTimeout(() => d.remove(), 900); } };
+  const zs = [...z.querySelectorAll(".mzstars i")];
+  let t = 550;
+  zs.forEach(s => { later(t, () => { s.classList.add("in"); if (s.classList.contains("on")) { burst(s, 9, "#ffc928"); try { sfx("create"); haptic("swap"); } catch (e) {} } }); t += 450; });
+  if (tl) { t += 200; later(t, () => { const e = z.querySelector(".mztitle"); e.classList.add("in"); burst(e, 28); try { sfx("create"); haptic("swap"); } catch (e2) {} }); t += 1300; } else t += 500;
+  later(t, () => {
+    const zi = z.querySelector(".mzin"), d = z.querySelector(".mzdisc").getBoundingClientRect(), r = w.getBoundingClientRect();
+    zi.style.transform = `translate(${r.left + r.width / 2 - (d.left + d.width / 2)}px,${r.top + r.height / 2 - (d.top + d.height / 2)}px) scale(.3)`; z.classList.add("out");
+  });
+  t += 560;
+  later(t, () => { z.remove(); stars.forEach(s => { s.classList.remove("pend"); s.classList.add("popin"); }); if (title) { title.classList.remove("pend"); title.classList.add("stamp"); } });
+  t += 450;
   if (!nx) { later(t, ready); return; }
   later(t, () => {
     sc.scrollTo({ top: Math.max(0, at(nx)[1] - sc.clientHeight * .55), behavior: "smooth" });
@@ -116,6 +135,29 @@ rep("</head>", """<style>/* POLISH_PATCH */
 .mskip{position:absolute;right:14px;bottom:0;border:0;border-radius:999px;padding:10px 18px;background:rgba(255,255,255,.92);color:#7a3a55;font:800 17px/1 var(--body);box-shadow:0 3px 10px rgba(0,0,0,.22)}
 .mplay{min-width:68%;font-size:22px!important;padding:16px 24px!important;animation:mplayin .45s cubic-bezier(.3,1.6,.5,1)}
 @keyframes mplayin{0%{opacity:0;transform:translateY(30px) scale(.9)}100%{opacity:1;transform:none}}
+.mzoom{position:absolute;inset:0;z-index:7;display:grid;place-items:center;background:radial-gradient(circle at 50% 45%,rgba(255,240,250,.35),rgba(60,10,40,.62));animation:mzfade .35s ease-out;transition:background .5s;pointer-events:none;overflow:hidden}
+.mzoom.out{background:rgba(60,10,40,0)}
+@keyframes mzfade{0%{opacity:0}100%{opacity:1}}
+.mzin{position:relative;display:flex;flex-direction:column;align-items:center;transition:transform .55s cubic-bezier(.5,0,.6,1),opacity .55s;animation:mzin .5s cubic-bezier(.3,1.5,.5,1)}
+.mzoom.out .mzin{opacity:0}
+@keyframes mzin{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+.mzstars{display:flex;align-items:flex-end;gap:6px;margin-bottom:-14px;z-index:2}
+.mzstars i{font:900 62px/1 var(--body);font-style:normal;color:#eadfe5;-webkit-text-stroke:2px #cdb8c3;opacity:.0}
+.mzstars i:nth-child(2){font-size:78px;transform:translateY(-14px)}
+.mzstars i.in{opacity:1}
+.mzstars i.in.on{color:#ffc928;-webkit-text-stroke:2px #b57d00;text-shadow:0 0 18px rgba(255,210,58,.95),0 4px 0 #c98a00;animation:mzslam .5s cubic-bezier(.3,1.7,.5,1)}
+.mzstars i:nth-child(2).in.on{animation-name:mzslam2}
+@keyframes mzslam{0%{transform:scale(3.2) rotate(-50deg);opacity:0}100%{transform:scale(1) rotate(0);opacity:1}}
+@keyframes mzslam2{0%{transform:translateY(-14px) scale(3.2) rotate(50deg);opacity:0}100%{transform:translateY(-14px) scale(1) rotate(0);opacity:1}}
+.mzdisc{width:132px;height:132px;border-radius:50%;display:grid;place-items:center;font:900 58px/1 var(--body);color:#fff;background:radial-gradient(circle at 35% 30%,#ffb3d0,#f05c95 60%,#c22f6c);border:7px solid #fff;box-shadow:0 0 0 6px #ffd0e1,0 12px 30px rgba(0,0,0,.35);text-shadow:0 3px 0 #a3265a}
+.mztitle{margin-top:14px;font:400 50px/1.25 "Pacifico","Brush Script MT",cursive;color:#fff;-webkit-text-stroke:2px #ff3fae;paint-order:stroke fill;text-shadow:0 0 22px rgba(255,90,180,.95),0 5px 0 #b51d6e;transform:rotate(-5deg);opacity:0;white-space:nowrap}
+.mztitle.t3{background:linear-gradient(90deg,#ff5c5c,#ffb13b,#ffe94a,#5fd36b,#4fb6ff,#b07cff);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:2px #fff}
+.mztitle.in{opacity:1;animation:mztstamp .7s cubic-bezier(.3,1.6,.5,1),mztshake .5s .45s ease-in-out}
+@keyframes mztstamp{0%{transform:rotate(-5deg) scale(3);opacity:0}100%{transform:rotate(-5deg) scale(1);opacity:1}}
+@keyframes mztshake{0%,100%{transform:rotate(-5deg)}25%{transform:rotate(-8deg) translateX(-6px)}75%{transform:rotate(-2deg) translateX(6px)}}
+.mzp{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:3px;animation:mzp .85s cubic-bezier(.2,.7,.4,1) forwards;font-style:normal}
+.mzp.st{width:auto;height:auto;font:900 22px/1 var(--body);margin:-11px 0 0 -8px}
+@keyframes mzp{0%{transform:translate(0,0) scale(1) rotate(0);opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(.4) rotate(220deg);opacity:0}}
 @media (prefers-reduced-motion:reduce){.h3arr,.mhop.jump svg,.mn.bump,.mn.arrive,.mn.arrive .pin{animation:none}}
 </style>
 </head>""")
