@@ -15,6 +15,6 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.11.1" }
       - name: Build debug APK (test copy, installs beside the real app)
-        run: gradle -p native :app:assembleDebug --no-daemon
+        run: gradle -p native :app:testDebugUnitTest :app:assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with: { name: flower-fever-native-debug, path: native/app/build/outputs/apk/debug/*.apk }
