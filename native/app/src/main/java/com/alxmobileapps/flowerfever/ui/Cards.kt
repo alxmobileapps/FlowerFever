@@ -23,7 +23,7 @@ object Cards {
         width = tw + 60f; height = 42f; absAt(t = top - 23.1f); radius = 16f
         bg = "linear-gradient(rgb(255, 138, 180), rgb(232, 70, 126))"; shadow = "rgba(255, 255, 255, 0.5) 0px 2px 0px 0px inset, rgb(163, 19, 76) 0px 4px 0px 0px, rgba(160, 20, 70, 0.3) 0px 8px 14px 0px"
         paintExtra = { ctx, r, _ ->
-            Css.text(ctx, text, r.centerX(), r.top + 11f, 22f, f, "rgb(255, 244, 214)", "center", null, 3f, "rgb(163, 19, 76)")
+            Css.text(ctx, text, r.centerX(), r.top + 11f, 22f, f, "rgb(255, 244, 214)", "center", null, 3f, "rgb(163, 19, 76)", true)
             Css.text(ctx, "✿", r.left + 9f + 8.38f, r.top + 11f - 1f, 20f, FLOWER_GLYPH, "rgb(255, 243, 160)", "center")
             Css.text(ctx, "✿", r.right - 9f - 8.38f, r.top + 11f - 1f, 20f, FLOWER_GLYPH, "rgb(255, 243, 160)", "center")
         }

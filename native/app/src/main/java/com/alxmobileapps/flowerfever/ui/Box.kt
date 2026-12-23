@@ -134,8 +134,7 @@ open class Box(init: Box.() -> Unit = {}) {
         for (i in 0 until lay.lineCount) {
             val line = s.substring(lay.getLineStart(i), lay.getLineEnd(i)).trimEnd()
             val x = when (textAlign) { "center" -> ix + iw / 2; "right" -> ix + iw; else -> ix }
-            if (strokeUnder && stroke > 0f && strokeColor != null) Css.text(ctx, line, x, top, lh(), font, strokeColor!!, textAlign, null, stroke * 2, strokeColor)
-            Css.text(ctx, line, x, top, lh(), font, color, textAlign, textShadow, if (strokeUnder) 0f else stroke, strokeColor)
+            Css.text(ctx, line, x, top, lh(), font, color, textAlign, textShadow, stroke, strokeColor, strokeUnder)
             top += lh()
         }
     }

@@ -159,7 +159,7 @@ object Css {
      * Draws text like the browser: [x] is the left edge (or centre / right with [align]), [top] the line box top,
      * text-shadow list, -webkit-text-stroke (drawn under the fill, as Chrome paints a stroke centred on the outline).
      */
-    fun text(ctx: Ctx, s: String, x: Float, top: Float, lineH: Float, f: Font, color: String, align: String = "left", shadow: String? = null, stroke: Float = 0f, strokeColor: String? = null) {
+    fun text(ctx: Ctx, s: String, x: Float, top: Float, lineH: Float, f: Font, color: String, align: String = "left", shadow: String? = null, stroke: Float = 0f, strokeColor: String? = null, under: Boolean = false) {
         val y = baseline(f, top, lineH)
         ctx.font(if (f.family == "system") Typeface.DEFAULT else face(f.family, f.weight), f.size); ctx.textAlign = align; ctx.textBaseline = "alphabetic"
         ctx.letterSpacing = f.letterSpacing; ctx.textSkew = if (f.italic) -.2f else 0f
@@ -169,8 +169,9 @@ object Css {
             else { ctx.fillStyle = argb(sh.color); ctx.translate(-10000f, 0f); ctx.shadowOffsetX = (sh.dx + 10000f) * ctx.scaleNow; ctx.fillText(s, x, y) }
             ctx.restore()
         }
+        if (under && stroke > 0f && strokeColor != null) { ctx.strokeStyle = strokeColor; ctx.lineWidth = stroke; ctx.lineJoin = "round"; ctx.strokeText(s, x, y) }   // paint-order: stroke fill
         ctx.fillStyle = color; ctx.fillText(s, x, y)
-        if (stroke > 0f && strokeColor != null) { ctx.strokeStyle = strokeColor; ctx.lineWidth = stroke; ctx.lineJoin = "round"; ctx.strokeText(s, x, y) }
+        if (!under && stroke > 0f && strokeColor != null) { ctx.strokeStyle = strokeColor; ctx.lineWidth = stroke; ctx.lineJoin = "round"; ctx.strokeText(s, x, y) }
         ctx.letterSpacing = 0f; ctx.textSkew = 0f
     }
     fun argb(c: Int) = "rgba(${Color.red(c)},${Color.green(c)},${Color.blue(c)},${Color.alpha(c) / 255f})"
