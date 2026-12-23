@@ -14,8 +14,10 @@ class Piece(var color: Int, var type: String = "normal") {
     var px = 0f; var py = 0f; var vy = 0f
     var falling = false
     var armed = false; var fired = false; var shield = false
-    var frozen = 0            // ice layers on the flower (0 = none)
+    var frozen = false        // the flower is locked in ice
     var radius = 1
+    // timing marks used by the turn flow (ms of the game clock, 0 = not set), same names as the original
+    var marked = 0L; var later = false; var queued = false; var charge = 0L; var pop = 0L; var spinGrow = 0L; var nope = 0L; var thawT = 0L
     val kind get() = if (type == "stripeH" || type == "stripeV") "stripe" else type
     val isSpecial get() = type != "normal"
     companion object { var nextId = 1 }
@@ -97,7 +99,7 @@ class Board(val rows: Int = 10, val cols: Int = 9, val rng: Random = Random.Defa
 
     /** pickSpawn: the cell where the new power-up appears (the swapped cell if it is in the group, else the crossing or the middle of the longest run). */
     fun pickSpawn(g: Group, type: String, swapCells: List<IntArray>?): IntArray? {
-        fun ok(a: IntArray) = grid[a[0]][a[1]]?.let { it.type == "normal" && it.frozen == 0 } ?: false
+        fun ok(a: IntArray) = grid[a[0]][a[1]]?.let { it.type == "normal" && !it.frozen } ?: false
         fun inG(a: IntArray) = g.set.contains(a[0] * cols + a[1])
         val cands = mutableListOf<IntArray>()
         swapCells?.forEach { if (inG(it)) cands.add(it) }
@@ -109,7 +111,7 @@ class Board(val rows: Int = 10, val cols: Int = 9, val rng: Random = Random.Defa
 
     private fun swapMakesMove(r: Int, c: Int, r2: Int, c2: Int): Boolean {
         val a = grid[r][c] ?: return false; val b = grid[r2][c2] ?: return false
-        if (a.frozen > 0 || b.frozen > 0) return false
+        if (a.frozen || b.frozen) return false
         if (a.type == "bomb" || b.type == "bomb" || (a.isSpecial && b.isSpecial)) return true
         grid[r][c] = b; grid[r2][c2] = a
         val ok = findGroups().isNotEmpty()
@@ -137,7 +139,7 @@ class Board(val rows: Int = 10, val cols: Int = 9, val rng: Random = Random.Defa
     }
 
     // ---------------- Falling and refill ----------------
-    fun blockedCell(r: Int, c: Int): Boolean { if (mask[r][c] != 1 || ground[r][c] > 0) return true; return (grid[r][c]?.frozen ?: 0) > 0 }
+    fun blockedCell(r: Int, c: Int): Boolean { if (mask[r][c] != 1 || ground[r][c] > 0) return true; return grid[r][c]?.frozen == true }
     fun staysInShower(p: Piece?) = inShower && p != null && p.type != "normal"
 
     /** refillColor: the color of a new flower (lucky refills help a follow-up cascade; calm refills avoid ready-made matches). */
@@ -200,7 +202,7 @@ class Board(val rows: Int = 10, val cols: Int = 9, val rng: Random = Random.Defa
                 var dr = nr; while (dr < rows - 1 && staysInShower(grid[dr][nc]) && !blockedCell(dr, nc)) dr++
                 if (blockedCell(sr, ec) || blockedCell(dr, nc)) return@forEachIndexed
                 val src = grid[sr][ec]
-                if (src == null || src.frozen > 0 || staysInShower(src) || grid[dr][nc] != null) return@forEachIndexed
+                if (src == null || src.frozen || staysInShower(src) || grid[dr][nc] != null) return@forEachIndexed
                 grid[sr][ec] = null; grid[dr][nc] = src; src.r = dr; src.c = nc; src.px = nc.toFloat(); src.py = nr - 1 - teleK[i]++ * 1.15f
                 src.vy = 0f; src.falling = true; moved = true; ch = true
             }
@@ -216,7 +218,7 @@ class Board(val rows: Int = 10, val cols: Int = 9, val rng: Random = Random.Defa
             if (mask[r][c] != 1 || ground[r][c] > 0 || grid[r][c] != null || !blockedCell(r - 1, c)) continue
             for (dc in if (rng.nextBoolean()) listOf(-1, 1) else listOf(1, -1)) {
                 val sc = c + dc; if (sc < 0 || sc >= cols) continue
-                val p = grid[r - 1][sc]; if (p == null || p.frozen > 0 || staysInShower(p) || p.id in used) continue
+                val p = grid[r - 1][sc]; if (p == null || p.frozen || staysInShower(p) || p.id in used) continue
                 val reg = regionOf; if (reg != null && reg(r, c) != reg(r - 1, sc)) continue   // never into another board part
                 if (!blockedCell(r, sc) && grid[r][sc] == null) continue
                 grid[r][c] = p; grid[r - 1][sc] = null; p.r = r; p.c = c; p.falling = false; p.vy = 0f; used.add(p.id); moved = true; break
