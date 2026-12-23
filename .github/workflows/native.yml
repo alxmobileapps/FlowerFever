@@ -4,6 +4,8 @@ on:
     branches: [native]
     paths: ["native/**", ".github/workflows/native.yml"]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,3 +23,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: screens, path: native/app/build/screens/ }
+      - name: Publish the test pictures to the native-screens branch (for side-by-side checks)
+        if: always()
+        run: |
+          [ -d native/app/build/screens ] || exit 0
+          cd native/app/build/screens
+          git init -q -b native-screens && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "screens ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" native-screens
