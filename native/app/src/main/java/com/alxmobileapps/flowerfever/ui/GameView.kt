@@ -40,6 +40,11 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
     var homeOpen = false
     fun openHome(h: HomeScreen) { home = h; homeOpen = true; overlay.hide(); val d = resources.displayMetrics.density; h.build(width / d, (height - insetTop - insetBottom) / d); invalidate() }
     fun closeHome() { homeOpen = false }
+    /** the level map, drawn over everything while open */
+    var map: MapScreen? = null
+    fun openMap(m: MapScreen, page: Int? = null) { map?.release(); map = m; overlay.hide(); val d = resources.displayMetrics.density; m.open(width / d, (height - insetTop - insetBottom) / d, page); invalidate() }
+    fun closeMap() { map?.release(); map = null }
+    private var mapLastY = 0f; private var mapDownY = 0f; private var mapDownX = 0f; private var mapDrag = false; private var mapT = 0L; private var mapV = 0f
     private var needBackdrop = false
 
     init {
@@ -97,6 +102,11 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) = relayout()
 
     override fun onDraw(canvas: Canvas) {
+        map?.let { mp ->
+            val d = resources.displayMetrics.density; art.DPR = d
+            c2.reset(canvas); c2.setTransform(d, 0f, 0f, d, 0f, insetTop.toFloat()); mp.draw(c2, scene.now())
+            postInvalidateOnAnimation(); return
+        }
         val hm = home
         if (homeOpen && hm != null) {
             val d = resources.displayMetrics.density; art.DPR = d
@@ -126,6 +136,15 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
     @SuppressLint("ClickableViewAccessibility")
     private var homeDownX = 0f; private var homeLastX = 0f; private var homeDrag = false
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        map?.let { mp ->
+            val d = resources.displayMetrics.density; val px = e.x / d; val py = (e.y - insetTop) / d; val now = scene.now()
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { mapDownY = py; mapDownX = px; mapLastY = py; mapDrag = false; mapT = now; mapV = 0f; mp.fling(0f) }
+                MotionEvent.ACTION_MOVE -> { if (abs(py - mapDownY) > 8) mapDrag = true; if (mapDrag) { val dt = max(1L, now - mapT); mapV = (py - mapLastY) / dt; mp.drag(py - mapLastY) }; mapLastY = py; mapT = now }
+                MotionEvent.ACTION_UP -> if (!mapDrag) mp.tap(px, py) else mp.fling(mapV)
+            }
+            return true
+        }
         val hm = home
         if (homeOpen && hm != null) {
             val d = resources.displayMetrics.density; val px = e.x / d; val py = (e.y - insetTop) / d

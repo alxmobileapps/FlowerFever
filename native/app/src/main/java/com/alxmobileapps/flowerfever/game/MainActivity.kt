@@ -36,7 +36,7 @@ class MainActivity : Activity() {
         this.save = save
         flow = GameFlow(view, save, object : GameFlow.Host {
             override fun home() = showHome()
-            override fun map(back: () -> Unit) = back()
+            override fun map(back: () -> Unit) = openMap(null, back)
         })
         setContentView(view)
         view.post { save.migrate { showHome() }; sound?.music(true) }
@@ -49,7 +49,7 @@ class MainActivity : Activity() {
         h.actions = object : HomeScreen.Actions {
             override fun play(level: Int) { view.closeHome(); flow.startLevel(level) }
             override fun weekly(level: Int) { view.closeHome(); flow.startLevel(level, true) }
-            override fun map() = pickLevel()
+            override fun map() = openMap(null) { showHome() }
             override fun garden() = soon("My Garden")
             override fun friends() = soon("Friends' Gardens")
             override fun gems() = soon("Diamonds")
@@ -66,6 +66,13 @@ class MainActivity : Activity() {
         val y = java.util.Calendar.getInstance(); y.add(java.util.Calendar.DAY_OF_MONTH, -1); val yk = "${y.get(java.util.Calendar.YEAR)}-${y.get(java.util.Calendar.MONTH) + 1}-${y.get(java.util.Calendar.DAY_OF_MONTH)}"
         val streak = if (save.s.optString("daily") == yk) save.s.optInt("streak") else 0; val n = intArrayOf(1, 1, 2, 2, 3, 3, 5)[streak % 7]
         save.s.put("streak", streak + 1); save.s.put("daily", save.todayKey()); save.addGems(n); sound?.sfx("create"); return true
+    }
+    private val sprites by lazy { com.alxmobileapps.flowerfever.ui.Art(this).sprites }
+    private fun openMap(page: Int?, back: () -> Unit) {
+        val m = com.alxmobileapps.flowerfever.ui.MapScreen(save, Levels.all.size, sprites, gardens, resources.displayMetrics.density)
+        m.onClose = { view.closeMap(); back() }
+        m.onPick = { i -> view.closeMap(); view.closeHome(); flow.startLevel(i) }
+        view.openMap(m, page)
     }
     private fun soon(what: String) { AlertDialog.Builder(this).setTitle(what).setMessage("This screen is being moved to the native app next.").setPositiveButton("OK", null).show() }
     private fun pickLevel() {

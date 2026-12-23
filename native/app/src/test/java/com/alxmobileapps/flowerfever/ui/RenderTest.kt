@@ -129,3 +129,19 @@ class HomeRenderTest {
         File("build/screens").mkdirs(); File("build/screens/home.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 }
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34])
+class MapRenderTest {
+    @Test fun map() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>(); Css.init(ctx.assets)
+        val save = com.alxmobileapps.flowerfever.game.Save(ctx); save.unlocked = 13
+        for (i in 0 until 12) save.setStars(i, 2 + i % 2)
+        val gardens = org.json.JSONArray(File("src/main/assets/gardens.json").readText())
+        val m = MapScreen(save, 2000, Art(ctx).sprites, gardens, 2f); m.open(393f, 851f, 0)
+        val bmp = Bitmap.createBitmap(786, 1702, Bitmap.Config.ARGB_8888); val g = Ctx(Canvas(bmp)); g.setTransform(2f, 0f, 0f, 2f, 0f, 0f)
+        m.draw(g, 1000L)
+        File("build/screens").mkdirs(); File("build/screens/map.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+}
