@@ -148,7 +148,7 @@ class Ctx(var canvas: Canvas) {
     private fun prep(style: Style, stroke: Boolean) {
         paint.reset(); paint.isAntiAlias = true; paint.isFilterBitmap = true
         when (style) { is Solid -> { paint.color = style.color }; is Grad -> { paint.color = Color.BLACK; paint.shader = style.shader() } }
-        paint.alpha = (Color.alpha(if (style is Solid) style.color else 255) * st.alpha).roundToInt().coerceIn(0, 255)
+        paint.alpha = ((if (style is Solid) Color.alpha(style.color) else 255) * st.alpha).roundToInt().coerceIn(0, 255)
         if (stroke) { paint.style = Paint.Style.STROKE; paint.strokeWidth = st.lineWidth; paint.strokeCap = st.cap; paint.strokeJoin = st.join; st.dash?.let { paint.pathEffect = DashPathEffect(if (it.size % 2 == 1) it + it else it, 0f) } }
         else paint.style = Paint.Style.FILL
         st.comp?.let { paint.xfermode = PorterDuffXfermode(it) }
@@ -169,15 +169,30 @@ class Ctx(var canvas: Canvas) {
     fun strokeRect(x: Number, y: Number, w: Number, h: Number) { prep(st.stroke, true); canvas.drawRect(x.toFloat(), y.toFloat(), x.toFloat() + w.toFloat(), y.toFloat() + h.toFloat(), paint) }
     fun clearRect(x: Number, y: Number, w: Number, h: Number) { paint.reset(); paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR); canvas.drawRect(x.toFloat(), y.toFloat(), x.toFloat() + w.toFloat(), y.toFloat() + h.toFloat(), paint) }
 
-    private fun imgPaint() { paint.reset(); paint.isAntiAlias = true; paint.isFilterBitmap = true; paint.alpha = (st.alpha * 255).roundToInt(); st.comp?.let { paint.xfermode = PorterDuffXfermode(it) }; shadow() }
+    private fun imgPaint() { paint.reset(); paint.isAntiAlias = true; paint.isFilterBitmap = true; paint.alpha = (st.alpha * 255).roundToInt(); st.comp?.let { paint.xfermode = PorterDuffXfermode(it) } }
+    private val shPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val rf2 = RectF()
+    /** HTML image shadows: the picture's own outline, blurred, in the shadow colour (screen-pixel blur and offset) */
+    private fun imgShadow(b: Bitmap, src: Rect?, dst: RectF) {
+        if (Color.alpha(st.shadowColor) == 0 || (st.shadowBlur <= 0f && st.sx == 0f && st.sy == 0f)) return
+        val k = scaleNow; val sigma = st.shadowBlur / 2f
+        shPaint.reset(); shPaint.isAntiAlias = true; shPaint.isFilterBitmap = true; shPaint.color = st.shadowColor
+        shPaint.alpha = (Color.alpha(st.shadowColor) * st.alpha).roundToInt().coerceIn(0, 255)
+        if (sigma > .5f) shPaint.maskFilter = BlurMaskFilter(max(.01f, (sigma - .5f) / .57735f / k), BlurMaskFilter.Blur.NORMAL)
+        st.comp?.let { shPaint.xfermode = PorterDuffXfermode(it) }
+        val a = alphaOf(b); rf2.set(dst); rf2.offset(st.sx / k, st.sy / k); canvas.drawBitmap(a, src, rf2, shPaint)
+    }
+    private val alphaCache = java.util.WeakHashMap<Bitmap, Bitmap>()
+    private fun alphaOf(b: Bitmap): Bitmap = alphaCache.getOrPut(b) { b.extractAlpha() }
     fun drawImage(b: Bitmap?, x: Number, y: Number) { if (b == null) return; drawImage(b, x, y, b.width, b.height) }
     fun drawImage(b: Bitmap?, x: Number, y: Number, w: Number, h: Number) {
-        if (b == null || b.width == 0) return; imgPaint(); rf.set(x.toFloat(), y.toFloat(), x.toFloat() + w.toFloat(), y.toFloat() + h.toFloat()); canvas.drawBitmap(b, null, rf, paint)
+        if (b == null || b.width == 0) return; rf.set(x.toFloat(), y.toFloat(), x.toFloat() + w.toFloat(), y.toFloat() + h.toFloat())
+        imgShadow(b, null, rf); imgPaint(); canvas.drawBitmap(b, null, rf, paint)
     }
     fun drawImage(b: Bitmap?, sx: Number, sy: Number, sw: Number, sh: Number, x: Number, y: Number, w: Number, h: Number) {
-        if (b == null || b.width == 0) return; imgPaint()
+        if (b == null || b.width == 0) return
         rs.set(sx.toFloat().roundToInt(), sy.toFloat().roundToInt(), (sx.toFloat() + sw.toFloat()).roundToInt(), (sy.toFloat() + sh.toFloat()).roundToInt())
-        rf.set(x.toFloat(), y.toFloat(), x.toFloat() + w.toFloat(), y.toFloat() + h.toFloat()); canvas.drawBitmap(b, rs, rf, paint)
+        rf.set(x.toFloat(), y.toFloat(), x.toFloat() + w.toFloat(), y.toFloat() + h.toFloat()); imgShadow(b, rs, rf); imgPaint(); canvas.drawBitmap(b, rs, rf, paint)
     }
 
     // ---------- text ----------
