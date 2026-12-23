@@ -46,8 +46,11 @@ object MapArt {
         if (chapter % 2 == 0) return nodes to path
         return nodes.map { floatArrayOf(100 - it[0], it[1]) } to path.map { floatArrayOf(100 - it[0], it[1]) }
     }
-    private fun mixHex(a: String, b: String, t: Float): String { fun h(x: String) = intArrayOf(x.substring(1, 3).toInt(16), x.substring(3, 5).toInt(16), x.substring(5, 7).toInt(16)); val A = h(a); val B = h(b)
-        return "#" + (0 until 3).joinToString("") { (A[it] + (B[it] - A[it]) * t).roundToInt().toString(16).padStart(2, '0') } }
+    private fun mixHex(a: String, b: String, t: Float): String {
+        val A = intArrayOf(a.substring(1, 3).toInt(16), a.substring(3, 5).toInt(16), a.substring(5, 7).toInt(16))
+        val B = intArrayOf(b.substring(1, 3).toInt(16), b.substring(3, 5).toInt(16), b.substring(5, 7).toInt(16))
+        return "#" + (0 until 3).joinToString("") { (A[it] + (B[it] - A[it]) * t).roundToInt().toString(16).padStart(2, '0') }
+    }
     private fun ra(h: String, a: Float) = "rgba(${h.substring(1, 3).toInt(16)},${h.substring(3, 5).toInt(16)},${h.substring(5, 7).toInt(16)},$a)"
 
     fun drawMapFlower(g: Ctx, f: F, x: Float, y: Float, s: Float, rnd: () -> Double, sprites: Map<String, Bitmap>) {
