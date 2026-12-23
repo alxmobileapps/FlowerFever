@@ -1,0 +1,69 @@
+package com.alxmobileapps.flowerfever.ui
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.test.core.app.ApplicationProvider
+import com.alxmobileapps.flowerfever.game.Game
+import com.alxmobileapps.flowerfever.game.Piece
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import kotlin.random.Random
+
+/** Draws the board art with the real Android graphics code and saves pictures (build/screens) to compare with the current game. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34])
+class RenderTest {
+    private val out = File("build/screens").apply { mkdirs() }
+    private fun save(b: Bitmap, name: String) = File(out, name).outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+
+    @Test fun spriteSheet() {
+        val art = Art(ApplicationProvider.getApplicationContext()); art.CELL = 48f; art.DPR = 2f
+        val N = 8; val S = 48f
+        val bmp = Bitmap.createBitmap((N * S * 2).toInt(), (4 * S * 2).toInt(), Bitmap.Config.ARGB_8888)
+        val g = Ctx(Canvas(bmp)); g.scale(2f, 2f); g.fillStyle = "#4aa7a5"; g.fillRect(0, 0, N * S, 4 * S)
+        fun P(type: String, color: Int) = Piece(color, type)
+        val cells = mutableListOf<Pair<String, Any>>()
+        for (i in 0 until 6) cells.add("p" to P("normal", i))
+        cells.add("p" to P("stripeH", 0)); cells.add("p" to P("stripeV", 3))
+        cells.add("p" to P("wrap", 1)); cells.add("p" to P("bomb", -1)); cells.add("p" to P("bee", 2)); cells.add("ice" to P("normal", 4))
+        cells.add("soil" to 'S'); cells.add("soil" to 'H'); cells.add("soilc" to 'H'); cells.add("iceblk" to 0)
+        cells.add("swamp" to 3); cells.add("swamp" to 2); cells.add("swamp" to 1); cells.add("hive" to 0); cells.add("hive" to 2); cells.add("hive" to 3)
+        cells.add("mush" to 3); cells.add("mush" to 1); cells.add("frog" to 0); cells.add("rock" to 0)
+        cells.forEachIndexed { i, (k, v) ->
+            val c = i % N; val r = i / N; val x = c * S; val y = r * S; val t = 0f
+            when (k) {
+                "p" -> { val p = v as Piece; p.r = r; p.c = c; art.drawPiece(g, p, x + S / 2, y + S / 2, S, t) }
+                "ice" -> { art.drawPiece(g, v as Piece, x + S / 2, y + S / 2, S, t); g.save(); g.translate(x + S / 2, y + S / 2); g.scale(S, S); art.drawIce(g, t, 0); g.restore() }
+                "soil", "soilc" -> g.drawImage(art.soilSprite(v as Char, k == "soilc", 96), x, y, S, S)
+                "iceblk" -> { g.save(); g.translate(x + S / 2, y + S / 2); g.scale(S, S); g.fillStyle = "rgba(190,230,255,.55)"; g.rrect(-.46, -.46, .92, .92, .16); g.fill(); art.drawIce(g, t, 0); g.restore() }
+                "swamp" -> g.drawImage(art.swampSprite(v as Int, 96), x, y, S, S)
+                "hive" -> g.drawImage(art.hiveSprite(v as Int, 96), x, y, S, S)
+                "mush" -> art.drawMush(g, r, c, S, 0f, 0f, v as Int)
+                "frog" -> art.drawFrog(g, r, c, 9, S, 0f, 0f, null, 0)
+                "rock" -> { g.save(); g.translate(x + S / 2, y + S / 2); g.scale(S, S); art.drawRock(g); g.restore() }
+            }
+        }
+        save(bmp, "sheet_native.png")
+    }
+
+    @Test fun boards() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val levels = Game.fromJson(File("src/main/assets/levels.json").readText())
+        val art = Art(ctx); art.CELL = 40f; art.DPR = 2f
+        for (i in listOf(0, 15, 36, 88, 150, 420, 1003)) {
+            val game = Game(levels, rng = Random(i)); val scene = BoardScene(art, game); game.fx = scene
+            game.start(i); scene.reset()
+            game.board.eachPiece { p, r, c -> p.falling = false; p.px = c.toFloat(); p.py = r.toFloat() }
+            val W = (art.CELL * game.board.cols * 2 + 80).toInt(); val H = (art.CELL * game.board.rows * 2 + 80).toInt()
+            val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888); val g = Ctx(Canvas(bmp))
+            g.fillStyle = "#9fd3a8"; g.fillRect(0, 0, W, H); g.setTransform(2f, 0f, 0f, 2f, 40f, 40f)
+            scene.draw(g, 100000L)
+            save(bmp, "board_${i + 1}.png")
+        }
+    }
+}
