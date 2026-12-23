@@ -136,6 +136,7 @@ jobs:
           python scripts/patch-night-levels.py
           python scripts/patch-polish.py
           python scripts/patch-alive.py
+          python scripts/patch-rock-fill.py
           python scripts/android-setup.py
 
       - name: Build debug APK (Google test ads, safe to play on your own phone)
