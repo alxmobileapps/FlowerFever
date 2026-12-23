@@ -90,3 +90,26 @@ class ScreenRenderTest {
         File("build/screens/game_12_praise.png").outputStream().use { b2.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 }
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34])
+class CardRenderTest {
+    @Test fun cards() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>(); Css.init(ctx.assets)
+        val levels = Game.fromJson(File("src/main/assets/levels.json").readText())
+        val game = Game(levels, rng = Random(5)); game.start(0)
+        fun shot(name: String, card: Box, t: Long = 1000) {
+            val o = Overlay(); o.W = 393f; o.H = 851f; o.show(card, 0); val bmp = Bitmap.createBitmap(786, 1702, Bitmap.Config.ARGB_8888)
+            val g = Ctx(Canvas(bmp)); g.setTransform(2f, 0f, 0f, 2f, 0f, 0f); g.fillStyle = "#e8a"; g.fillRect(0, 0, 393, 851); o.draw(g, t)
+            File("build/screens").mkdirs(); File("build/screens/$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        val icon = { _: com.alxmobileapps.flowerfever.game.Goal -> try { ctx.assets.open("icons/flower0.png").use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } }
+        shot("card_start", Cards.card {
+            add(Cards.ribbon("Level 1")); add(Cards.lifechip("❤ 5 / 5")); add(Cards.h2("10 moves to bloom")); add(Cards.p("Goal: collect 18 Roses.")); add(Cards.focus("Match Rose flowers to fill the order."))
+            add(Cards.goals(game.goals, 0, icon))
+            add(Box { m(6f, 0f, 0f, 0f); txt("🏆 Be the first in this level's Top 3!") { font = Css.Font(Css.NUNITO, 15f, 800); color = "rgb(122, 58, 85)"; lineH = 21.75f; textAlign = "center"; p(14f, 0f, 0f, 0f) } })
+            add(Cards.btns { add(Cards.btn("Play") {}); add(Cards.btn("Power-ups guide", "alt") {}); add(Cards.btn("🏠 Home", "alt") {}) })
+        })
+    }
+}

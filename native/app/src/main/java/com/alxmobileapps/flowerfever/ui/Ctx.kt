@@ -68,6 +68,8 @@ class Ctx(var canvas: Canvas) {
     fun font(face: Typeface, px: Float) { st.font = face; st.fontSize = px }
     /** CSS letter-spacing in px */
     var letterSpacing = 0f
+    /** synthetic italic (the browser slants a font that has no italic) */
+    var textSkew = 0f
     fun setLineDash(d: FloatArray) { st.dash = if (d.isEmpty()) null else d }
     var lineDashOffset = 0f
 
@@ -233,7 +235,7 @@ class Ctx(var canvas: Canvas) {
     }
 
     // ---------- text ----------
-    private fun textPaint(style: Style, stroke: Boolean) { prep(style, stroke); paint.typeface = st.font; paint.textSize = st.fontSize; paint.textAlign = st.align; if (letterSpacing != 0f) paint.letterSpacing = letterSpacing / st.fontSize }
+    private fun textPaint(style: Style, stroke: Boolean) { prep(style, stroke); paint.typeface = st.font; paint.textSize = st.fontSize; paint.textAlign = st.align; if (letterSpacing != 0f) paint.letterSpacing = letterSpacing / st.fontSize; if (textSkew != 0f) paint.textSkewX = textSkew }
     private fun baseY(y: Float): Float { val fm = paint.fontMetrics; return when (st.baseline) { "middle" -> y - (fm.ascent + fm.descent) / 2f; "top", "hanging" -> y - fm.ascent; "bottom", "ideographic" -> y - fm.descent; else -> y } }
     fun fillText(s: String, x: Number, y: Number) { textPaint(st.fill, false); canvas.drawText(s, x.toFloat(), baseY(y.toFloat()), paint) }
     fun strokeText(s: String, x: Number, y: Number) { textPaint(st.stroke, true); canvas.drawText(s, x.toFloat(), baseY(y.toFloat()), paint) }

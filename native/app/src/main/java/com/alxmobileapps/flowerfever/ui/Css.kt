@@ -18,12 +18,15 @@ object Css {
     fun init(am: AssetManager) { assets = am }
     /** "Baloo 2" (600, 800) and Nunito (700, 900) are the game's fonts; other weights use the nearest file, as the browser does */
     fun face(family: String, weight: Int): Typeface {
+        if (family.contains("Pacifico", true)) return faces.getOrPut("pacifico") { try { Typeface.createFromAsset(assets, "fonts/pacifico.ttf") } catch (e: Exception) { Typeface.DEFAULT } }
         val f = if (family.contains("Baloo", true)) (if (weight >= 700) "baloo-2-latin-800-normal" else "baloo-2-latin-600-normal") else (if (weight >= 800) "nunito-latin-900-normal" else "nunito-latin-700-normal")
         return faces.getOrPut(f) { try { Typeface.createFromAsset(assets, "fonts/$f.ttf") } catch (e: Exception) { Typeface.DEFAULT_BOLD } }
     }
     const val BALOO = "Baloo 2"; const val NUNITO = "Nunito"
 
     // ---------- values ----------
+    /** an elliptical CSS radial gradient: painted in a unit circle scaled to rx, ry around cx, cy */
+    class RadialFill(val g: Ctx.Grad, val cx: Float, val cy: Float, val rx: Float, val ry: Float)
     class Shadow(val inset: Boolean, val dx: Float, val dy: Float, val blur: Float, val spread: Float, val color: Int)
     private val shadowCache = HashMap<String, List<Shadow>>()
     /** a computed box-shadow / text-shadow / drop-shadow list: "rgba(70, 40, 20, 0.12) 0px 4px 14px 0px, ..." */
@@ -59,9 +62,21 @@ object Css {
         }
         if (t.startsWith("radial-gradient(")) {
             val parts = splitTop(t.substringAfter("(").removeSuffix(")"))
-            var first = 0; var rx = min(w, h) / 2; if (parts[0].startsWith("closest-side") || parts[0].startsWith("circle") || parts[0].startsWith("ellipse")) first = 1
-            if (parts[0].contains("farthest-corner")) rx = hypot(w, h) / 2
-            val g = ctx.createRadialGradient(x + w / 2, y + h / 2, 0, x + w / 2, y + h / 2, rx); addStops(g, parts.drop(first), rx); return g
+            var first = 0; var rx = min(w, h) / 2; var ry = rx; var cx = x + w / 2; var cy = y + h / 2
+            val p0 = parts[0]
+            if (p0.startsWith("closest-side") || p0.startsWith("circle") || p0.startsWith("ellipse") || p0.contains(" at ") || Regex("^[0-9.]+(%|px)").containsMatchIn(p0)) {
+                first = 1
+                val size = p0.substringBefore(" at ").trim(); val at = if (p0.contains(" at ")) p0.substringAfter(" at ").trim() else "50% 50%"
+                fun len(v: String, ref: Float) = if (v.endsWith("%")) v.dropLast(1).toFloat() / 100f * ref else v.removeSuffix("px").toFloatOrNull() ?: ref / 2
+                val ap = at.split(Regex("\\s+")); cx = x + len(ap.getOrElse(0) { "50%" }.replace("center", "50%"), w); cy = y + len(ap.getOrElse(1) { "50%" }.replace("center", "50%"), h)
+                when {
+                    size.startsWith("closest-side") -> { rx = min(cx - x, x + w - cx); ry = min(cy - y, y + h - cy); if (p0.startsWith("circle")) { rx = min(rx, ry); ry = rx } }
+                    size.contains("farthest-corner") || size == "circle" || size == "ellipse" || size.isEmpty() -> { val fx = max(cx - x, x + w - cx); val fy = max(cy - y, y + h - cy); if (size == "circle") { rx = hypot(fx, fy); ry = rx } else { rx = fx * 1.41421f; ry = fy * 1.41421f } }
+                    else -> { val sz = size.split(Regex("\\s+")); rx = len(sz[0], w); ry = if (sz.size > 1) len(sz[1], h) else rx }
+                }
+            } else if (p0.startsWith("circle")) first = 1
+            val g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1f); addStops(g, parts.drop(first), max(rx, 1f))
+            return RadialFill(g, cx, cy, max(rx, .01f), max(ry, .01f))
         }
         return t
     }
@@ -92,7 +107,9 @@ object Css {
     fun box(ctx: Ctx, x: Float, y: Float, w: Float, h: Float, radius: Float, bg: String?, shadow: String? = null, border: Float = 0f, borderColor: String? = null) {
         val sh = shadows(shadow); val r = min(radius, min(w, h) / 2)
         for (s in sh.reversed()) if (!s.inset) outer(ctx, x, y, w, h, r, s)
-        if (bg != null && bg != "none") { roundRect(ctx, x, y, w, h, r); ctx.fillStyle = background(ctx, bg, x, y, w, h); ctx.fill() }
+        if (bg != null && bg != "none") { val b = background(ctx, bg, x, y, w, h)
+            if (b is RadialFill) { ctx.save(); roundRect(ctx, x, y, w, h, r); ctx.clip(); ctx.translate(b.cx, b.cy); ctx.scale(b.rx, b.ry); ctx.fillStyle = b.g; ctx.fillRect((x - b.cx) / b.rx, (y - b.cy) / b.ry, w / b.rx, h / b.ry); ctx.restore() }
+            else { roundRect(ctx, x, y, w, h, r); ctx.fillStyle = b; ctx.fill() } }
         if (border > 0f && borderColor != null) { roundRect(ctx, x + border / 2, y + border / 2, w - border, h - border, max(0f, r - border / 2)); ctx.strokeStyle = borderColor; ctx.lineWidth = border; ctx.stroke() }
         if (sh.any { it.inset }) { ctx.save(); roundRect(ctx, x + border, y + border, w - 2 * border, h - 2 * border, max(0f, r - border)); ctx.clip()
             for (s in sh.reversed()) if (s.inset) inset(ctx, x + border, y + border, w - 2 * border, h - 2 * border, max(0f, r - border), s)
@@ -133,8 +150,8 @@ object Css {
     }
 
     // ---------- text ----------
-    class Font(val family: String, val size: Float, val weight: Int, val letterSpacing: Float = 0f)
-    fun paintFor(f: Font): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face(f.family, f.weight); textSize = f.size; if (f.letterSpacing != 0f) letterSpacing = f.letterSpacing / f.size }
+    class Font(val family: String, val size: Float, val weight: Int, val letterSpacing: Float = 0f, val italic: Boolean = false)
+    fun paintFor(f: Font): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = if (f.family == "system") Typeface.DEFAULT else face(f.family, f.weight); textSize = f.size; if (f.letterSpacing != 0f) letterSpacing = f.letterSpacing / f.size; if (f.italic) textSkewX = -.2f }
     fun measure(text: String, f: Font): Float = paintFor(f).measureText(text)
     /** the baseline of a line of text in a CSS line box of height [lineH] whose top is [top] */
     fun baseline(f: Font, top: Float, lineH: Float): Float { val fm = paintFor(f).fontMetrics; val content = fm.descent - fm.ascent; return top + (lineH - content) / 2 - fm.ascent }
@@ -144,8 +161,8 @@ object Css {
      */
     fun text(ctx: Ctx, s: String, x: Float, top: Float, lineH: Float, f: Font, color: String, align: String = "left", shadow: String? = null, stroke: Float = 0f, strokeColor: String? = null) {
         val y = baseline(f, top, lineH)
-        ctx.font(face(f.family, f.weight), f.size); ctx.textAlign = align; ctx.textBaseline = "alphabetic"
-        ctx.letterSpacing = f.letterSpacing
+        ctx.font(if (f.family == "system") Typeface.DEFAULT else face(f.family, f.weight), f.size); ctx.textAlign = align; ctx.textBaseline = "alphabetic"
+        ctx.letterSpacing = f.letterSpacing; ctx.textSkew = if (f.italic) -.2f else 0f
         for (sh in shadows(shadow).reversed()) {
             ctx.save(); ctx.shadowColor = argb(sh.color); ctx.shadowBlur = sh.blur * ctx.scaleNow; ctx.shadowOffsetX = sh.dx * ctx.scaleNow; ctx.shadowOffsetY = sh.dy * ctx.scaleNow
             if (sh.blur <= 0f) { ctx.shadowColor = "transparent"; ctx.fillStyle = argb(sh.color); ctx.fillText(s, x + sh.dx, y + sh.dy); if (stroke > 0) { ctx.strokeStyle = argb(sh.color); ctx.lineWidth = stroke; ctx.strokeText(s, x + sh.dx, y + sh.dy) } }
@@ -154,7 +171,7 @@ object Css {
         }
         ctx.fillStyle = color; ctx.fillText(s, x, y)
         if (stroke > 0f && strokeColor != null) { ctx.strokeStyle = strokeColor; ctx.lineWidth = stroke; ctx.lineJoin = "round"; ctx.strokeText(s, x, y) }
-        ctx.letterSpacing = 0f
+        ctx.letterSpacing = 0f; ctx.textSkew = 0f
     }
     fun argb(c: Int) = "rgba(${Color.red(c)},${Color.green(c)},${Color.blue(c)},${Color.alpha(c) / 255f})"
 

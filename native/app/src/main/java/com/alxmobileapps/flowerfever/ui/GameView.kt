@@ -13,6 +13,7 @@ import com.alxmobileapps.flowerfever.game.TurnEnd
 import kotlinx.coroutines.*
 import org.json.JSONObject
 import kotlin.math.*
+import kotlin.math.roundToInt
 
 /**
  * The play screen as one hardware-accelerated view: GameScreen draws it each frame (in dp), touches on the board
@@ -33,9 +34,12 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
     /** system bars (px) */
     var insetTop = 0; var insetBottom = 0
     private var started = false
+    val overlay = Overlay()
+    private var needBackdrop = false
 
     init {
         setLayerType(LAYER_TYPE_HARDWARE, null)
+        overlay.onOpen = { needBackdrop = true }
         scene.screen = object : BoardScene.Screen {
             override fun sfx(name: String, n: Int) { sound?.sfx(name, n) }
             override fun haptic(kind: String) { sound?.haptic(kind) }
@@ -82,16 +86,25 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
         screen.background(i); relayout(); screen.hudChanged(scene.now()); screen.fillShown = 0f
         invalidate()
     }
-    private fun relayout() { if (width == 0 || !started) return; val d = resources.displayMetrics.density; art.DPR = d; screen.layout(width / d, (height - insetTop - insetBottom) / d) }
+    private fun relayout() { if (width == 0 || !started) return; val d = resources.displayMetrics.density; art.DPR = d; screen.layout(width / d, (height - insetTop - insetBottom) / d); screen.extTop = insetTop / d; screen.extBottom = insetBottom / d; overlay.W = screen.W; overlay.H = screen.H; overlay.place() }
+    fun show(card: Box) { overlay.W = screen.W; overlay.H = screen.H; overlay.show(card, scene.now()); invalidate() }
+    fun hide() { overlay.hide() }
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) = relayout()
 
     override fun onDraw(canvas: Canvas) {
         if (!started) return
         val t = scene.now(); val dt = min(40L, t - last).toFloat().coerceAtLeast(0f); last = t
         if (scene.showerTurbo) repeat(30) { scene.gameOff += 40; scene.update(t, 40f) } else scene.update(t, if (scene.fastFwd) dt * scene.SHOWER_FAST_SPEED else dt)
-        c2.reset(canvas); val d = art.DPR
+        val d = art.DPR
+        if (overlay.open && needBackdrop) {   // a picture of the screen behind the card, blurred once
+            needBackdrop = false
+            val bw = max(1, (screen.W * d).roundToInt()); val bh = max(1, (screen.H * d).roundToInt())
+            val shot = android.graphics.Bitmap.createBitmap(bw, bh, android.graphics.Bitmap.Config.ARGB_8888); val sc = Ctx(Canvas(shot))
+            sc.setTransform(d, 0f, 0f, d, 0f, 0f); screen.draw(sc, t); overlay.backdrop = Overlay.blurred(shot, d); shot.recycle()
+        }
+        c2.reset(canvas)
         c2.setTransform(d, 0f, 0f, d, 0f, insetTop.toFloat())
-        screen.draw(c2, t)
+        if (overlay.open && overlay.backdrop != null) overlay.draw(c2, t) else { screen.draw(c2, t); if (overlay.open) overlay.draw(c2, t) }
         postInvalidateOnAnimation()
     }
 
@@ -102,6 +115,7 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (!started) return true
         val b = game.board; val d = art.DPR; val px = e.x / d; val py = (e.y - insetTop) / d
+        if (overlay.open) { if (e.actionMasked == MotionEvent.ACTION_UP) overlay.tap(px, py); return true }
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 if (screen.menuBtn.contains(px, py)) { onMenu?.invoke(); return true }

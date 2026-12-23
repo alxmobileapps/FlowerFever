@@ -46,10 +46,16 @@ class GameScreen(val art: Art, val scene: BoardScene, private val bitmaps: (Stri
     // ---- background ----
     private var bgName = ""; private var bg: Bitmap? = null
     fun background(levelIdx: Int) { val g = max(0, min(39, levelIdx / 50)) + 1; val n = "bg/g${g.toString().padStart(2, '0')}.webp"; if (n != bgName) { bgName = n; bg = bitmaps(n) } }
+    /** the system bars above and below the screen (dp): the garden picture runs under them */
+    var extTop = 0f; var extBottom = 0f
     private fun drawCover(ctx: Ctx, img: Bitmap?) {
-        if (img == null) { ctx.fillStyle = "#9fd3a8"; ctx.fillRect(0, 0, W, H); return }
-        val s = max(W / img.width, H / img.height); val w = img.width * s; val h = img.height * s
-        ctx.fillStyle = "#9fd3a8"; ctx.fillRect(0, 0, W, H); ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h)
+        val top = -extTop; val fullH = H + extTop + extBottom
+        ctx.fillStyle = "#9fd3a8"; ctx.fillRect(0, top, W, fullH)
+        if (img == null) return
+        // background-size: cover; background-position: center (of the game area), stretched to also fill under the bars
+        val s = max(max(W / img.width, H / img.height), fullH / img.height); val w = img.width * s; val h = img.height * s
+        val y0 = ((H - h) / 2).coerceIn(H + extBottom - h, top)
+        ctx.drawImage(img, (W - w) / 2, y0, w, h)
     }
 
     // ---- HUD state ----

@@ -1,0 +1,269 @@
+package com.alxmobileapps.flowerfever.ui
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import com.alxmobileapps.flowerfever.game.Goal
+import com.alxmobileapps.flowerfever.game.Save
+import com.alxmobileapps.flowerfever.game.TurnEnd
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.*
+
+/**
+ * The round's screens and rules around the board, ported from the current game: showStart, the Play button (a life
+ * is used), showPause, showLose (continue +7 moves with diamonds or an ad), confirmRestart / confirmLeave, showWin
+ * (stars, score, coins and water, gift levels, best score) and the next level.
+ * Things not ported yet are passed to [host] (Home, map, garden, ads, diamond shop).
+ */
+class GameFlow(val v: GameView, val save: Save, val host: Host) {
+    interface Host {
+        fun home() {}
+        fun map(back: () -> Unit) { back() }
+        fun garden(back: () -> Unit) { back() }
+        fun watchAd(kind: String, done: (Boolean) -> Unit) { done(false) }
+        fun gemShop(need: Int, done: (Boolean) -> Unit) { done(false) }
+        fun share(level: Int, stars: Int, score: Int) {}
+        fun track(name: String, params: Map<String, Any?>) {}
+    }
+    val game get() = v.game
+    var levelIdx = 0; var challenge = false
+    private var lifeHeld = false; private var continued = 0; private var roundCounted = false
+    private val CONT_GEMS = intArrayOf(3, 9, 15, 20)
+    private val icons = HashMap<String, Bitmap?>()
+    private fun asset(n: String) = icons.getOrPut(n) { try { v.context.assets.open(n).use { BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } }
+    private fun goalIcon(g: Goal): Bitmap? = asset("icons/" + when (g.k) { "color" -> "flower${g.c}"; "special" -> g.t; "make", "combo" -> g.k; else -> g.k } + ".png")
+    private fun T() = v.scene.now()
+    private val COLORS get() = Art.COLORS
+    private fun plural(w: String) = if (w.endsWith("y")) w.dropLast(1) + "ies" else w + "s"
+    private val SP_NAME = mapOf("stripe" to "Striped bloom", "wrap" to "Bouquet", "bee" to "Busy bee", "bomb" to "Rainbow flower")
+
+    init {
+        v.onTurnEnd = { end -> when (end) { TurnEnd.WON -> v.scope.launch { roundTitle(); showWin() }; TurnEnd.LOST -> showLose(false); else -> {} } }
+        v.onMenu = { if (!v.overlay.open && !v.scene.busy) showPause() }
+    }
+
+    // ---------- starting ----------
+    fun startLevel(i: Int, asChallenge: Boolean = false) {
+        levelIdx = i; challenge = asChallenge; lifeHeld = false; continued = 0; roundCounted = false
+        v.startLevel(i, asChallenge); v.sound?.pick(i)
+        v.scene.busy = true; showStart()
+    }
+    private fun mmss(ms: Long): String { val m = ms / 60000; val s = (ms / 1000) % 60; return "$m:${s.toString().padStart(2, '0')}" }
+    fun goalText(): String = game.goals.joinToString(" and ") { g -> when (g.k) {
+        "score" -> "score ${"%,d".format(g.n)} points"
+        "color" -> "collect ${g.n} ${if (g.n > 1) plural(COLORS[g.c].name) else COLORS[g.c].name}"
+        "ice" -> "thaw all ${g.n} frozen flowers"; "ground" -> "clear all ${g.n} soil spaces"; "make" -> "build ${g.n} power-ups of any kind"
+        "hive" -> if (g.big) "free the big beehive" else if (g.n > 1) "break all ${g.n} beehives" else "break a beehive"
+        "swamp" -> if (g.n > 1) "dry all ${g.n} swamps" else "dry the swamp"
+        "combo" -> "combine power-ups ${g.n} time${if (g.n > 1) "s" else ""}"
+        else -> "make and pop ${g.n} ${SP_NAME[g.t]}${if (g.n > 1) "s" else ""}" } }
+    fun showStart() {
+        val L = game.L; val first = levelIdx == 0 && save.stars(0) == 0
+        val fails = save.s.optJSONObject("fails")?.optInt(levelIdx.toString(), 0) ?: 0
+        val lives = save.lives()
+        v.show(Cards.card {
+            add(Cards.ribbon("Level ${levelIdx + 1}"))
+            if (L.optInt("reward") == 2) add(diff("Chapter finale 🎁"))
+            if (challenge) add(diff("🏆 Weekly challenge · win 10 diamonds"))
+            else add(Cards.lifechip("❤ $lives / ${save.MAX_LIVES}" + if (lives < save.MAX_LIVES) " · next in ${mmss(save.nextLifeMs())}" else ""))
+            add(Cards.h2("${game.moves} moves to bloom"))
+            add(Cards.p("Goal: ${goalText()}."))
+            add(Cards.focus(L.optString("focus")))
+            if (fails >= 2) add(Cards.tipbox(levelTip()))
+            add(Cards.goals(game.goals, game.score, ::goalIcon))
+            if (!challenge) add(Box { m(6f, 0f, 0f, 0f); txt("🏆 Be the first in this level's Top 3!") { font = Css.Font(Css.NUNITO, 15f, 800); color = "rgb(122, 58, 85)"; lineH = 21.75f; textAlign = "center"; p(14f, 0f, 0f, 0f) } })
+            add(Cards.btns {
+                add(Cards.btn("Play") { play() })
+                if (!first) add(Cards.btn("Power-ups guide", "alt") { guide { showStart() } })
+                add(Cards.btn("🏠 Home", "alt") { host.home() })
+            })
+        })
+    }
+    private fun diff(s: String) = Box { text = s; font = Css.Font(Css.NUNITO, 14f, 800); color = "#5a3d00"; textAlign = "center"; lineH = 18f; self = "center"; p(4f, 12f); radius = 12f; bg = "linear-gradient(180deg,#ffd84a,#e0a800)"; shadow = "0 2px 0 rgba(0,0,0,.12)"; m(0f, 0f, 6f, 0f) }
+    private fun levelTip(): String {
+        if (game.goals.any { it.k == "ground" && it.left > 0 }) return "Match right beside the soil, and save line flowers and bouquets for hard soil: they clear it in one hit. Bees fly to soil too, and two bees break hard soil."
+        if (game.goals.any { it.k == "ice" && it.left > 0 }) return "Work on the frozen flowers first. A match next to them thaws them, and a thawed area gives you more room to move."
+        val c = game.goals.find { it.k == "color" }
+        return if (c != null) "Make line flowers and bouquets near the ${plural(COLORS[c.c].name)}: one blast collects a whole row of them." else "Look for 4- and 5-matches before taking the first easy match."
+    }
+    private fun play() {
+        if (!challenge && save.lives() <= 0) { outOfLives(); return }
+        if (!challenge) { save.addLives(-1); lifeHeld = true }
+        host.track("level_start", mapOf("level" to levelIdx + 1, "challenge" to challenge))
+        v.hide(); v.scene.busy = false; v.scene.lastInput = T()
+        v.scope.launch { delay(550); v.sound?.say("Let's bloom!") }
+    }
+    private fun outOfLives() {
+        v.show(Cards.card {
+            add(Cards.ribbon("Out of lives"))
+            add(Cards.h2("❤ ${save.lives()}"))
+            add(Cards.p("Lives refill over time: one every 30 minutes.\nNext life in ${mmss(save.nextLifeMs())}"))
+            add(Cards.btns {
+                add(Cards.btn("Refill for ${save.REFILL_GEMS} 💎") { if (save.gems >= save.REFILL_GEMS) { save.addGems(-save.REFILL_GEMS); save.addLives(save.MAX_LIVES); showStart() } else host.gemShop(save.REFILL_GEMS) { showStart() } })
+                if (save.adLeft("life") > 0) add(Cards.btn("▶ Watch ad: +1 life", "alt") { host.watchAd("life") { ok -> if (ok) { save.adUsed("life"); save.addLives(1) }; showStart() } })
+                add(Cards.btn("🏠 Home", "alt") { host.home() })
+            })
+        })
+    }
+    fun guide(back: () -> Unit) {
+        v.show(Cards.card {
+            add(Cards.ribbon("Power-ups")); add(Cards.h2("Make them, then combine them"))
+            add(legend()); add(Cards.p("Swap two power-ups together for a bigger blast. Power-ups sitting side by side wobble to remind you."))
+            add(Cards.btns { add(Cards.btn("Back") { back() }) })
+        })
+    }
+    private fun legend() = Box {
+        p(10f, 12f); radius = 16f; bg = "#fff"; shadow = "inset 0 -2px 0 #f3d6e2,0 2px 6px rgba(160,40,90,.08)"; gap = 8f; m(0f, 0f, 12f, 0f)
+        for ((t, n, d) in listOf(Triple("stripe", "Striped bloom", "Match 4 in a line. Clears a whole row or column."), Triple("wrap", "Bouquet", "Match in an L or T. Bursts twice, 3×3."), Triple("bee", "Busy bee", "Match a 2×2 square. Flies off to a flower you still need."), Triple("bomb", "Rainbow flower", "Match 5 in a line. Swap with a flower to clear every one of that kind.")))
+            box { row = true; gap = 10f; align = "center"; box { width = 34f; height = 34f; img = asset("icons/$t.png") }; txt("$n  $d") { font = Css.Font(Css.NUNITO, 13f, 700); color = "rgb(122, 58, 85)"; lineH = 18f; grow = 1f } }
+    }
+
+    // ---------- pause ----------
+    fun showPause() {
+        v.scene.busy = true
+        val resume = { v.hide(); v.scene.busy = false; v.scene.lastInput = T() }
+        v.show(Cards.card {
+            add(Cards.ribbon("Menu")); add(Cards.h2("Level ${levelIdx + 1}")); add(Cards.p("Take a breather. Your board will wait."))
+            add(Cards.btns {
+                add(Cards.btn("Resume") { resume() })
+                val snd = v.sound
+                add(Cards.btn("Sound: ${if (snd?.soundOn != false) "On" else "Off"}", "alt") { snd?.let { it.soundOn = !it.soundOn; it.music(it.soundOn); save.setKv("petalpop.sound", if (it.soundOn) "1" else "0"); if (it.soundOn) it.sfx("praise") }; showPause() })
+                add(Cards.btn("Power-ups guide", "alt") { guide { showPause() } })
+                add(Cards.btn("Level map", "alt") { host.map { showPause() } })
+                add(Cards.btn("🏠 Home", "alt") { if (levelInProgress()) confirmLeave({ showPause() }, false) else host.home() })
+                add(Cards.btn("Restart level", "pink") { confirmRestart({ showPause() }, false) })
+            })
+        })
+    }
+    private fun levelInProgress() = !game.board.inShower && game.moves > 0 && game.moves < game.L.getInt("moves")
+    fun confirmRestart(back: () -> Unit, canContinue: Boolean) {
+        val m = game.moves
+        v.show(Cards.card {
+            add(Cards.ribbon("Start over?")); add(Cards.h2("Restart Level ${levelIdx + 1}?"))
+            add(Cards.p("Your board and everything you've collected on this level will reset" + (if (m > 0) ", and you'll lose your $m remaining move${if (m == 1) "" else "s"}" else "") + "."))
+            if (canContinue) add(Cards.focus("Tip: continuing with +7 moves keeps your progress."))
+            add(Cards.btns { add(Cards.btn(if (canContinue) "Go back" else "Keep my progress") { back() }); add(Cards.btn("Yes, start over", "pink") { startLevel(levelIdx, challenge) }) })
+        })
+    }
+    fun confirmLeave(back: () -> Unit, canContinue: Boolean) {
+        val m = game.moves
+        v.show(Cards.card {
+            add(Cards.ribbon("Leave level?")); add(Cards.h2("Go back home?"))
+            add(Cards.p("Your board and everything you've collected on Level ${levelIdx + 1} will reset" + (if (m > 0) ", and you'll lose your $m remaining move${if (m == 1) "" else "s"}" else "") + "."))
+            if (canContinue) add(Cards.focus("Tip: continuing with +7 moves keeps your progress."))
+            add(Cards.btns { add(Cards.btn("Keep playing") { back() }); add(Cards.btn("🏠 Yes, go home", "pink") { host.home() }) })
+        })
+    }
+
+    // ---------- out of moves ----------
+    private fun nearlyDone(): Boolean { val parts = game.goals.map { g -> if (g.k == "score") max(0, g.n - game.score).toFloat() / max(1, g.n) else max(0, g.left).toFloat() / max(1, g.n) }; return parts.isEmpty() || parts.sum() / parts.size <= .25f }
+    private fun countFinishedRound() { if (roundCounted) return; roundCounted = true; if (levelIdx < 20) { save.s.put("adRounds", 0); return }; save.s.put("adRounds", save.s.optInt("adRounds", save.s.optInt("adWins", 0)) + 1) }
+    fun showLose(again: Boolean) {
+        v.scene.busy = true
+        if (!again) { countFinishedRound(); host.track("level_fail", mapOf("level" to levelIdx + 1, "continues" to continued)); v.sound?.sfx("lose")
+            if (nearlyDone()) v.scope.launch { delay(950); v.sound?.say("So close!") }
+            val f = save.obj("fails"); f.put(levelIdx.toString(), f.optInt(levelIdx.toString()) + 1); save.persist() }
+        val left = game.goals.mapNotNull { g -> if (g.k == "score") "${"%,d".format(max(0, g.n - game.score))} points" else if (g.left > 0) "${g.left} " + when (g.k) {
+            "color" -> COLORS[g.c].name; "ice" -> "frozen"; "ground" -> "soil"; "make" -> "power-ups"; "hive" -> "beehive"; "swamp" -> if (g.left > 1) "swamps" else "swamp"; "combo" -> if (g.left > 1) "combos" else "combo"
+            else -> SP_NAME[g.t] + (if (g.left > 1) "s" else "") } else null }.joinToString(", ")
+        val adsLeft = continued == 0; val cost = CONT_GEMS[min(CONT_GEMS.size - 1, continued)]; val haveGems = save.gems >= cost
+        v.show(Cards.card {
+            add(Cards.ribbon("Out of moves")); add(gemBal())
+            add(Cards.h2(if (nearlyDone()) "You are very close!" else "Do you wish to continue?"))
+            add(Cards.p("Still needed: $left."))
+            if (!adsLeft) add(Cards.focus(if (haveGems) "Your free continue is used. Keep going with diamonds." else "You need $cost diamonds. Tap Continue to get more."))
+            add(Cards.btns {
+                add(Cards.btn("💎 $cost Continue: +7 moves") { val go = { continued++; game.moves += 7; game.hurried = false; v.screen.hudChanged(T()); v.sound?.sfx("create"); resume() }
+                    if (save.gems < cost) host.gemShop(cost) { ok -> if (ok) { save.addGems(-cost); go() } else showLose(true) } else { save.addGems(-cost); go() } })
+                if (adsLeft) add(Cards.btn("▶ Watch ad: +7 moves", "alt") { host.watchAd("moves") { ok -> if (!ok) showLose(true) else { continued++; game.moves += 7; game.hurried = false; v.screen.hudChanged(T()); v.sound?.sfx("create"); resume() } } })
+                add(Cards.btn("Try again", "alt") { confirmRestart({ showLose(true) }, adsLeft || haveGems) })
+                add(Cards.btn("🏠 Home", "alt") { confirmLeave({ showLose(true) }, adsLeft || haveGems) })
+            })
+        })
+    }
+    private fun resume() { v.hide(); v.scene.busy = false; v.scene.lastInput = T(); game.continued = true }
+    private fun gemBal() = Box { row = true; gap = 4f; align = "center"; self = "center"; p(4f, 10f); radius = 999f; bg = "#fff"; shadow = "inset 0 -1.5px 0 #f3d6e2"; m(0f, 0f, 4f, 0f)
+        add(Cards.iconBox(Cards.GEM, 18f)); txt(save.gems.toString()) { font = Css.Font(Css.BALOO, 16f, 800); color = Cards.INK; lineH = 18f } }
+
+    // ---------- won ----------
+    private suspend fun roundTitle() {
+        val t = com.alxmobileapps.flowerfever.game.Game.TITLES.firstOrNull { game.roundMaxCascade >= it.first } ?: return
+        val tt = save.obj("title"); tt.put(levelIdx.toString(), max(tt.optInt(levelIdx.toString()), t.third)); save.persist()
+        delay(300); v.scene.bigPraise(t.second); delay(2300)
+    }
+    fun showWin() {
+        v.scene.busy = true; v.sound?.sfx("win"); v.scope.launch { delay(250); v.sound?.say("In full bloom!") }
+        val st = game.starsFor(game.score)
+        if (lifeHeld) { save.addLives(1); lifeHeld = false }
+        host.track("level_win", mapOf("level" to levelIdx + 1, "stars" to st, "moves_left" to game.moves))
+        val wasCh = challenge; var chGain = 0
+        if (challenge) { challenge = false; val wk = save.weekKey(); if (save.s.optString("weekly") != wk) { save.s.put("weekly", wk); save.addGems(10); chGain = 10 } }
+        val firstWin = !wasCh && save.stars(levelIdx) <= 0
+        if (!wasCh) save.setStars(levelIdx, max(save.stars(levelIdx), st))
+        countFinishedRound()
+        if (!wasCh) save.unlocked = max(save.unlocked, min(game.levels.size, levelIdx + 2))
+        if (!wasCh) save.s.optJSONObject("fails")?.remove(levelIdx.toString())
+        var rewardMsg: String? = if (wasCh) "🏆 Weekly challenge complete!\n" + (if (chGain > 0) "+$chGain diamonds added 💎" else "You already claimed this week's diamonds. A new challenge comes next week.") else null
+        val rewarded = save.obj("rewarded"); var giftFc = 0; var giftW = 0
+        val reward = game.L.optInt("reward")
+        if (!wasCh && reward == 2 && !rewarded.has(levelIdx.toString())) {
+            val lifeGift = save.freeLives() < 3; if (lifeGift) save.s.put("freeLife", save.freeLives() + 1); rewarded.put(levelIdx.toString(), 1)
+            giftW = save.farmReward(100, 3); giftFc = 100; save.obj("planted").put((levelIdx / 25).toString(), 1)
+            rewardMsg = "🌷 Chapter complete!\nYour garden gift is added 🌷\n" + (if (lifeGift) "Gift: your next lifeline is free 🎁" else "You already have 3 free lifelines 🎁")
+        } else if (!wasCh && reward == 1 && !rewarded.has(levelIdx.toString())) {
+            rewarded.put(levelIdx.toString(), 1); giftW = save.farmReward(20, 1); giftFc = 20
+            val ch = levelIdx / 25 * 25; val n = (0 until 5).count { save.stars(ch + it * 5 + 4) > 0 }
+            rewardMsg = "🎁 Gift $n of 5!\nFinish Level ${ch + 25} for the big gift: garden gift + a free lifeline"
+        }
+        val best = save.obj("best"); val prevBest = best.optInt(levelIdx.toString()); val newBest = prevBest > 0 && game.score > prevBest
+        best.put(levelIdx.toString(), max(prevBest, game.score))
+        val fcGain = if (wasCh) 0 else if (firstWin) 15 + 5 * st else 5; var wGain = if (!wasCh && st == 3) 1 else 0
+        wGain = if (fcGain > 0) save.farmReward(fcGain, wGain) else 0
+        if (firstWin) { val f = save.farm(); f.put("xp", f.optInt("xp") + 1) }
+        save.persist(); v.screen.hudChanged(T())
+        confetti()
+        val coinTot = fcGain + giftFc; val waterTot = wGain + giftW
+        val cheer = listOf("You did it!", "Lovely work!", "Perfect bloom!")[st - 1]
+        val hasNext = !wasCh && levelIdx < game.levels.size - 1
+        val t0 = T(); var again = false; var fcDoubled = false; var bonusDone = false
+        fun render() {
+            val shownAt = T(); val first = !again; again = true
+            v.show(Cards.card {
+                add(Box {
+                    add(Cards.ribbon("In full bloom!", top = -40f))
+                    add(Cards.winStars(st, shownAt, !first) { i -> v.sound?.sfx("star", i) })
+                    txt(cheer) { font = Css.Font("Pacifico", 34f, 400); color = "rgb(232, 70, 126)"; textShadow = "rgb(255, 255, 255) 0px 2px 0px, rgba(232, 70, 126, 0.25) 0px 3px 8px"; lineH = 40.8f; textAlign = "center"; m(2f, 0f, 0f, 0f) }
+                    box { m(2f, 0f, 10f, 0f); align = "center"
+                        txt("SCORE") { font = Css.Font(Css.NUNITO, 11f, 800, 1.98f); color = "rgb(201, 132, 159)"; lineH = 11f; textAlign = "center" }
+                        box { height = 42f; paintExtra = { ctx, r, t -> val k = if (!first) 1f else ((t - shownAt - 250) / 1100f).coerceIn(0f, 1f); val e = 1 - (1 - k).pow(3)
+                            Css.text(ctx, "%,d".format((game.score * e).roundToInt()), r.centerX(), r.top, 42f, Css.Font(Css.BALOO, 40f, 800), Cards.INK, "center") } }
+                        if (newBest) txt("New best!") { font = Css.Font(Css.NUNITO, 12f, 800); color = "#fff"; textAlign = "center"; lineH = 12f; self = "center"; p(5f, 10f); radius = 10f; bg = "linear-gradient(180deg,#ffb21f,#ff8a00)"; shadow = "0 2px 0 #c46a00" }
+                    }
+                    if (coinTot > 0 || waterTot > 0) box { row = true; gap = 10f; justify = "center"; align = "center"; m(6f, 0f, 12f, 0f)
+                        box { row = true; gap = 6f; align = "center"; p(6f, 12f, 5f, 12f); radius = 14f; bg = "rgb(233, 248, 255)"; shadow = "rgb(159, 220, 245) 0px 0px 0px 2px inset"
+                            if (coinTot > 0) { box { width = 15.4f; height = 15.4f; paintExtra = { ctx, r, _ -> Cards.drawCoin(ctx, r.left, r.top, r.width()) } }
+                                txt("+${if (fcDoubled) coinTot * 2 else coinTot}" + (if (fcDoubled) " (x2!)" else "")) { font = Css.Font(Css.BALOO, 18f, 800); color = "rgb(26, 127, 176)"; lineH = 18f } }
+                            if (coinTot > 0 && waterTot > 0) txt(" · ") { font = Css.Font(Css.NUNITO, 14f, 700); color = "rgb(26, 127, 176)"; lineH = 14f }
+                            if (waterTot > 0) txt("💧+$waterTot") { font = Css.Font(Css.NUNITO, 14f, 700); color = "rgb(26, 127, 176)"; lineH = 14f } }
+                        if (coinTot > 0 && !bonusDone && save.adLeft("x2") > 0) box { row = true; gap = 5f; align = "center"; height = 40f; p(0f, 10f, 0f, 10f); radius = 20f; bg = "linear-gradient(rgb(127, 208, 104), rgb(76, 175, 62))"; shadow = "rgba(255, 255, 255, 0.45) 0px 1.8px 0px 0px inset, rgb(47, 125, 36) 0px 4px 0px 0px"
+                            add(Cards.iconBox(Cards.TV, 26f)); txt("x2") { font = Css.Font(Css.BALOO, 19f, 900); color = "#fff"; textShadow = "rgba(0, 0, 0, 0.15) 0px 1px 0px"; lineH = 30f }
+                            box { width = 22f; height = 22f; paintExtra = { ctx, r, _ -> Cards.drawCoin(ctx, r.left, r.top, r.width()) } }
+                            onTap = { host.watchAd("bonus") { ok -> if (ok) { save.adUsed("x2"); save.farmReward(coinTot, 0); fcDoubled = true; v.sound?.sfx("create") }; bonusDone = true; render() } } }
+                    }
+                    rewardMsg?.let { add(Cards.reward(it)) }
+                    if (hasNext) add(Box { text = "Continue ▶"; font = Css.Font(Css.BALOO, 22f, 800); color = "#fff"; lineH = 22f; textAlign = "center"; p(15f, 18f, 12f, 18f); radius = 18f; m(0f, -5.3f, 0f, -5.3f)
+                        bg = "linear-gradient(rgb(255, 138, 180), rgb(232, 70, 126))"; shadow = "rgba(255, 255, 255, 0.45) 0px 2px 0px 0px inset, rgb(163, 19, 76) 0px 5px 0px 0px, rgba(200, 40, 100, 0.3) 0px 10px 18px 0px"
+                        transform = { ctx, r, t -> val k = ((t % 1800) / 1800f); val s = 1 + .035f * (1 - abs(k * 2 - 1)).let { it * it * (3 - 2 * it) }; ctx.translate(r.centerX(), r.centerY()); ctx.scale(s, s); ctx.translate(-r.centerX(), -r.centerY()) }
+                        onTap = { next() } })
+                    box { m(16f, 0f, 0f, 0f); gap = 12f
+                        box { row = true; gap = 12f; add(Cards.wgb("Garden", Box { width = 29f; height = 29f; img = asset("art/home_img_sproutpot.webp") }) { host.garden { startLevel(min(game.levels.size - 1, levelIdx + 1)) } }); add(Cards.wgb("Home", Cards.iconBox(Cards.icon(Cards.HOME, "rgb(122, 58, 85)"), 29f)) { host.home() }) }
+                        box { row = true; gap = 12f; add(Cards.wgb("Share", Cards.iconBox(Cards.icon(Cards.SHARE, "rgb(122, 58, 85)"), 29f)) { host.share(levelIdx + 1, st, game.score) }); add(Cards.wgb("Replay", Cards.iconBox(Cards.icon(Cards.REPLAY, "rgb(122, 58, 85)"), 29f)) { startLevel(levelIdx, wasCh) }) }
+                    }
+                })
+            })
+        }
+        render()
+    }
+    private fun next() { host.map { startLevel(min(game.levels.size - 1, levelIdx + 1)) } }
+    private fun confetti() { val sc = v.scene; repeat(30) { sc.parts.add(BoardScene.Part(kotlin.random.Random.nextFloat() * game.board.cols, -kotlin.random.Random.nextFloat() * 3, (kotlin.random.Random.nextFloat() - .5f) * .003f, .002f + kotlin.random.Random.nextFloat() * .004f, kotlin.random.Random.nextFloat() * TAU, (kotlin.random.Random.nextFloat() - .5f) * .02f, 0f, 2200 + kotlin.random.Random.nextFloat() * 1200, "petal", COLORS[kotlin.random.Random.nextInt(6)].main, .14f + kotlin.random.Random.nextFloat() * .1f, .000002f)) } }
+}
