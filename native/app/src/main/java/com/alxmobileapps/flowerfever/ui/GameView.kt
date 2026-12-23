@@ -34,6 +34,9 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
     /** system bars (px) */
     var insetTop = 0; var insetBottom = 0
     private var started = false
+    /** an active lifeline: shovel, swap, magic or switch (null = normal play) */
+    var boosterMode: String? = null; private var swapFirst: IntArray? = null
+    var onBoosterDone: ((String) -> Unit)? = null; var onSwitchPaid: (() -> Unit)? = null
     val overlay = Overlay()
     /** the Home screen, drawn instead of the game while open */
     var home: HomeScreen? = null
@@ -92,6 +95,7 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
     }
 
     fun startLevel(i: Int, challenge: Boolean = false) {
+        boosterMode = null; swapFirst = null; screen.lifeImage = null
         game.start(i, challenge); scene.reset(); scene.busy = false; started = true
         screen.background(i); relayout(); screen.hudChanged(scene.now()); screen.fillShown = 0f
         invalidate()
@@ -167,6 +171,16 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
                 if (scene.busy) return true
                 val (r, c) = cellAt(e.x, e.y).toList(); if (!b.inB(r, c) || b.mask[r][c] != 1) return true
                 scene.lastInput = scene.now(); scene.hint = null
+                when (boosterMode) {
+                    "shovel" -> { val m = "shovel"; boosterMode = null; scene.busy = true; scope.launch { val end = game.shovel(r, c); scene.busy = end == TurnEnd.WON || end == TurnEnd.LOST; scene.lastInput = scene.now(); onBoosterDone?.invoke(m); onTurnEnd?.invoke(end) }; return true }
+                    "magic" -> { scene.busy = true; scope.launch { val ok = game.magic(r, c); if (ok) { boosterMode = null; onBoosterDone?.invoke("magic") }; scene.busy = false; scene.lastInput = scene.now() }; return true }
+                    "switch" -> { val p = b.grid[r][c]; if (p == null || p.frozen) { if (p != null) p.nope = scene.now(); sound?.sfx("bad"); return true }
+                        val f = swapFirst; if (f == null) { swapFirst = intArrayOf(r, c); scene.selected = intArrayOf(r, c); sound?.sfx("pick"); return true }
+                        if (f[0] == r && f[1] == c) { swapFirst = null; scene.selected = null; return true }
+                        swapFirst = null; scene.selected = null; boosterMode = null; scene.busy = true
+                        scope.launch { onSwitchPaid?.invoke(); onBoosterDone?.invoke("switch"); val end = game.switchPieces(f[0], f[1], r, c); scene.busy = end == TurnEnd.WON || end == TurnEnd.LOST; scene.lastInput = scene.now(); onTurnEnd?.invoke(end) }; return true }
+                    "swap" -> { val f = swapFirst; if (f != null && abs(f[0] - r) + abs(f[1] - c) == 1) { swapFirst = null; scene.selected = null; boosterMode = null; onBoosterDone?.invoke("swap"); swap(f[0], f[1], r, c, true) } else { swapFirst = intArrayOf(r, c); scene.selected = intArrayOf(r, c) }; return true }
+                }
                 scene.down = BoardScene.Down(r, c); downX = e.x; downY = e.y; sound?.sfx("pick")
             }
             MotionEvent.ACTION_MOVE -> {
@@ -191,11 +205,11 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
         return true
     }
 
-    fun swap(r1: Int, c1: Int, r2: Int, c2: Int) {
+    fun swap(r1: Int, c1: Int, r2: Int, c2: Int, forced: Boolean = false) {
         if (scene.busy) return
         scene.busy = true; scene.selected = null
         scope.launch {
-            val did = game.trySwap(r1, c1, r2, c2)
+            val did = game.trySwap(r1, c1, r2, c2, forced)
             val end = if (did) game.afterTurn() else TurnEnd.NOTHING
             scene.busy = end == TurnEnd.WON || end == TurnEnd.LOST
             scene.lastInput = scene.now()

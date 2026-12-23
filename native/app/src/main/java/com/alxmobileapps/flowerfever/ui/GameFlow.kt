@@ -40,11 +40,15 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
     init {
         v.onTurnEnd = { end -> when (end) { TurnEnd.WON -> v.scope.launch { roundTitle(); showWin() }; TurnEnd.LOST -> showLose(false); else -> {} } }
         v.onMenu = { if (!v.overlay.open && !v.scene.busy) showPause() }
+        v.onLifeline = { openLifeline() }
+        v.onGoals = { showGoals() }
+        v.onBoosterDone = { lifelineCredit(false); v.screen.lifeImage = null }
+        v.onSwitchPaid = { switchPaid() }
     }
 
     // ---------- starting ----------
     fun startLevel(i: Int, asChallenge: Boolean = false) {
-        levelIdx = i; challenge = asChallenge; lifeHeld = false; continued = 0; roundCounted = false
+        levelIdx = i; challenge = asChallenge; lifeHeld = false; continued = 0; roundCounted = false; lifePaidUses = 0; adLifeUsed = false; switchUsed = false
         v.startLevel(i, asChallenge); v.sound?.pick(i)
         v.scene.busy = true; showStart()
     }
@@ -117,6 +121,98 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
         for ((t, n, d) in listOf(Triple("stripe", "Striped bloom", "Match 4 in a line. Clears a whole row or column."), Triple("wrap", "Bouquet", "Match in an L or T. Bursts twice, 3×3."), Triple("bee", "Busy bee", "Match a 2×2 square. Flies off to a flower you still need."), Triple("bomb", "Rainbow flower", "Match 5 in a line. Swap with a flower to clear every one of that kind.")))
             box { row = true; gap = 10f; align = "center"; box { width = 34f; height = 34f; img = asset("icons/$t.png") }; txt("$n  $d") { font = Css.Font(Css.NUNITO, 13f, 700); color = "rgb(122, 58, 85)"; lineH = 18f; grow = 1f } }
     }
+
+    // ---------- lifelines ----------
+    private var lifePaidUses = 0; private var adLifeUsed = false; private var switchUsed = false
+    private val LIFE_STEPS = intArrayOf(3, 5, 8); private val LIFE_FREE_LEVELS = 10; private val SWITCH_COST = 25
+    private fun lifePrice() = LIFE_STEPS[min(lifePaidUses, LIFE_STEPS.size - 1)]
+    private fun lifelineCredit() = save.s.optBoolean("lifeCredit", false) || save.s.optInt("lifeCredit", 0) == 1
+    private fun lifelineCredit(v: Boolean) { save.s.put("lifeCredit", v); save.persist() }
+    private val BOOST_NAME = mapOf("switch" to "Switch", "shovel" to "Garden trowel", "swap" to "Free swap", "magic" to "Instant power-up")
+    private val BOOST_DESC = mapOf("switch" to "Swap any two flowers anywhere on the board. Once per level.", "shovel" to "Clear any one flower you tap.", "swap" to "Swap any two neighbouring flowers, even without a match.", "magic" to "Tap any flower to turn it into a random power-up. 1 in 5 chance it becomes a Rainbow flower!")
+    private fun lifeImg(k: String) = asset(if (k == "shovel" || k == "swap") "icons/life_$k.webp" else "icons/life_$k.png")
+    fun openLifeline() {
+        if (v.scene.busy || v.overlay.open) return
+        if (v.boosterMode != null) { v.boosterMode = null; v.screen.lifeImage = null; return }
+        v.scene.busy = true
+        val freeNow = (levelIdx < LIFE_FREE_LEVELS && !challenge) || lifelineCredit() || save.freeLives() > 0
+        val price = if (lifelineCredit()) "Your lifeline is already paid for 🎁" else if (levelIdx < LIFE_FREE_LEVELS && !challenge) "🎁 Free in your first $LIFE_FREE_LEVELS levels" else if (save.freeLives() > 0) "🎁 You have ${save.freeLives()} free lifeline${if (save.freeLives() > 1) "s" else ""}" else "This use: 💎 ${lifePrice()} diamonds" + (if (save.gems < lifePrice() && !adLifeUsed && save.adLeft("lifeline") > 0) ", or watch an ad" else "")
+        var pick: String? = null
+        fun render() { v.show(Cards.card {
+            add(Cards.ribbon("Lifeline")); if (!freeNow) add(gemBal()); add(Cards.h2("Pick a lifeline"))
+            box { gap = 8f; m(0f, 0f, 10f, 0f)
+                for (k in listOf("shovel", "swap", "magic", "switch")) box {
+                    row = true; gap = 10f; align = "center"; p(8f, 12f); radius = 16f; bg = if (pick == k) "linear-gradient(180deg,#fff3b0,#ffe27a)" else "#fff"
+                    shadow = if (pick == k) "inset 0 0 0 3px #ffb21f" else "inset 0 -2px 0 #f3d6e2,0 2px 6px rgba(160,40,90,.08)"
+                    if (k == "switch" && switchUsed) opacity = .6f
+                    box { width = 44f; height = 44f; img = lifeImg(k); imgFit = "contain" }
+                    box { grow = 1f; txt(BOOST_NAME[k]!! + if (k == "switch") "  SPECIAL" else "") { font = Css.Font(Css.BALOO, 17f, 800); color = Cards.INK; lineH = 19f }
+                        txt(BOOST_DESC[k]!!) { font = Css.Font(Css.NUNITO, 12.5f, 700); color = "rgb(138, 94, 110)"; lineH = 16f }
+                        if (k == "switch") txt(if (switchUsed) "Used this level" else "💎 $SWITCH_COST diamonds") { font = Css.Font(Css.NUNITO, 12.5f, 800); color = "#7a3a55"; lineH = 16f } }
+                    onTap = { pick = k; v.sound?.sfx("pick"); render() }
+                }
+            }
+            add(Cards.p(price))
+            add(Cards.btns { add(Cards.btn("OK") { val k = pick ?: return@btn; v.hide(); v.scene.busy = false; if (k == "switch") pickSwitch() else useBooster(k) }.also { if (pick == null) it.opacity = .55f })
+                add(Cards.btn("Not now", "alt") { v.hide(); v.scene.busy = false; v.scene.lastInput = T() }) })
+        }) }
+        render()
+    }
+    private fun useBooster(m: String) {
+        val starterFree = levelIdx < LIFE_FREE_LEVELS && !challenge
+        val activate = { v.hide(); v.scene.busy = false; v.scene.lastInput = T(); v.boosterMode = m; v.screen.lifeImage = lifeImg(m) }
+        if (lifelineCredit() || starterFree) { activate(); return }
+        v.scene.busy = true
+        val gems = save.gems; val free = save.freeLives()
+        v.show(Cards.card {
+            add(Cards.ribbon(BOOST_NAME[m]!!)); add(gemBal()); add(Cards.h2("Use your lifeline?")); add(Cards.p(BOOST_DESC[m]!!))
+            if (free == 0 && gems < lifePrice()) add(Cards.p(if (gems > 0) "You need ${lifePrice()} diamonds." else "You're out of diamonds."))
+            add(Cards.btns {
+                val pay = { how: String -> when (how) { "gem" -> { save.addGems(-lifePrice()); lifePaidUses++ }; "free" -> { save.s.put("freeLife", save.freeLives() - 1); save.persist() } }; lifelineCredit(true); activate() }
+                if (free > 0) add(Cards.btn("🎁 Use a free lifeline ($free left)") { pay("free") })
+                else if (gems >= lifePrice()) add(Cards.btn("💎 Use ${lifePrice()} diamonds") { pay("gem") })
+                else { add(Cards.btn("💎 Get diamonds") { host.gemShop(lifePrice()) { ok -> if (ok && save.gems >= lifePrice()) pay("gem") else { v.hide(); v.scene.busy = false } } })
+                    if (!adLifeUsed && save.adLeft("lifeline") > 0) add(Cards.btn("▶ Watch an ad", "alt") { host.watchAd(m) { ok -> if (ok) { adLifeUsed = true; save.adUsed("lifeline"); lifelineCredit(true); activate() } else { v.hide(); v.scene.busy = false } } }) }
+                add(Cards.btn("Not now", "alt") { v.hide(); v.scene.busy = false; v.scene.lastInput = T() })
+            })
+        })
+    }
+    private fun pickSwitch() {
+        v.scene.busy = true
+        if (switchUsed) { v.show(Cards.card { add(Cards.ribbon("Switch")); add(Cards.h2("Already used")); add(Cards.p("You can use Switch once per level.")); add(Cards.btns { add(Cards.btn("OK") { v.hide(); v.scene.busy = false }) }) }); return }
+        v.show(Cards.card {
+            add(Cards.ribbon("Switch")); add(gemBal()); add(Cards.h2("Switch two flowers?")); add(Cards.p(BOOST_DESC["switch"]!!))
+            add(Cards.btns {
+                val go = { v.hide(); v.scene.busy = false; v.scene.lastInput = T(); v.boosterMode = "switch"; v.screen.lifeImage = lifeImg("switch") }
+                if (save.gems >= SWITCH_COST) add(Cards.btn("💎 Use $SWITCH_COST diamonds") { go() })
+                else { add(Cards.p("You need $SWITCH_COST diamonds.")); add(Cards.btn("💎 Get diamonds") { host.gemShop(SWITCH_COST) { ok -> if (ok && save.gems >= SWITCH_COST) go() else { v.hide(); v.scene.busy = false } } }) }
+                add(Cards.btn("Not now", "alt") { v.hide(); v.scene.busy = false })
+            })
+        })
+    }
+    /** the switch costs its diamonds when the two flowers are chosen (doSwitch) */
+    fun switchPaid() { save.addGems(-SWITCH_COST); switchUsed = true }
+
+    // ---------- goals detail ----------
+    fun showGoals() {
+        if (v.overlay.open || v.scene.busy) return
+        v.scene.busy = true
+        v.show(Cards.card {
+            add(Cards.ribbon("Goals")); add(Cards.h2("Level ${levelIdx + 1}")); add(Cards.p("Finish every goal within ${game.moves} move${if (game.moves == 1) "" else "s"}."))
+            box { gap = 8f; m(0f, 0f, 12f, 0f)
+                for (g in game.goals) box { row = true; gap = 10f; align = "center"; p(8f, 10f); radius = 14f; bg = "#fff"; shadow = "inset 0 -2px 0 #f3d6e2,0 2px 6px rgba(160,40,90,.08)"
+                    box { width = 34f; height = 34f; img = goalIcon(g) }
+                    val left = if (g.k == "score") max(0, g.n - game.score) else g.left
+                    box { grow = 1f; txt(goalTitle(g)) { font = Css.Font(Css.BALOO, 16f, 800); color = Cards.INK; lineH = 18f }
+                        txt(if (left <= 0) "✓ Done" else if (g.k == "score") "${"%,d".format(left)} points to go" else "$left to go") { font = Css.Font(Css.NUNITO, 13f, 800); color = if (left <= 0) "#2f8f3a" else "#c11d5c"; lineH = 17f } } }
+            }
+            add(Cards.btns { add(Cards.btn("Got it") { v.hide(); v.scene.busy = false; v.scene.lastInput = T() }) })
+        })
+    }
+    private fun goalTitle(g: Goal) = when (g.k) {
+        "color" -> "Collect ${g.n} ${plural(COLORS[g.c].name)}"; "score" -> "Score ${"%,d".format(g.n)} points"; "ice" -> "Thaw ${g.n} frozen flowers"; "ground" -> "Clear ${g.n} soil spaces"
+        "make" -> "Build ${g.n} power-ups"; "hive" -> if (g.big) "Free the big beehive" else "Break ${g.n} beehive${if (g.n > 1) "s" else ""}"; "swamp" -> "Dry ${g.n} swamp${if (g.n > 1) "s" else ""}"; "combo" -> "Combine power-ups ${g.n} time${if (g.n > 1) "s" else ""}"
+        else -> "Make and pop ${g.n} ${SP_NAME[g.t]}${if (g.n > 1) "s" else ""}" }
 
     // ---------- pause ----------
     fun showPause() {

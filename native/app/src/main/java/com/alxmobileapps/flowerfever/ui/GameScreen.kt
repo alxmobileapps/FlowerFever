@@ -63,6 +63,8 @@ class GameScreen(val art: Art, val scene: BoardScene, private val bitmaps: (Stri
     private val litT = LongArray(3); private val lit = BooleanArray(3)
     val bumpT = HashMap<Goal, Long>()
     var lifeSpent = false
+    /** while a lifeline is in use, its picture shows on the button */
+    var lifeImage: Bitmap? = null
     fun hudChanged(t: Long) {
         val s = game.L.getJSONArray("stars"); val want = min(100f, game.score.toFloat() / s.getInt(2) * 100f)
         if (want != fillTo) { fillFrom = fillShown; fillTo = want; fillT0 = t }
@@ -96,7 +98,8 @@ class GameScreen(val art: Art, val scene: BoardScene, private val bitmaps: (Stri
         // lifeline
         ctx.save(); if (lifeSpent) ctx.globalAlpha = .55f
         Css.box(ctx, lifeBtn.left, lifeBtn.top, 54f, 54f, 14f, "linear-gradient(rgb(255, 230, 109), rgb(255, 184, 31))", "rgb(224, 138, 0) 0px 0px 0px 2.5px, rgb(184, 106, 0) 0px 4px 0px 0px, rgba(150, 90, 0, 0.35) 0px 6px 12px 0px", 3f, "rgb(255, 255, 255)")
-        drawLifeIcon(ctx, lifeBtn.left + 8.75f, lifeBtn.top + 8.75f, 36.5f)
+        val li = lifeImage
+        if (li != null) { val sz = 48f * .84f; ctx.drawImage(li, lifeBtn.centerX() - sz / 2, lifeBtn.centerY() - sz / 2, sz, sz) } else drawLifeIcon(ctx, lifeBtn.left + 8.75f, lifeBtn.top + 8.75f, 36.5f)
         ctx.restore()
         // goals
         val goals = game.goals

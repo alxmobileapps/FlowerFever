@@ -650,6 +650,36 @@ class Game(val levels: List<JSONObject>, var fx: Fx = Fx(), val rng: Random = Ra
     /** the title earned by the biggest chain of the round (0 = none, 1 Amazing, 2 Magnificent, 3 Phenomenal) */
     fun roundTitle(): Pair<Int, String>? = TITLES.firstOrNull { roundMaxCascade >= it.first }?.let { it.third to it.second }
 
+    // ---------------- lifelines (boosters) ----------------
+    /** Garden trowel: clears the tapped flower (useShovel) */
+    suspend fun shovel(r: Int, c: Int): TurnEnd {
+        if (grid[r][c] == null) return TurnEnd.NOTHING
+        chainCount = 0; comboLevel = 1; fx.ring(r, c, 0, 2); fx.sfx("boom"); fx.shake(5)
+        blast(listOf(intArrayOf(r, c))); resolve(null); return afterTurn()
+    }
+    /** Instant power-up: the tapped flower becomes a random power-up, 1 in 5 a Rainbow flower (useMagic) */
+    suspend fun magic(r: Int, c: Int): Boolean {
+        val p = grid[r][c]
+        if (p == null || p.type != "normal" || p.frozen) { if (p != null) p.nope = T(); fx.sfx("bad"); return false }
+        chainCount = 0
+        val type = if (rng.nextDouble() < .2) "bomb" else listOf("stripeH", "stripeV", "wrap", "bee")[rnd(4)]
+        val np = Piece(if (type == "bomb") -1 else p.color, type); np.r = r; np.c = c; np.px = p.px; np.py = p.py; np.pop = T()
+        grid[r][c] = np; fx.sparkle(r, c, 22); fx.ring(r, c, 0, 2); fx.sfx("create"); fx.haptic("boom")
+        if (type == "bomb") fx.praise("Dazzling!")
+        sleep(450); fx.hud(); return true
+    }
+    /** Switch: two flowers anywhere trade places (doSwitch) */
+    suspend fun switchPieces(r1: Int, c1: Int, r2: Int, c2: Int): TurnEnd {
+        chainCount = 0; comboLevel = 1
+        val a = grid[r1][c1] ?: return TurnEnd.NOTHING; val b = grid[r2][c2] ?: return TurnEnd.NOTHING
+        grid[r1][c1] = b; grid[r2][c2] = a; a.r = r2; a.c = c2; b.r = r1; b.c = c1
+        fx.moveTween(a, r2, c2, 520); fx.moveTween(b, r1, c1, 520); fx.sfx("swap"); fx.haptic("boom")
+        fx.sparkle(r1, c1, 10); fx.sparkle(r2, c2, 10); fx.ring(r1, c1, 0, 2); fx.ring(r2, c2, 0, 2)
+        sleep(560)
+        if (board.findGroups().isNotEmpty()) resolve(listOf(intArrayOf(r2, c2), intArrayOf(r1, c1)))
+        return afterTurn()
+    }
+
     // ---------------- shuffles ----------------
     fun goalMove(): Boolean {
         val open = goals.filter { it.left > 0 }; if (open.isEmpty()) return true
