@@ -1,0 +1,20 @@
+name: Native Android (dev)
+on:
+  push:
+    branches: [native]
+    paths: ["native/**", ".github/workflows/native.yml"]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.11.1" }
+      - name: Build debug APK (test copy, installs beside the real app)
+        run: gradle -p native :app:assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with: { name: flower-fever-native-debug, path: native/app/build/outputs/apk/debug/*.apk }
