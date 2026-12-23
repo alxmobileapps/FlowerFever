@@ -19,7 +19,7 @@ import kotlin.random.Random
  * pops at most every 40 ms, a voice waits for the one playing, the music dips while a voice speaks.
  */
 class Sound(private val ctx: Context) {
-    var soundOn = true; var musicOn = true; var hapticsOn = true; var voiceStyle = "female"
+    var soundOn = true; var musicOn = true; var hapticsOn = true; var voiceStyle = "emotion"
     private val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
     private val pool = SoundPool.Builder().setMaxStreams(24).setAudioAttributes(attrs).build()
     private val ids = HashMap<String, Int>()
@@ -30,7 +30,7 @@ class Sound(private val ctx: Context) {
 
     init {
         ctx.assets.list("sfx")?.forEach { f -> ctx.assets.openFd("sfx/$f").use { ids[f.substringBefore('.')] = pool.load(it, 1) } }
-        for (style in listOf("male", "female")) ctx.assets.list("voice/$style")?.forEach { f ->
+        for (style in listOf("calm", "emotion", "female", "male")) ctx.assets.list("voice/$style")?.forEach { f ->
             val key = "$style/${f.substringBefore('.')}"
             ctx.assets.openFd("voice/$style/$f").use { fd ->
                 voiceIds[key] = pool.load(fd, 1)

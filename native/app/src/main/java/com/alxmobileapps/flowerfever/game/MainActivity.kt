@@ -26,7 +26,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         Levels.load(this)
         val save = Save(this)
-        sound = Sound(this).also { it.soundOn = save.getKv("petalpop.sound") != "0" }
+        sound = Sound(this).also { it.soundOn = save.getKv("petalpop.sound") != "0"; it.musicOn = save.getKv("petalpop.music") != "0"; it.hapticsOn = save.getKv("petalpop.haptics") != "0"; save.getKv("petalpop.voice")?.let { v -> if (v in listOf("calm", "emotion", "female", "male")) it.voiceStyle = v } }
         view = GameView(this, Levels.all.map { it.raw }, sound)
         view.setOnApplyWindowInsetsListener { v, ins ->
             if (Build.VERSION.SDK_INT >= 30) { val b = ins.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()); view.insetTop = b.top; view.insetBottom = b.bottom }
@@ -37,6 +37,7 @@ class MainActivity : Activity() {
         flow = GameFlow(view, save, object : GameFlow.Host {
             override fun home() = showHome()
             override fun map(back: () -> Unit) = openMap(null, back)
+            override fun gemShop(need: Int, done: (Boolean) -> Unit) = menus.gems(done, need)
         })
         setContentView(view)
         view.post { save.migrate { showHome() }; sound?.music(true) }
@@ -52,12 +53,12 @@ class MainActivity : Activity() {
             override fun map() = openMap(null) { showHome() }
             override fun garden() = soon("My Garden")
             override fun friends() = soon("Friends' Gardens")
-            override fun gems() = soon("Diamonds")
-            override fun settings() = soon("Settings")
+            override fun gems() = menus.gems({ _ -> view.hide() })
+            override fun settings() = menus.settings { view.hide() }
             override fun profile() = soon("Profile")
-            override fun collect(): Boolean { val ok = dailyGift(); showHome(); return ok }
+            override fun collect(): Boolean { val ok = menus.dailyGift() > 0; if (ok) sound?.sfx("create"); showHome(); return ok }
             override fun adGems() = soon("Video for diamonds")
-            override fun shop() = soon("Shop")
+            override fun shop() = menus.gems({ _ -> view.hide() })
         }
         view.openHome(h)
     }
@@ -67,6 +68,7 @@ class MainActivity : Activity() {
         val streak = if (save.s.optString("daily") == yk) save.s.optInt("streak") else 0; val n = intArrayOf(1, 1, 2, 2, 3, 3, 5)[streak % 7]
         save.s.put("streak", streak + 1); save.s.put("daily", save.todayKey()); save.addGems(n); sound?.sfx("create"); return true
     }
+    private val menus by lazy { com.alxmobileapps.flowerfever.ui.Menus({ b -> view.show(b) }, { view.hide() }, save, sound) }
     private val sprites by lazy { com.alxmobileapps.flowerfever.ui.Art(this).sprites }
     private fun openMap(page: Int?, back: () -> Unit) {
         val m = com.alxmobileapps.flowerfever.ui.MapScreen(save, Levels.all.size, sprites, gardens, resources.displayMetrics.density)
