@@ -25,7 +25,7 @@ class Tutorial(val g: GardenScreen) {
             find(sh, "seed:$DAISY")?.let { s -> val sc = sh.kids.firstOrNull { k -> k.maxH != null && k.find("seed:$DAISY") != null }
                 if (sc != null) { val top = s.frame.top - sc.scrollY; if (top < sc.frame.top || top + s.frame.height() > sc.frame.bottom) sc.scrollY = (s.frame.top - sc.frame.top - sc.frame.height() / 2 + s.frame.height() / 2).coerceIn(0f, max(0f, sc.contentH - sc.frame.height())) }
                 msg = "Tap ${Rich.b("Cream Daisy")}"; val dy = sc?.scrollY ?: 0f; return RectF(s.frame.left, s.frame.top - dy, s.frame.right, s.frame.bottom - dy) }
-            msg = ""; return null }
+            msg = ""; return find(sh, "x")?.frame }
         msg = "Tap the soil to plant"
         if (g.view >= 0) { for (i in 0 until 9) if (Farm.plot(beds.getJSONObject(g.view), i) == null) return find(g.root, "plot:$i")?.frame; return null }
         return find(g.root, "bed:0")?.frame

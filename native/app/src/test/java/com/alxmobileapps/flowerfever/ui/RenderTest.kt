@@ -176,6 +176,9 @@ class GardenRenderTest {
         val g = com.alxmobileapps.flowerfever.garden.GardenScreen(save, null, { n -> bm.getOrPut(n) { try { ctx.assets.open(n).use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } } }, 80, host)
         g.now = 4000L; g.open(393f, 851f); shot(g, "garden_welcome")
         g.tut?.stop(); g.closeSheet(); shot(g, "garden")
-        g.openBed(0); g.tapPlot(0, Box()); shot(g, "garden_picker")
+        g.openBed(0); g.now = 3000L; g.tapPlot(0, Box()); shot(g, "garden_picker")
+        g.closeSheet(); g.view = -1; g.render(); g.now = 3000L; g.houseSheet(); shot(g, "garden_house")
+        g.closeSheet(); g.now = 3000L; g.storeSheet(); shot(g, "garden_store")
+        g.closeSheet(); g.now = 3000L; g.bq.albumSheet(); shot(g, "garden_album")
     }
 }

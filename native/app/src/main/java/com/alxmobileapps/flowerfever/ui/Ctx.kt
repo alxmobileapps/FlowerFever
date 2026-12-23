@@ -175,7 +175,7 @@ class Ctx(var canvas: Canvas) {
     fun strokeRect(x: Number, y: Number, w: Number, h: Number) { prep(st.stroke, true); canvas.drawRect(x.toFloat(), y.toFloat(), x.toFloat() + w.toFloat(), y.toFloat() + h.toFloat(), paint) }
     fun clearRect(x: Number, y: Number, w: Number, h: Number) { paint.reset(); paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR); canvas.drawRect(x.toFloat(), y.toFloat(), x.toFloat() + w.toFloat(), y.toFloat() + h.toFloat(), paint) }
 
-    private fun imgPaint() { paint.reset(); paint.isAntiAlias = true; paint.isFilterBitmap = true; paint.alpha = (st.alpha * 255).roundToInt(); st.comp?.let { paint.xfermode = PorterDuffXfermode(it) } }
+    private fun imgPaint() { paint.reset(); paint.isAntiAlias = true; paint.isFilterBitmap = true; paint.alpha = (st.alpha * 255).roundToInt(); st.comp?.let { paint.xfermode = PorterDuffXfermode(it) } ; filter?.let { paint.colorFilter = it } }
     private val shPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     /**
      * HTML image shadows: the picture's own outline in the shadow colour, blurred like Chrome (sigma = 0.577 * b/2 + 0.5,
@@ -223,6 +223,9 @@ class Ctx(var canvas: Canvas) {
         for (i in px.indices) px[i] = (a[i] shl 24) or col
         bm.setPixels(px, 0, w, 0, 0, w, h)
     }
+    /** CSS filter on images: grayscale(g) brightness(br), or null */
+    var filter: android.graphics.ColorMatrixColorFilter? = null
+    fun cssFilter(gray: Float, bright: Float) { val m = android.graphics.ColorMatrix(); m.setSaturation(1 - gray); m.postConcat(android.graphics.ColorMatrix().apply { setScale(bright, bright, bright, 1f) }); filter = android.graphics.ColorMatrixColorFilter(m) }
     fun drawImage(b: Bitmap?, x: Number, y: Number) { if (b == null) return; drawImage(b, x, y, b.width, b.height) }
     fun drawImage(b: Bitmap?, x: Number, y: Number, w: Number, h: Number) {
         if (b == null || b.width == 0) return; rf.set(x.toFloat(), y.toFloat(), x.toFloat() + w.toFloat(), y.toFloat() + h.toFloat())

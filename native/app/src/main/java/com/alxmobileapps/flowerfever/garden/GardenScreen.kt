@@ -38,7 +38,7 @@ class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitma
         W = w; H = h; render()
         if (!f.has("lvSeen") || f.optInt("lvSeen") == 0) { f.put("lvSeen", lv()); persist() } else if (lv() > f.optInt("lvSeen")) levelUp(f.optInt("lvSeen"))
         if (f.optInt("seen") == 0) { f.put("seen", 1); persist()
-            sheetShow { h3("🌷 Welcome to your garden!"); p("Win levels to earn $COIN ${b("flower coins")} and 💧 water."); p("Here are $COIN${b(100)} and 💧${b(5)} to start!"); btns { btn("Let's plant!") { closeSheet() } } }
+            sheetShow { h3("🌷 Welcome to your garden!"); p("Win levels to earn $COIN ${b("flower coins")} and 💧 water."); p("Here are $COIN${b(100)} and 💧${b(5)} to start!"); btns { btn("Let's plant!", id = "x") { closeSheet() } } }
             tut = Tutorial(this).also { it.start() } }
     }
     var tut: Tutorial? = null
@@ -227,7 +227,7 @@ class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitma
     fun Box.h3(s: String) = add(Box { text = s; font = Css.Font(Css.BALOO, 23f, 800); color = H3; lineH = 23f * 1.15f; textAlign = "center"; m(4f, 0f, 8f, 0f) })
     fun Box.p(s: String, big: Boolean = false, col: String = INK) = add(RichBox(s, if (big) Css.Font(Css.NUNITO, 20f, 700) else BODY, if (big) Css.Font(Css.NUNITO, 20f, 900) else BODYB, col, lh = (if (big) 20f else 16f) * 1.4f).also { it.m(6f, 0f, 6f, 0f) })
     fun Box.sub(s: String) = add(RichBox(s, BODY, BODYB, "#8a6a50", lh = 22.4f))
-    fun Box.btns(col: Boolean = false, init: Box.() -> Unit) = add(Box { gap = 10f; m(12f, 0f, 0f, 0f); if (!col) { row = true; justify = "center" }; init() })
+    fun Box.btns(col: Boolean = false, init: Box.() -> Unit) = add(Box { gap = 10f; m(12f, 0f, 0f, 0f); if (!col) { row = true; justify = "center" }; init(); if (!col) kids.forEach { it.grow = 1f } })
     fun Box.btn(label: String, kind: String = "main", id: String = "", enabled: Boolean = true, tap: () -> Unit): Box {
         val r = RichBox(label, Css.Font(Css.BALOO, 17f, 800), Css.Font(Css.BALOO, 17f, 800), if (kind == "alt") "#7a3a55" else "#fff", lh = 17f).also { rb ->
             rb.p(14f, 18f, 11f, 18f); rb.radius = 18f; rb.id = id
@@ -341,7 +341,7 @@ class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitma
             val items = Farm.seedsFor(area?.let { Farm.XAREAS[it]!!.kind } ?: "ground").map { k -> val d = Farm.SEEDS[k]!!; val chL = d.ch > done; val lock = d.lv > L || chL
                 Box { align = "center"; gap = 2f; p(5f, 4f, 7f, 4f); radius = 14f; bg = "#fff"
                     shadow = when (d.r) { "Uncommon" -> "inset 0 -3px 0 #3fa34a"; "Rare" -> "inset 0 -3px 0 #2f7fd0"; "Epic" -> "inset 0 -3px 0 #a14fd8"; "Legendary" -> "inset 0 -3px 0 #e0a01a,0 0 0 2px #ffd75a"; else -> "inset 0 -3px 0 #8a9a7a" }
-                    add(Box { img = bmp(Farm.brImg(k)); imgFit = "contain"; aspect = 1f; if (lock) opacity = .6f })
+                    add(Box { img = bmp(Farm.brImg(k)); imgFit = "contain"; aspect = 1f; if (lock) { opacity = .6f; grey = .85f } })
                     txt(d.n) { font = Css.Font(Css.BALOO, 13f, 800); color = "#5a3a22"; lineH = 14.95f; textAlign = "center" }
                     add(RichBox(if (lock) (if (chL) "🔒 Finish chapter ${d.ch}" else "🔒 Level ${d.lv}") else "$COIN${d.cost}${if (d.w > 0) " 💧${d.w}" else ""} · ⏳${Farm.fmtLeft(d.min * 60000L).removeSuffix(" 0s")}",
                         Css.Font(Css.NUNITO, 11.5f, 700), Css.Font(Css.NUNITO, 11.5f, 700), if (lock) "#9a8a7a" else if (coins < d.cost) "#c0503a" else INK, lh = 13.8f))
@@ -410,7 +410,7 @@ class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitma
             add(Box { gap = 7f; m(8f, 0f, 8f, 0f); p(2f); maxH = H * .52f
                 for (pt in Farm.PETS) { val n = Farm.petCount(f, pt.k); val full = n >= pt.max; val lock = pt.lv > L; val price = Farm.petPrice(pt, n)
                     box { row = true; align = "center"; gap = 10f; bg = "#fff"; radius = 14f; p(8f, 10f, 8f, 10f); shadow = "inset 0 -3px 0 #efe0c6"; if (lock) opacity = .6f
-                        box { width = 46f; height = 46f; radius = 12f; p(5f); bg = "radial-gradient(circle,#eaf7dc,#d4ecc0)"; add(Box { img = bmp("art/farm_pet_${pt.k}_0.webp"); imgFit = "contain"; width = 36f; height = 36f }) }
+                        box { width = 46f; height = 46f; radius = 12f; p(5f); bg = "radial-gradient(circle,#eaf7dc,#d4ecc0)"; add(Box { img = bmp("art/farm_pet_${pt.k}_0.webp"); imgFit = "contain"; width = 36f; height = 36f; if (lock) grey = 1f }) }
                         box { grow = 1f; txt(pt.n) { font = Css.Font(Css.BALOO, 15f, 800); color = "#5a3a22"; lineH = 18f }; txt(pt.what) { font = Css.Font(Css.NUNITO, 13f, 700); color = "#8a6a50"; lineH = 16.25f }
                             if (n > 0) txt("You have $n" + if (pt.max > 1) " of ${pt.max}" else "") { font = Css.Font(Css.NUNITO, 12f, 700); color = "#3d8a2e"; lineH = 14.4f } }
                         add(RichBox(if (full) "✓ Owned" else if (lock) "🔒 Lv ${pt.lv}" else "$COIN$price", Css.Font(Css.BALOO, 15f, 800), Css.Font(Css.BALOO, 15f, 800), if (full) "#3d8a2e" else "#5a3a22", lh = 15f))
@@ -432,7 +432,7 @@ class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitma
         sheetShow { h3("🏠 Your house"); p("Grander houses open as your Garden Level grows. Houses you bought are free to switch back to.")
             val items = Farm.HOUSES.map { h -> val own = owns(h.k); val lock = !own && h.lv > L; val on = f.optString("house") == h.k
                 Box { align = "center"; gap = 3f; bg = "#fff"; radius = 14f; p(6f); shadow = if (on) "0 0 0 3px #3fae4a" else "inset 0 -2px 0 #efe0c6"
-                    add(Box { height = 78f; img = bmp("art/farm_house_${h.k}.webp"); imgFit = "contain"; self = "stretch"; if (lock) opacity = .6f })
+                    add(Box { height = 78f; img = bmp("art/farm_house_${h.k}.webp"); imgFit = "contain"; self = "stretch"; if (lock) { opacity = .6f; grey = 1f } })
                     txt(h.n) { font = Css.Font(Css.NUNITO, 12f, 700); color = INK; lineH = 14.4f; textAlign = "center" }
                     add(RichBox(if (on) "✓ Using" else if (own) "Owned" else if (lock) "🔒 Level ${h.lv}" else "$COIN${h.price}", Css.Font(Css.BALOO, 13f, 800), Css.Font(Css.BALOO, 13f, 800), "#3d7a2e", lh = 13f))
                     onTap = { houseTap(h) } } }

@@ -86,7 +86,7 @@ class Bouquets(val g: GardenScreen) {
                 add(pgBtn("▶", albPage < BQA.size - 1) { albumSheet(albPage + 1) }) }
             grid(3, list.map { bq -> val made = stk.optInt(bq.no.toString()) > 0; val ok = canMake(bq)
                 Box { align = "center"; gap = 3f; p(6f, 4f, 5f, 4f); radius = 16f; bg = if (made) "#fff" else "#fff6ea"; shadow = if (ok) "0 0 0 3px #ffb81f,0 0 14px rgba(255,184,31,.7)" else "0 0 0 2px #f0d9b8"
-                    add(Box { img = g.img(bq.img); imgFit = "contain"; aspect = 1f; if (!made && !ok) opacity = .45f })
+                    add(Box { img = g.img(bq.img); imgFit = "contain"; aspect = 1f; if (!made && !ok) { opacity = .45f; grey = 1.15f } })
                     if (!made) box { row = true; wrap = true; justify = "center"; gap = 2f
                         for ((q, id) in bq.ing) { val have = inv.optInt(id); box { align = "center"; if (have < q) opacity = .55f
                             add(Box { width = 20f; height = 20f; img = g.img(Farm.brImg(id)); imgFit = "contain" })
@@ -99,7 +99,7 @@ class Bouquets(val g: GardenScreen) {
         val bq = BQ.find { it.no == no } ?: return
         if (canMake(bq)) { makeBouquet(bq); return }
         if (stk.optInt(no.toString()) > 0) { bouquetCard(bq); return }
-        g.sheetShow { with(g) { add(Box { width = 150f; height = 150f; self = "center"; img = g.img(bq.img); imgFit = "contain"; opacity = .5f }); h3(bq.n); sub(bq.occ)
+        g.sheetShow { with(g) { add(Box { width = 150f; height = 150f; self = "center"; img = g.img(bq.img); imgFit = "contain"; opacity = .5f; grey = 1f }); h3(bq.n); sub(bq.occ)
             box { gap = 6f; m(10f, 0f, 10f, 0f)
                 for ((q, id) in bq.ing) { val h = inv.optInt(id); val sd = Farm.SEEDS[id] ?: continue
                     box { row = true; align = "center"; gap = 8f; bg = "#fff6ea"; radius = 12f; p(4f, 10f, 4f, 4f)

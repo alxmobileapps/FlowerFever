@@ -34,6 +34,8 @@ open class Box(init: Box.() -> Unit = {}) {
     var maxH: Float? = null; var scrollY = 0f; var contentH = 0f
     /** an image box with no size of its own: fills the width, height = width x aspect */
     var aspect: Float? = null
+    /** CSS filter grayscale(1) brightness() on the picture */
+    var grey: Float? = null
     val kids = ArrayList<Box>()
     val frame = RectF()
     private var layout: StaticLayout? = null
@@ -142,10 +144,12 @@ open class Box(init: Box.() -> Unit = {}) {
         transform?.invoke(ctx, frame, t)
         if (bg != null || shadow != null || border > 0f) Css.box(ctx, frame.left, frame.top, frame.width(), frame.height(), radius, bg, shadow, border, borderColor)
         img?.let { b ->
+            grey?.let { ctx.cssFilter(1f, it) }
             val ix = frame.left + pad[3]; val iy = frame.top + pad[0]; val iw = frame.width() - pad[1] - pad[3]; val ih = frame.height() - pad[0] - pad[2]
             if (imgFit == "contain") { val s = min(iw / b.width, ih / b.height); ctx.drawImage(b, ix + (iw - b.width * s) / 2, iy + (ih - b.height * s) / 2, b.width * s, b.height * s) }
             else if (imgFit == "cover") { ctx.save(); ctx.beginPath(); ctx.rect(ix, iy, iw, ih); ctx.clip(); val s = max(iw / b.width, ih / b.height); ctx.drawImage(b, ix + (iw - b.width * s) / 2, iy + (ih - b.height * s) / 2, b.width * s, b.height * s); ctx.restore() }
             else ctx.drawImage(b, ix, iy, iw, ih)
+            ctx.filter = null
         }
         paintExtra?.invoke(ctx, frame, t)
         text?.let { drawText(ctx, it) }
