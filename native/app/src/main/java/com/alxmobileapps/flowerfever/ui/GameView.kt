@@ -35,6 +35,11 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
     var insetTop = 0; var insetBottom = 0
     private var started = false
     val overlay = Overlay()
+    /** the Home screen, drawn instead of the game while open */
+    var home: HomeScreen? = null
+    var homeOpen = false
+    fun openHome(h: HomeScreen) { home = h; homeOpen = true; overlay.hide(); val d = resources.displayMetrics.density; h.build(width / d, (height - insetTop - insetBottom) / d); invalidate() }
+    fun closeHome() { homeOpen = false }
     private var needBackdrop = false
 
     init {
@@ -92,6 +97,13 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) = relayout()
 
     override fun onDraw(canvas: Canvas) {
+        val hm = home
+        if (homeOpen && hm != null) {
+            val d = resources.displayMetrics.density; art.DPR = d
+            c2.reset(canvas); c2.setTransform(d, 0f, 0f, d, 0f, insetTop.toFloat()); val t = scene.now()
+            hm.draw(c2, t); if (overlay.open) overlay.draw(c2, t)
+            postInvalidateOnAnimation(); return
+        }
         if (!started) return
         val t = scene.now(); val dt = min(40L, t - last).toFloat().coerceAtLeast(0f); last = t
         if (scene.showerTurbo) repeat(30) { scene.gameOff += 40; scene.update(t, 40f) } else scene.update(t, if (scene.fastFwd) dt * scene.SHOWER_FAST_SPEED else dt)
@@ -112,7 +124,19 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
     private var downX = 0f; private var downY = 0f
 
     @SuppressLint("ClickableViewAccessibility")
+    private var homeDownX = 0f; private var homeLastX = 0f; private var homeDrag = false
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        val hm = home
+        if (homeOpen && hm != null) {
+            val d = resources.displayMetrics.density; val px = e.x / d; val py = (e.y - insetTop) / d
+            if (overlay.open) { if (e.actionMasked == MotionEvent.ACTION_UP) overlay.tap(px, py); return true }
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { homeDownX = px; homeLastX = px; homeDrag = false; if (hm.mapRect().contains(px, py)) hm.stopIntro() }
+                MotionEvent.ACTION_MOVE -> { if (hm.mapRect().contains(homeDownX, py) || homeDrag) { if (abs(px - homeDownX) > 8) homeDrag = true; if (homeDrag) hm.drag(px - homeLastX) }; homeLastX = px }
+                MotionEvent.ACTION_UP -> if (!homeDrag) hm.tap(px, py)
+            }
+            return true
+        }
         if (!started) return true
         val b = game.board; val d = art.DPR; val px = e.x / d; val py = (e.y - insetTop) / d
         if (overlay.open) { if (e.actionMasked == MotionEvent.ACTION_UP) overlay.tap(px, py); return true }

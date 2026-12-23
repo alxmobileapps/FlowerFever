@@ -9,6 +9,8 @@ import android.view.WindowInsets
 import android.widget.EditText
 import com.alxmobileapps.flowerfever.ui.GameFlow
 import com.alxmobileapps.flowerfever.ui.GameView
+import com.alxmobileapps.flowerfever.ui.HomeScreen
+import org.json.JSONArray
 import com.alxmobileapps.flowerfever.ui.Sound
 
 /**
@@ -31,16 +33,44 @@ class MainActivity : Activity() {
             else @Suppress("DEPRECATION") { view.insetTop = ins.systemWindowInsetTop; view.insetBottom = ins.systemWindowInsetBottom }
             v.requestLayout(); ins
         }
+        this.save = save
         flow = GameFlow(view, save, object : GameFlow.Host {
-            override fun home() = pickLevel()
+            override fun home() = showHome()
             override fun map(back: () -> Unit) = back()
         })
         setContentView(view)
-        view.post { flow.startLevel((save.unlocked - 1).coerceIn(0, Levels.all.size - 1)); sound?.music(true) }
+        view.post { save.migrate { showHome() }; sound?.music(true) }
     }
+    private lateinit var save: Save
+    private val gardens by lazy { JSONArray(assets.open("gardens.json").bufferedReader().readText()) }
+    private val bmps = HashMap<String, android.graphics.Bitmap?>()
+    private fun showHome() {
+        val h = HomeScreen(save, Levels.all.size, { n -> bmps.getOrPut(n) { try { assets.open(n).use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } } }, gardens)
+        h.actions = object : HomeScreen.Actions {
+            override fun play(level: Int) { view.closeHome(); flow.startLevel(level) }
+            override fun weekly(level: Int) { view.closeHome(); flow.startLevel(level, true) }
+            override fun map() = pickLevel()
+            override fun garden() = soon("My Garden")
+            override fun friends() = soon("Friends' Gardens")
+            override fun gems() = soon("Diamonds")
+            override fun settings() = soon("Settings")
+            override fun profile() = soon("Profile")
+            override fun collect(): Boolean { val ok = dailyGift(); showHome(); return ok }
+            override fun adGems() = soon("Video for diamonds")
+            override fun shop() = soon("Shop")
+        }
+        view.openHome(h)
+    }
+    private fun dailyGift(): Boolean {
+        if (save.s.optString("daily") == save.todayKey() || !save.clockOK()) return false
+        val y = java.util.Calendar.getInstance(); y.add(java.util.Calendar.DAY_OF_MONTH, -1); val yk = "${y.get(java.util.Calendar.YEAR)}-${y.get(java.util.Calendar.MONTH) + 1}-${y.get(java.util.Calendar.DAY_OF_MONTH)}"
+        val streak = if (save.s.optString("daily") == yk) save.s.optInt("streak") else 0; val n = intArrayOf(1, 1, 2, 2, 3, 3, 5)[streak % 7]
+        save.s.put("streak", streak + 1); save.s.put("daily", save.todayKey()); save.addGems(n); sound?.sfx("create"); return true
+    }
+    private fun soon(what: String) { AlertDialog.Builder(this).setTitle(what).setMessage("This screen is being moved to the native app next.").setPositiveButton("OK", null).show() }
     private fun pickLevel() {
         val e = EditText(this).apply { inputType = InputType.TYPE_CLASS_NUMBER; setText((flow.levelIdx + 1).toString()) }
-        AlertDialog.Builder(this).setTitle("Play level (1–2000) — test build").setView(e).setPositiveButton("Play") { _, _ -> e.text.toString().toIntOrNull()?.let { flow.startLevel((it - 1).coerceIn(0, Levels.all.size - 1)) } }.setNegativeButton("Back") { _, _ -> flow.showStart() }.setCancelable(false).show()
+        AlertDialog.Builder(this).setTitle("Play level (1–2000) — test build").setView(e).setPositiveButton("Play") { _, _ -> e.text.toString().toIntOrNull()?.let { view.closeHome(); flow.startLevel((it - 1).coerceIn(0, Levels.all.size - 1)) } }.setNegativeButton("Back", null).show()
     }
     override fun onPause() { super.onPause(); sound?.pause() }
     override fun onResume() { super.onResume(); sound?.resume() }

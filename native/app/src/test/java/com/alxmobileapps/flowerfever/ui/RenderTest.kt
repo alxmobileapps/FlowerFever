@@ -113,3 +113,19 @@ class CardRenderTest {
         })
     }
 }
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34])
+class HomeRenderTest {
+    @Test fun home() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>(); Css.init(ctx.assets)
+        val save = com.alxmobileapps.flowerfever.game.Save(ctx); save.unlocked = 13; save.s.put("nick", "Rosa")
+        val gardens = org.json.JSONArray(File("src/main/assets/gardens.json").readText())
+        val h = HomeScreen(save, 2000, { n -> try { ctx.assets.open(n).use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } }, gardens)
+        h.build(393f, 851f); h.stopIntro(); h.drag(0f)
+        val bmp = Bitmap.createBitmap(786, 1702, Bitmap.Config.ARGB_8888); val g = Ctx(Canvas(bmp)); g.setTransform(2f, 0f, 0f, 2f, 0f, 0f)
+        h.draw(g, 1000L); h.draw(g, 1200L)
+        File("build/screens").mkdirs(); File("build/screens/home.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+}
