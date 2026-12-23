@@ -19,6 +19,7 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
     interface Host {
         fun home() {}
         fun map(back: () -> Unit) { back() }
+        fun mapWin(won: Int, play: () -> Unit) { play() }
         fun garden(back: () -> Unit) { back() }
         fun watchAd(kind: String, done: (Boolean) -> Unit) { done(false) }
         fun gemShop(need: Int, done: (Boolean) -> Unit) { done(false) }
@@ -360,6 +361,6 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
         }
         render()
     }
-    private fun next() { host.map { startLevel(min(game.levels.size - 1, levelIdx + 1)) } }
+    private fun next() { val won = levelIdx; if (challenge) startLevel(min(game.levels.size - 1, levelIdx + 1)) else host.mapWin(won) { startLevel(min(game.levels.size - 1, won + 1)) } }
     private fun confetti() { val sc = v.scene; repeat(30) { sc.parts.add(BoardScene.Part(kotlin.random.Random.nextFloat() * game.board.cols, -kotlin.random.Random.nextFloat() * 3, (kotlin.random.Random.nextFloat() - .5f) * .003f, .002f + kotlin.random.Random.nextFloat() * .004f, kotlin.random.Random.nextFloat() * TAU, (kotlin.random.Random.nextFloat() - .5f) * .02f, 0f, 2200 + kotlin.random.Random.nextFloat() * 1200, "petal", COLORS[kotlin.random.Random.nextInt(6)].main, .14f + kotlin.random.Random.nextFloat() * .1f, .000002f)) } }
 }

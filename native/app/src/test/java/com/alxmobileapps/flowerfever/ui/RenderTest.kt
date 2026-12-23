@@ -144,4 +144,18 @@ class MapRenderTest {
         m.draw(g, 1000L)
         File("build/screens").mkdirs(); File("build/screens/map.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
+    @Test fun mapWin() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>(); Css.init(ctx.assets)
+        val save = com.alxmobileapps.flowerfever.game.Save(ctx); save.unlocked = 13
+        for (i in 0 until 12) save.setStars(i, 2 + i % 2)
+        save.s.put("title", org.json.JSONObject().put("11", 2))
+        val gardens = org.json.JSONArray(File("src/main/assets/gardens.json").readText())
+        val m = MapScreen(save, 2000, Art(ctx).sprites, gardens, 2f); m.open(393f, 851f, 0); m.playWin(11)
+        val bmp = Bitmap.createBitmap(786, 1702, Bitmap.Config.ARGB_8888); val g = Ctx(Canvas(bmp))
+        var t = 1000L
+        for (at in listOf(1700L, 2900L, 3700L, 4600L, 5200L, 6600L)) {
+            while (t < 1000L + at) { t += 16; g.reset(Canvas(bmp)); g.setTransform(2f, 0f, 0f, 2f, 0f, 0f); m.draw(g, t) }
+            File("build/screens/mapwin_$at.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
 }

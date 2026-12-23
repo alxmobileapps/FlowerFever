@@ -38,6 +38,7 @@ class MainActivity : Activity() {
             override fun home() = showHome()
             override fun map(back: () -> Unit) = openMap(null, back)
             override fun gemShop(need: Int, done: (Boolean) -> Unit) = menus.gems(done, need)
+            override fun mapWin(won: Int, play: () -> Unit) { openMap(won / 25, { showHome() }, won) }
         })
         setContentView(view)
         view.post { save.migrate { showHome() }; sound?.music(true) }
@@ -70,11 +71,12 @@ class MainActivity : Activity() {
     }
     private val menus by lazy { com.alxmobileapps.flowerfever.ui.Menus({ b -> view.show(b) }, { view.hide() }, save, sound) }
     private val sprites by lazy { com.alxmobileapps.flowerfever.ui.Art(this).sprites }
-    private fun openMap(page: Int?, back: () -> Unit) {
-        val m = com.alxmobileapps.flowerfever.ui.MapScreen(save, Levels.all.size, sprites, gardens, resources.displayMetrics.density)
+    private fun openMap(page: Int?, back: () -> Unit, won: Int? = null) {
+        val m = com.alxmobileapps.flowerfever.ui.MapScreen(save, Levels.all.size, sprites, gardens, resources.displayMetrics.density); m.sound = sound
         m.onClose = { view.closeMap(); back() }
         m.onPick = { i -> view.closeMap(); view.closeHome(); flow.startLevel(i) }
         view.openMap(m, page)
+        if (won != null) m.playWin(won)
     }
     private fun soon(what: String) { AlertDialog.Builder(this).setTitle(what).setMessage("This screen is being moved to the native app next.").setPositiveButton("OK", null).show() }
     private fun pickLevel() {
