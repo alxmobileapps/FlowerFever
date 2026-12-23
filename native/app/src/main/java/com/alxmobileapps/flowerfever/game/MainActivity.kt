@@ -37,6 +37,7 @@ class MainActivity : Activity() {
         flow = GameFlow(view, save, object : GameFlow.Host {
             override fun home() = showHome()
             override fun map(back: () -> Unit) = openMap(null, back)
+            override fun garden(back: () -> Unit) = openGarden(back)
             override fun gemShop(need: Int, done: (Boolean) -> Unit) = menus.gems(done, need)
             override fun mapWin(won: Int, play: () -> Unit) { openMap(won / 25, { showHome() }, won) }
         })
@@ -52,7 +53,7 @@ class MainActivity : Activity() {
             override fun play(level: Int) { view.closeHome(); flow.startLevel(level) }
             override fun weekly(level: Int) { view.closeHome(); flow.startLevel(level, true) }
             override fun map() = openMap(null, { showHome() })
-            override fun garden() = soon("My Garden")
+            override fun garden() = openGarden { showHome() }
             override fun friends() = soon("Friends' Gardens")
             override fun gems() = menus.gems({ _ -> view.hide() })
             override fun settings() = menus.settings { view.hide() }
@@ -77,6 +78,16 @@ class MainActivity : Activity() {
         m.onPick = { i -> view.closeMap(); view.closeHome(); flow.startLevel(i) }
         view.openMap(m, page)
         if (won != null) m.playWin(won)
+    }
+    private fun openGarden(back: () -> Unit) {
+        com.alxmobileapps.flowerfever.garden.Farm.load(assets); com.alxmobileapps.flowerfever.garden.Bouquets.load(assets)
+        val g = com.alxmobileapps.flowerfever.garden.GardenScreen(save, sound, { n -> bmps.getOrPut(n) { try { assets.open(n).use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } } }, (Levels.all.size + 24) / 25,
+            object : com.alxmobileapps.flowerfever.garden.GardenScreen.Host {
+                override fun play() { view.closeGarden(); back() }
+                override fun home() { view.closeGarden(); showHome() }
+                override fun gems(need: Int, done: (Boolean) -> Unit) = menus.gems({ ok -> view.hide(); done(ok) }, need)
+            })
+        view.closeHome(); view.openGarden(g)
     }
     private fun soon(what: String) { AlertDialog.Builder(this).setTitle(what).setMessage("This screen is being moved to the native app next.").setPositiveButton("OK", null).show() }
     private fun pickLevel() {

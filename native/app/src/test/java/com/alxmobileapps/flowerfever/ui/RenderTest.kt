@@ -159,3 +159,23 @@ class MapRenderTest {
         }
     }
 }
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34])
+class GardenRenderTest {
+    @Test fun garden() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>(); Css.init(ctx.assets)
+        com.alxmobileapps.flowerfever.garden.Farm.load(ctx.assets); com.alxmobileapps.flowerfever.garden.Bouquets.load(ctx.assets)
+        val save = com.alxmobileapps.flowerfever.game.Save(ctx); save.unlocked = 13
+        val bm = HashMap<String, Bitmap?>()
+        val host = object : com.alxmobileapps.flowerfever.garden.GardenScreen.Host { override fun play() {}; override fun home() {}; override fun gems(need: Int, done: (Boolean) -> Unit) {} }
+        fun shot(g: com.alxmobileapps.flowerfever.garden.GardenScreen, name: String) {
+            val bmp = Bitmap.createBitmap(786, 1702, Bitmap.Config.ARGB_8888); val c = Ctx(Canvas(bmp)); c.setTransform(2f, 0f, 0f, 2f, 0f, 0f); g.draw(c, 5000L)
+            File("build/screens").mkdirs(); File("build/screens/$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        val g = com.alxmobileapps.flowerfever.garden.GardenScreen(save, null, { n -> bm.getOrPut(n) { try { ctx.assets.open(n).use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } } }, 80, host)
+        g.now = 4000L; g.open(393f, 851f); shot(g, "garden_welcome")
+        g.tut?.stop(); g.closeSheet(); shot(g, "garden")
+        g.openBed(0); g.tapPlot(0, Box()); shot(g, "garden_picker")
+    }
+}

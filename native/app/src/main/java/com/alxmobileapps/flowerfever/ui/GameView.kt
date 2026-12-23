@@ -47,6 +47,11 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
     var map: MapScreen? = null
     fun openMap(m: MapScreen, page: Int? = null) { map?.release(); map = m; overlay.hide(); val d = resources.displayMetrics.density; m.open(width / d, (height - insetTop - insetBottom) / d, page); invalidate() }
     fun closeMap() { map?.release(); map = null }
+    /** My Garden, drawn over everything while open (the diamond shop can still pop up over it) */
+    var garden: com.alxmobileapps.flowerfever.garden.GardenScreen? = null
+    fun openGarden(g: com.alxmobileapps.flowerfever.garden.GardenScreen) { garden = g; overlay.hide(); val d = resources.displayMetrics.density; overlay.W = width / d; overlay.H = (height - insetTop - insetBottom) / d; g.open(width / d, (height - insetTop - insetBottom) / d); invalidate() }
+    fun closeGarden() { garden = null }
+    private var gDownY = 0f; private var gLastY = 0f; private var gDrag = false
     private var mapLastY = 0f; private var mapDownY = 0f; private var mapDownX = 0f; private var mapDrag = false; private var mapT = 0L; private var mapV = 0f
     private var needBackdrop = false
 
@@ -106,6 +111,11 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) = relayout()
 
     override fun onDraw(canvas: Canvas) {
+        garden?.let { gd ->
+            val d = resources.displayMetrics.density; art.DPR = d; val t = scene.now()
+            c2.reset(canvas); c2.setTransform(d, 0f, 0f, d, 0f, insetTop.toFloat()); gd.draw(c2, t); if (overlay.open) overlay.draw(c2, t)
+            postInvalidateOnAnimation(); return
+        }
         map?.let { mp ->
             val d = resources.displayMetrics.density; art.DPR = d
             c2.reset(canvas); c2.setTransform(d, 0f, 0f, d, 0f, insetTop.toFloat()); mp.draw(c2, scene.now())
@@ -140,6 +150,16 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
     @SuppressLint("ClickableViewAccessibility")
     private var homeDownX = 0f; private var homeLastX = 0f; private var homeDrag = false
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        garden?.let { gd ->
+            val d = resources.displayMetrics.density; val px = e.x / d; val py = (e.y - insetTop) / d
+            if (overlay.open) { if (e.actionMasked == MotionEvent.ACTION_UP) overlay.tap(px, py); return true }
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { gDownY = py; gLastY = py; gDrag = false; gd.down(px, py) }
+                MotionEvent.ACTION_MOVE -> { if (abs(py - gDownY) > 8) gDrag = true; if (gDrag) gd.drag(py - gLastY); gLastY = py }
+                MotionEvent.ACTION_UP -> if (!gDrag) gd.tap(px, py)
+            }
+            return true
+        }
         map?.let { mp ->
             val d = resources.displayMetrics.density; val px = e.x / d; val py = (e.y - insetTop) / d; val now = scene.now()
             when (e.actionMasked) {
