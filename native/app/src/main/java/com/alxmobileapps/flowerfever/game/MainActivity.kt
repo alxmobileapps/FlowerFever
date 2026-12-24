@@ -42,6 +42,8 @@ class MainActivity : Activity() {
             override fun gemShop(need: Int, done: (Boolean) -> Unit) = menus.gems(done, need)
             override fun mapWin(won: Int, play: () -> Unit) { openMap(won / 25, { showHome() }, won) }
             override fun watchAd(kind: String, done: (Boolean) -> Unit) = ads.showRewarded(done)
+            override fun share(level: Int, stars: Int, score: Int) { social.scope.launch { social.ensure(); social.publish() }
+                val st = "⭐".repeat(stars); sharePic(pics.win(level, stars, score), "flower-fever-level-$level.png", "I finished Level $level in Flower Fever! $st${pics.idText()} 🌷 ${com.alxmobileapps.flowerfever.social.SharePics.PLAY_URL}") { ok -> if (ok) shareReward() } }
         })
         frame = android.widget.FrameLayout(this).also { it.addView(view) }
         waitView = com.alxmobileapps.flowerfever.ui.WaitView(this)
@@ -136,7 +138,8 @@ class MainActivity : Activity() {
         override fun field(r: android.graphics.RectF, text: String, max: Int, hint: String, style: String, onChange: (String) -> Unit, onEnter: () -> Unit) = showField(r, text, max, hint, onChange, style, onEnter)
         override fun hideField() = this@MainActivity.hideField()
         override fun copy(text: String) { (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("Player ID", text)); waitView.toast("✓ Copied") }
-        override fun shareText(text: String) { startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, text) }, null)) }
+        override fun shareText(text: String) { social.scope.launch { social.ensure(); social.publish() }
+            sharePic(pics.garden(), "flower-fever-my-garden.png", "Come see my garden in Flower Fever! 🌷${pics.idText()} ${com.alxmobileapps.flowerfever.social.SharePics.PLAY_URL}") { ok -> if (ok) shareReward() } }
         override fun visit(pid: String, back: () -> Unit, only: Boolean, fail: (String) -> Unit) { hideField(); visitFriend(pid, back, only, fail) }
         override fun signIn(done: (Exception?) -> Unit) { social.scope.launch { try { com.alxmobileapps.flowerfever.social.Fb.signIn(this@MainActivity, getString(com.alxmobileapps.flowerfever.R.string.default_web_client_id)); done(null) } catch (e: Exception) { done(e) } } }
         override fun img(path: String) = bmps.getOrPut(path) { try { assets.open(path).use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } }
@@ -186,8 +189,12 @@ class MainActivity : Activity() {
     /** "Gifts from friends" appears on Home when friends sent water or coins */
     private fun newsTick() { if (social.news != null && view.homeOpen && !view.overlay.open && view.garden == null && view.map == null) socialUi.waterNews({ view.hide(); showHome() }) { socialUi.friends { view.hide(); showHome() } }
         view.postDelayed({ newsTick() }, 2500) }
-    override fun onStop() { super.onStop(); social.scope.launch { social.publish(); socialUi.saveNow() } }
+    override fun onStop() { super.onStop(); try { Notes.schedule(this, save) } catch (_: Exception) {}; social.scope.launch { social.publish(); socialUi.saveNow() } }
     override fun onRestart() { super.onRestart(); social.scope.launch { kotlinx.coroutines.delay(1500); social.claimWater(); social.claimCoins() } }
+    private val pics by lazy { com.alxmobileapps.flowerfever.social.SharePics(save) { n -> bmps.getOrPut(n) { try { assets.open(n).use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } } } }
+    /** the same once-a-day +1 diamond as sharing a bouquet */
+    private fun shareReward() { val f = save.farm(); val today = java.text.SimpleDateFormat("EEE MMM dd yyyy", java.util.Locale.US).format(java.util.Date()); if (f.optString("shareDay") == today) return
+        f.put("shareDay", today); save.addGems(1); sound?.sfx("create"); waitView.toast("+1 💎") }
     private fun soon(what: String) { AlertDialog.Builder(this).setTitle(what).setMessage("This screen is being moved to the native app next.").setPositiveButton("OK", null).show() }
     private fun pickLevel() {
         val e = EditText(this).apply { inputType = InputType.TYPE_CLASS_NUMBER; setText((flow.levelIdx + 1).toString()) }
