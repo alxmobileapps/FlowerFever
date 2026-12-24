@@ -56,7 +56,7 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
     private var needBackdrop = false
 
     init {
-        setLayerType(LAYER_TYPE_HARDWARE, null)
+        // drawn straight to the screen: an extra full-screen layer every frame only cost speed
         overlay.onOpen = { needBackdrop = true }
         scene.screen = object : BoardScene.Screen {
             override fun sfx(name: String, n: Int) { sound?.sfx(name, n) }

@@ -237,7 +237,8 @@ class GameScreen(val art: Art, val scene: BoardScene, private val bitmaps: (Stri
     }
     private fun easeIn(x: Float) = cubicBez(.42f, 0f, 1f, 1f, x)
     private fun neon(k: Float): Float = when { k < .55f -> 1f; k < .58f -> 1 - .18f * (k - .55f) / .03f; k < .61f -> .82f + .18f * (k - .58f) / .03f; k < .66f -> 1 - .12f * (k - .61f) / .05f; k < .69f -> .88f + .12f * (k - .66f) / .03f; else -> 1f }
-    private fun baselinePac(lh: Float, fs: Float): Float { val p = android.graphics.Paint(); p.typeface = pacifico; p.textSize = fs; val fm = p.fontMetrics; return (lh - (fm.descent - fm.ascent)) / 2 - fm.ascent }
+    private val pacPaint = android.graphics.Paint()
+    private fun baselinePac(lh: Float, fs: Float): Float { val p = pacPaint; p.typeface = pacifico; p.textSize = fs; val fm = p.fontMetrics; return (lh - (fm.descent - fm.ascent)) / 2 - fm.ascent }
     private fun textPacifico(ctx: Ctx, text: String, x: Float, lh: Float, fs: Float, bright: Float) {
         val y = baselinePac(lh, fs); ctx.font(pacifico, fs); ctx.textAlign = "left"
         for (sh in Css.shadows(PRAISE_SHADOW).reversed()) {

@@ -26,6 +26,8 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (com.alxmobileapps.flowerfever.BuildConfig.DEBUG) crashNote()
+        // the same 60 frames a second as the current game: on 120 Hz phones the big effects then run evenly instead of jumping between speeds
+        try { window.attributes = window.attributes.apply { preferredRefreshRate = 60f } } catch (_: Exception) {}
         Levels.load(this)
         val save = Save(this)
         sound = Sound(this).also { it.soundOn = save.getKv("petalpop.sound") != "0"; it.musicOn = save.getKv("petalpop.music") != "0"; it.hapticsOn = save.getKv("petalpop.haptics") != "0"; save.getKv("petalpop.voice")?.let { v -> if (v in listOf("calm", "emotion", "female", "male")) it.voiceStyle = v } }
