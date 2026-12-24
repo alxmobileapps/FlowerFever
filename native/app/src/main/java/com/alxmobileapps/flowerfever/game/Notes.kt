@@ -32,7 +32,7 @@ object Notes {
     /** February: every morning at 9:07, a free Valentine bouquet to send, until the player picks it (once a year) */
     fun valentine(c: Context, save: Save) {
         val am = c.getSystemService(AlarmManager::class.java)
-        val p = pi(c, 4, "A free Valentine bouquet 💝", "A free bouquet is waiting in your garden. Pick one, add a sweet message, and send it to someone you care about.", "valentine")
+        val p = pi(c, 4, "A free Valentine bouquet 💝", "Pick a free bouquet, add a sweet message, and send it to someone you care about.", "valentine")
         am.cancel(p)
         // test copy only: the first time the app is closed, the notification comes a minute later so it can be tried now
         if (com.alxmobileapps.flowerfever.BuildConfig.DEBUG && save.getKv("ff.valTest") == null) { save.setKv("ff.valTest", "1"); am.set(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 60000L, p); return }
