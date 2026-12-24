@@ -160,8 +160,10 @@ class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String)
         Css.text(ctx, "Flower", x, top, lh, f, "#fff0fa", "left", sh, .034f * em, "#ff3fae", true); x += w1 + gapL
         val img = bmp("art/sprite_src_rainbow.webp")
         if (img != null) { val baseline = Css.baseline(f, top, lh); val cy = baseline + .04f * em - rb / 2
-            ctx.save(); ctx.translate(x + rb / 2, cy); ctx.rotate((t % 10000) / 10000f * TAU)
-            ctx.shadowColor = "rgba(255,200,40,.95)"; ctx.shadowBlur = .08f * em * 2 * ctx.scaleNow; ctx.drawImage(img, -rb / 2, -rb / 2, rb, rb); ctx.restore() }
+            // a soft halo that stays still behind the turning flower (no shadow on the turning picture, so it never flickers)
+            val hr = rb * .66f; ctx.save(); ctx.translate(x + rb / 2, cy)
+            ctx.fillStyle = ctx.rg(0, 0, hr, 0 to "rgba(255,206,60,.8)", .52 to "rgba(255,206,60,.8)", .74 to "rgba(255,206,60,.3)", 1 to "rgba(255,206,60,0)"); ctx.circle(0f, 0f, hr); ctx.fill()
+            ctx.rotate((t % 10000) / 10000f * TAU); ctx.drawImage(img, -rb / 2, -rb / 2, rb, rb); ctx.restore() }
         x += rb + gapR
         Css.text(ctx, "Fever", x, top, lh, f, "#fff0fa", "left", sh, .034f * em, "#ff3fae", true)
     }
