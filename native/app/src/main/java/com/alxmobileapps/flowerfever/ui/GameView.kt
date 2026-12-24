@@ -162,6 +162,14 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
         }
     }
 
+    private var ovDownY = 0f; private var ovLastY = 0f; private var ovDrag = false
+    private fun overlayTouch(e: MotionEvent, py: Float, px: Float) {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { ovDownY = py; ovLastY = py; ovDrag = false }
+            MotionEvent.ACTION_MOVE -> { if (abs(py - ovDownY) > 8) ovDrag = true; if (ovDrag) { overlay.drag(py - ovLastY); invalidate() }; ovLastY = py }
+            MotionEvent.ACTION_UP -> if (!ovDrag) overlay.tap(px, py)
+        }
+    }
     private fun cellAt(x: Float, y: Float): IntArray { val d = art.DPR; return intArrayOf(floor(((y - insetTop) / d - screen.boardY) / art.CELL).toInt(), floor((x / d - screen.boardX) / art.CELL).toInt()) }
     private var downX = 0f; private var downY = 0f
 
@@ -170,7 +178,7 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         garden?.let { gd ->
             val d = resources.displayMetrics.density; val px = e.x / d; val py = (e.y - insetTop) / d
-            if (overlay.open) { if (e.actionMasked == MotionEvent.ACTION_UP) overlay.tap(px, py); return true }
+            if (overlay.open) { overlayTouch(e, py, px); return true }
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { gDownY = py; gLastY = py; gDrag = false; gd.down(px, py) }
                 MotionEvent.ACTION_MOVE -> { if (abs(py - gDownY) > 8) gDrag = true; if (gDrag) gd.drag(py - gLastY); gLastY = py }
@@ -190,7 +198,7 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
         val hm = home
         if (homeOpen && hm != null) {
             val d = resources.displayMetrics.density; val px = e.x / d; val py = (e.y - insetTop) / d
-            if (overlay.open) { if (e.actionMasked == MotionEvent.ACTION_UP) overlay.tap(px, py); return true }
+            if (overlay.open) { overlayTouch(e, py, px); return true }
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { homeDownX = px; homeLastX = px; homeDrag = false; if (hm.mapRect().contains(px, py)) hm.stopIntro() }
                 MotionEvent.ACTION_MOVE -> { if (hm.mapRect().contains(homeDownX, py) || homeDrag) { if (abs(px - homeDownX) > 8) homeDrag = true; if (homeDrag) hm.drag(px - homeLastX) }; homeLastX = px }
@@ -200,7 +208,7 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
         }
         if (!started) return true
         val b = game.board; val d = art.DPR; val px = e.x / d; val py = (e.y - insetTop) / d
-        if (overlay.open) { if (e.actionMasked == MotionEvent.ACTION_UP) overlay.tap(px, py); return true }
+        if (overlay.open) { overlayTouch(e, py, px); return true }
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 if (screen.showerBtnsAt != 0L && screen.ffRect.contains(px, py)) { scene.fastFwd = !scene.fastFwd; screen.ffOn = scene.fastFwd; sound?.haptic("tap"); return true }

@@ -82,13 +82,24 @@ open class Box(init: Box.() -> Unit = {}) {
         maxH?.let { h = min(h, it) }
         return w to h
     }
+    /** CSS min-content: the narrowest this box can get without breaking a word */
+    fun minContent(): Float {
+        if (!visible) return 0f
+        width?.let { return it }
+        val t = text; val px = pad[1] + pad[3]
+        if (t != null) { val tp = textPaint(); return px + (t.split(' ', '\n').maxOfOrNull { ceil(Layout.getDesiredWidth(it, tp)) } ?: 0f) }
+        if (img != null && kids.isEmpty()) return px + (img?.width?.toFloat() ?: 0f).coerceAtMost(0f)
+        val flow = kids.filter { it.visible && it.abs == null }
+        return px + if (row) flow.sumOf { (it.minContent() + it.margin[1] + it.margin[3]).toDouble() }.toFloat() + gap * max(0, flow.size - 1)
+            else (flow.maxOfOrNull { it.minContent() + it.margin[1] + it.margin[3] } ?: 0f)
+    }
     /** widths of a row's children: natural sizes, shrunk to fit like CSS flex-shrink (only boxes without a fixed width shrink) */
     private fun rowWidths(flow: List<Box>, avail: Float): FloatArray {
         val nat = FloatArray(flow.size) { if (flow[it].grow > 0f && flow[it].width == null) flow[it].minW else flow[it].measure(Float.MAX_VALUE / 4).first }   // flex: 1 = basis 0
         val used = nat.sum() + flow.sumOf { (it.margin[1] + it.margin[3]).toDouble() }.toFloat() + gap * max(0, flow.size - 1)
         val over = used - avail
         if (over > .5f) { val shrinkable = flow.indices.filter { flow[it].width == null }; val tot = shrinkable.sumOf { nat[it].toDouble() }.toFloat()
-            if (tot > 0) for (i in shrinkable) nat[i] = max(flow[i].minW, nat[i] - over * nat[i] / tot) }
+            if (tot > 0) for (i in shrinkable) nat[i] = max(max(flow[i].minW, flow[i].minContent()), nat[i] - over * nat[i] / tot) }
         return nat
     }
     /** places this box at x,y with size w,h and lays out its children */
@@ -142,6 +153,7 @@ open class Box(init: Box.() -> Unit = {}) {
         }
     }
     open fun draw(ctx: Ctx, t: Long) {
+        if (frame === watch) watchSeen = android.os.SystemClock.uptimeMillis()
         if (!visible) return
         ctx.save(); if (opacity < 1f) ctx.globalAlpha = ctx.globalAlpha * opacity
         transform?.invoke(ctx, frame, t)
@@ -184,5 +196,9 @@ open class Box(init: Box.() -> Unit = {}) {
         if (maxH != null) { if (!frame.contains(x, y)) return null; for (k in kids.reversed()) k.hit(x, y + scrollY)?.let { return it }; return if (onTap != null) this else null }
         for (k in kids.reversed()) k.hit(x, y)?.let { return it }
         return if (onTap != null && frame.contains(x, y)) this else null
+    }
+    companion object {
+        /** the box a text field sits on: the field goes away as soon as that box is no longer on screen */
+        var watch: RectF? = null; var watchSeen = 0L
     }
 }

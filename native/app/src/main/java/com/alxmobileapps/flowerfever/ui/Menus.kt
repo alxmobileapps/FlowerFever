@@ -93,12 +93,10 @@ class Menus(val show: (Box) -> Unit, val hide: () -> Unit, val save: Save, val s
             }
             box { gap = 12f; m(10f, 0f, 14f, 0f)
                 val list = PACKS.filter { !(it.noAds && save.s.optBoolean("noAds")) && !(it.starter && !starterOpen()) }
-                var i = 0
-                while (i < list.size) { val p = list[i]
-                    if (p.starter || p.noAds) { add(pack(p) { b -> buyPack(p, b) { done() } }); i++ }
-                    else { val q = list.getOrNull(i + 1)?.takeIf { !it.starter && !it.noAds }
-                        box { row = true; gap = 8f; add(pack(p) { b -> buyPack(p, b) { done() } }); if (q != null) add(pack(q) { b -> buyPack(q, b) { done() } }) }; i += if (q != null) 2 else 1 }
-                }
+                // like the current game: the starter deal across the top, then the packs three to a row
+                list.firstOrNull { it.starter }?.let { p -> add(pack(p) { b -> buyPack(p, b) { done() } }) }
+                list.filter { !it.starter }.chunked(3).forEach { ch -> box { row = true; gap = 8f
+                    ch.forEach { p -> add(pack(p) { b -> buyPack(p, b) { done() } }) }; repeat(3 - ch.size) { box { grow = 1f } } } }
             }
             add(Cards.btns { add(Cards.btn(if (short > 0) "Not now" else "Back", "alt") { back(save.gems >= need) }) })
         })
@@ -114,16 +112,18 @@ class Menus(val show: (Box) -> Unit, val hide: () -> Unit, val save: Save, val s
         if (!off) onTap = tap
     }
     private fun pack(p: Pack, tap: (Box) -> Unit): Box = Box {
-        row = true; gap = 10f; justify = "center"; align = "center"; p(12f, 2f, 7f, 2f); radius = 18f; grow = 1f
-        if (p.starter || p.noAds) { bg = "linear-gradient(rgb(255, 234, 243), rgb(255, 201, 222))"; shadow = "rgb(255, 138, 180) 0px 0px 0px 2px, rgb(232, 70, 126) 0px 4px 0px 0px" }
-        else { bg = "#fff"; shadow = "rgb(243, 214, 226) 0px -2px 0px 0px inset, rgb(240, 191, 210) 0px 4px 0px 0px" }
-        if (p.tag.isNotEmpty()) txt(p.tag) { font = Css.Font(Css.NUNITO, 10f, 900); color = "rgb(90, 58, 0)"; lineH = 16f; p(2f, 8f); radius = 999f; bg = "rgb(255, 194, 26)"; absAt(t = -9f) }
-        box { row = true; for (k in 0 until (if (p.n >= 150) 3 else if (p.n >= 50) 2 else 1)) add(Cards.iconBox(Cards.GEM, 24f).also { if (k > 0) it.m(0f, 0f, 0f, -8f) }) }
-        txt(p.n.toString()) { font = Css.Font(Css.BALOO, 19f, 900); color = "rgb(122, 26, 69)"; lineH = 19f }
-        txt("diamonds") { font = Css.Font(Css.BALOO, 11f, 700); color = "rgb(122, 26, 69)"; lineH = 18f; opacity = .8f }
+        val ink = when { p.starter -> "rgb(122, 26, 69)"; p.noAds -> "rgb(106, 69, 0)"; else -> "rgb(22, 79, 112)" }
+        radius = 18f; p(12f, 2f, 7f, 2f); grow = 1f; align = "center"
+        if (p.starter) { row = true; gap = 10f; justify = "center"; bg = "linear-gradient(rgb(255, 234, 243), rgb(255, 201, 222))"; shadow = "rgb(255, 138, 180) 0px 0px 0px 2px, rgb(232, 70, 126) 0px 4px 0px 0px" }
+        else if (p.noAds) { gap = 1f; bg = "linear-gradient(rgb(255, 246, 214), rgb(255, 227, 154))"; shadow = "rgb(242, 193, 78) 0px 0px 0px 2px, rgb(217, 165, 44) 0px 4px 0px 0px" }
+        else { gap = 1f; bg = "linear-gradient(rgb(242, 251, 255), rgb(217, 241, 255))"; shadow = "rgb(169, 220, 245) 0px 0px 0px 2px, rgb(140, 203, 234) 0px 4px 0px 0px" }
+        if (p.tag.isNotEmpty()) txt(p.tag) { font = Css.Font(Css.BALOO, 10f, 900); color = "rgb(90, 58, 0)"; lineH = 16f; p(2f, 8f); radius = 999f; bg = "rgb(255, 194, 26)"; absAt(t = -9f) }
+        box { row = true; height = 30f; align = "center"; for (k in 0 until (if (p.n >= 150) 3 else if (p.n >= 50) 2 else 1)) add(Cards.iconBox(Cards.GEM, 24f).also { if (k > 0) it.m(0f, 0f, 0f, -8f) }) }
+        txt(p.n.toString()) { font = Css.Font(Css.BALOO, 19f, 900); color = ink; lineH = 19f }
+        txt("diamonds") { font = Css.Font(Css.BALOO, 11f, 700); color = ink; lineH = 18f; opacity = .8f }
         if (p.noAds) txt("+ No forced ads") { font = Css.Font(Css.BALOO, 10f, 900); color = "rgb(193, 29, 92)"; lineH = 11f }
         else if (p.lives > 0) txt("+ ${p.lives} free lifelines") { font = Css.Font(Css.BALOO, 10f, 900); color = "rgb(193, 29, 92)"; lineH = 11f }
-        txt(pricesOf()[p.id] ?: p.price) { font = Css.Font(Css.BALOO, 15f, 900); color = "#fff"; lineH = 18f; p(5f, 10f); radius = 12f; bg = "linear-gradient(180deg,#ff8ab4,#e8467e)" }
+        txt(pricesOf()[p.id] ?: p.price) { font = Css.Font(Css.BALOO, 14f, 900); color = "#fff"; lineH = 22f; p(3f, 10f); radius = 999f; bg = "rgb(232, 70, 126)"; if (!p.starter) m(5f, 0f, 0f, 0f) }
         val me = this; onTap = { tap(me) }
     }
 }

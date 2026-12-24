@@ -104,6 +104,7 @@ class CardRenderTest {
             val g = Ctx(Canvas(bmp)); g.setTransform(2f, 0f, 0f, 2f, 0f, 0f); o.draw(g, 1L); g.fillStyle = "#e8a"; g.fillRect(0, 0, 393, 851); o.draw(g, 1L + t)
             File("build/screens").mkdirs(); File("build/screens/$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
+        run { val sv = com.alxmobileapps.flowerfever.game.Save(ctx); Menus({ b -> shot("card_shop", b) }, {}, sv, null).gems({ _ -> }) }
         val icon = { _: com.alxmobileapps.flowerfever.game.Goal -> try { ctx.assets.open("icons/flower0.png").use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } }
         shot("card_start", Cards.card {
             add(Cards.ribbon("Level 1")); add(Cards.lifechip("❤ 5 / 5")); add(Cards.h2("10 moves to bloom")); add(Cards.p("Goal: collect 18 Roses.")); add(Cards.focus("Match Rose flowers to fill the order."))

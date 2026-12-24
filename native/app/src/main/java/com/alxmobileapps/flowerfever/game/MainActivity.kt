@@ -212,9 +212,13 @@ class MainActivity : Activity() {
         }
         val lp = android.widget.FrameLayout.LayoutParams((r.width() * d).toInt(), (r.height() * d).toInt()); lp.leftMargin = (r.left * d).toInt(); lp.topMargin = (r.top * d).toInt() + view.insetTop
         frame.addView(e, lp); field = e
+        com.alxmobileapps.flowerfever.ui.Box.watch = r; com.alxmobileapps.flowerfever.ui.Box.watchSeen = android.os.SystemClock.uptimeMillis(); view.postDelayed(fieldTick, 500)
         e.postDelayed({ e.requestFocus(); (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(e, 0) }, 300)
     }
-    fun hideField() { field?.let { (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(it.windowToken, 0); frame.removeView(it) }; field = null }
+    private val fieldTick: Runnable = object : Runnable { override fun run() {
+        if (field == null) return
+        if (android.os.SystemClock.uptimeMillis() - com.alxmobileapps.flowerfever.ui.Box.watchSeen > 450) hideField() else view.postDelayed(this, 250) } }
+    fun hideField() { com.alxmobileapps.flowerfever.ui.Box.watch = null; view.removeCallbacks(fieldTick); field?.let { (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(it.windowToken, 0); frame.removeView(it) }; field = null }
     /** shares a picture through Android's share sheet (FileProvider-free: MediaStore) */
     private fun sharePic(png: android.graphics.Bitmap, file: String, text: String, done: (Boolean) -> Unit) {
         val uri = storePic(png, file) ?: return done(false)
