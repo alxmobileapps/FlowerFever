@@ -28,6 +28,8 @@ class MainActivity : Activity() {
         if (com.alxmobileapps.flowerfever.BuildConfig.DEBUG) crashNote()
         // the same 60 frames a second as the current game: on 120 Hz phones the big effects then run evenly instead of jumping between speeds
         try { window.attributes = window.attributes.apply { preferredRefreshRate = 60f } } catch (_: Exception) {}
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(shareRx, android.content.IntentFilter(SHARE_PICKED), android.content.Context.RECEIVER_NOT_EXPORTED)
+        else @Suppress("UnspecifiedRegisterReceiverFlag") registerReceiver(shareRx, android.content.IntentFilter(SHARE_PICKED))
         Levels.load(this)
         val save = Save(this)
         sound = Sound(this).also { it.soundOn = save.getKv("petalpop.sound") != "0"; it.musicOn = save.getKv("petalpop.music") != "0"; it.hapticsOn = save.getKv("petalpop.haptics") != "0"; save.getKv("petalpop.voice")?.let { v -> if (v in listOf("calm", "emotion", "female", "male")) it.voiceStyle = v } }
@@ -216,8 +218,16 @@ class MainActivity : Activity() {
     /** shares a picture through Android's share sheet (FileProvider-free: MediaStore) */
     private fun sharePic(png: android.graphics.Bitmap, file: String, text: String, done: (Boolean) -> Unit) {
         val uri = storePic(png, file) ?: return done(false)
-        startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).apply { type = "image/png"; putExtra(android.content.Intent.EXTRA_STREAM, uri); putExtra(android.content.Intent.EXTRA_TEXT, text); addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }, null)); done(true)
+        // like the current game: it counts as shared only when an app is picked in the share sheet (closing the sheet gives nothing)
+        shareDone?.invoke(false); shareDone = done; sharePicked = false
+        val pi = android.app.PendingIntent.getBroadcast(this, 7, android.content.Intent(SHARE_PICKED).setPackage(packageName),
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) android.app.PendingIntent.FLAG_MUTABLE else 0))
+        startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).apply { type = "image/png"; putExtra(android.content.Intent.EXTRA_STREAM, uri); putExtra(android.content.Intent.EXTRA_TEXT, text); addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }, null, pi.intentSender))
     }
+    private val SHARE_PICKED = "com.alxmobileapps.flowerfever.SHARE_PICKED"
+    private var shareDone: ((Boolean) -> Unit)? = null; private var sharePicked = false
+    private val shareRx = object : android.content.BroadcastReceiver() { override fun onReceive(c: android.content.Context, i: android.content.Intent) { sharePicked = true; val d = shareDone; shareDone = null; view.post { d?.invoke(true) } } }
+    private fun shareBack() { if (shareDone != null) view.postDelayed({ if (!sharePicked) { val d = shareDone; shareDone = null; d?.invoke(false) } }, 1500) }
     private fun savePicture(png: android.graphics.Bitmap, file: String, done: (Boolean) -> Unit) { done(storePic(png, file) != null) }
     private fun storePic(png: android.graphics.Bitmap, file: String): android.net.Uri? = try {
         val v = android.content.ContentValues().apply { put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, file); put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png"); if (android.os.Build.VERSION.SDK_INT >= 29) put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Flower Fever") }
@@ -276,7 +286,7 @@ class MainActivity : Activity() {
         film = NightFilm(this, frame, sound) { film = null; save.s.put("nightSeen", 1); save.unlocked = maxOf(save.unlocked, 1001); save.persist(); revealNext = true; showHome() }.also { it.start() }
     }
     override fun onPause() { super.onPause(); sound?.pause(); film?.pause(); view.removeCallbacks(pubTick) }
-    override fun onResume() { super.onResume(); sound?.resume(); film?.resume(); view.removeCallbacks(pubTick); view.postDelayed(pubTick, 300000) }
+    override fun onResume() { super.onResume(); shareBack(); sound?.resume(); film?.resume(); view.removeCallbacks(pubTick); view.postDelayed(pubTick, 300000) }
     /** keep "playing now" right while the game is open: publish every 5 minutes */
     private val pubTick: Runnable = object : Runnable { override fun run() { if (servicesOn && social.pid.isNotEmpty()) social.scope.launch { social.publish() }; view.postDelayed(this, 300000) } }
     /** test copy only: if the app closed by itself last time, show why (with Share) so it can be sent to Claude */
