@@ -25,7 +25,12 @@ class GameScreen(val art: Art, val scene: BoardScene, private val bitmaps: (Stri
     fun layout(w: Float, h: Float) {
         W = w; H = h
         val padT = 20f; val padX = 14f; val padB = 10f; val gap = 8f
-        hud.set(padX, padT, W - padX, padT + 75f)
+        // 4 goals wrap to a second row like the current game (flex-wrap), and the HUD grows by one row
+        val gLeft = padX + 174f; val gAvail = (W - padX - 10f) - gLeft - 20f
+        val pw = pillWidths(); val maxP = pw.maxOrNull() ?: 60f
+        goalPerRow = max(1, if (pw.sum() + 5f * max(0, pw.size - 1) <= gAvail) pw.size else ((gAvail + 5f) / (maxP + 5f)).toInt())
+        goalRows = max(1, ceil(pw.size / goalPerRow.toFloat()).toInt())
+        hud.set(padX, padT, W - padX, padT + 75f + 35f * (goalRows - 1))
         ad.set(padX, H - padB - 56f, W - padX, H - padB)
         stage.set(padX - 12f, hud.bottom + gap, W - padX + 12f, ad.top - gap)
         val b = game.board; val COLS = b.cols; val ROWS = b.rows
@@ -37,9 +42,9 @@ class GameScreen(val art: Art, val scene: BoardScene, private val bitmaps: (Stri
         frame.set(stage.left + (stage.width() - fw) / 2, stage.top + 20f, stage.left + (stage.width() + fw) / 2, stage.top + 20f + fh)
         boardX = frame.left + nx * art.CELL; boardY = frame.top + ny * art.CELL
         // HUD parts
-        val cx = hud.left + 10f; val cy = hud.top + 8f + 2.5f
+        val cx = hud.left + 10f; val cy = hud.top + (hud.height() - 54f) / 2
         menuBtn.set(cx, cy, cx + 34f, cy + 54f); movesBox.set(menuBtn.right + 6f, cy, menuBtn.right + 60f, cy + 54f); lifeBtn.set(movesBox.right + 6f, cy, movesBox.right + 60f, cy + 54f)
-        goalsArea.set(lifeBtn.right + 10f, hud.top + 8f, hud.right - 10f, hud.top + 67f)
+        goalsArea.set(lifeBtn.right + 10f, hud.top + 8f, hud.right - 10f, hud.top + 67f + 35f * (goalRows - 1))
         helpBtn.set(hud.right - 28f, hud.top + 8f, hud.right - 8f, hud.top + 28f)
     }
 
@@ -102,27 +107,21 @@ class GameScreen(val art: Art, val scene: BoardScene, private val bitmaps: (Stri
         if (li != null) { val sz = 48f * .84f; ctx.drawImage(li, lifeBtn.centerX() - sz / 2, lifeBtn.centerY() - sz / 2, sz, sz) } else drawLifeIcon(ctx, lifeBtn.left + 8.75f, lifeBtn.top + 8.75f, 36.5f)
         ctx.restore()
         // goals
-        val goals = game.goals
-        val pills = goals.map { g ->
-            val txt = (if (g.k == "score") max(0, g.n - game.score) else g.shown).let { if (it > 0) it.toString() else "✓" }
-            val f = Css.Font(Css.BALOO, 16f, 800); val tw = max(19.2f, Css.measure(txt, f))
-            Triple(g, txt, 3f + 26f + 4f + tw + 8f)
-        }
-        val gw = pills.sumOf { it.third.toDouble() }.toFloat() + 5f * max(0, pills.size - 1)
-        val rowW = gw + 20f; var x = goalsArea.left + (goalsArea.width() - rowW) / 2; val y = goalsArea.top + 4f
-        for ((g, txt, w) in pills) {
+        val goals = game.goals; val rects = goalRects()
+        for ((gi, g) in goals.withIndex()) {
+            val txt = goalTxt(g); val rr = rects[gi]; val x = rr.left; val y = rr.top; val w = rr.width()
             ctx.save(); val bt = bumpT[g]; if (bt != null && t - bt < 250) { val k = (t - bt) / 250f; val s = 1 + .18f * (1 - abs(k * 2 - 1)); ctx.translate(x + w / 2, y + 15f); ctx.scale(s, s); ctx.translate(-x - w / 2, -y - 15f) }
             Css.box(ctx, x, y, w, 30f, 12f, "rgb(255, 255, 255)", "rgb(239, 226, 207) 0px -2px 0px 0px inset, rgba(0, 0, 0, 0.08) 0px 1px 3px 0px")
             goalIcon(g)?.let { ctx.drawImage(it, x + 3f, y + 2f, 26f, 26f) }
             val tw = w - 3f - 26f - 4f - 8f
             Css.text(ctx, txt, x + 33f + tw / 2, y + 7f, 16f, Css.Font(Css.BALOO, 16f, 800), if (txt == "✓") "#2f8f3a" else INK, "center")
-            ctx.restore(); x += w + 5f
+            ctx.restore()
         }
         // help
         Css.box(ctx, helpBtn.left, helpBtn.top, 20f, 20f, 10f, "linear-gradient(rgb(255, 138, 180), rgb(232, 74, 133))", "rgb(163, 19, 76) 0px 2px 0px 0px")
         Css.text(ctx, "?", helpBtn.centerX(), helpBtn.top, 20f, Css.Font(Css.NUNITO, 12f, 900), "rgb(255, 255, 255)", "center")
         // star bar + score
-        val by = goalsArea.top + 44f; val barX = goalsArea.left; val barW = goalsArea.width() - 8f - 54f; val barY = by + 3.5f
+        val by = goalsArea.top + 44f + 35f * (goalRows - 1); val barX = goalsArea.left; val barW = goalsArea.width() - 8f - 54f; val barY = by + 3.5f
         Css.box(ctx, barX, barY, barW, 8f, 8f, "rgb(239, 226, 207)", "rgba(0, 0, 0, 0.14) 0px 2px 3px 0px inset")
         val k = min(1f, (t - fillT0) / 350f); fillShown = fillFrom + (fillTo - fillFrom) * ease(k)
         if (fillShown > 0.01f) Css.box(ctx, barX, barY, barW * fillShown / 100f, 8f, 8f, "linear-gradient(rgb(255, 224, 122), rgb(255, 178, 31))", "rgba(255, 255, 255, 0.6) 0px 2px 0px 0px inset")
@@ -289,7 +288,22 @@ class GameScreen(val art: Art, val scene: BoardScene, private val bitmaps: (Stri
     // ---- flying goal icons ----
     class Fly(val g: Goal, val sx: Float, val sy: Float, val mx: Float, val my: Float, val ex: Float, val ey: Float, val t0: Long, val dur: Long, val done: () -> Unit)
     val flies = ArrayList<Fly>()
+    var goalPerRow = 99; var goalRows = 1
+    private fun goalTxt(g: Goal) = (if (g.k == "score") max(0, g.n - game.score) else g.shown).let { if (it > 0) it.toString() else "✓" }
+    private fun pillWidths(): List<Float> = game.goals.map { g -> 3f + 26f + 4f + max(19.2f, Css.measure(goalTxt(g), Css.Font(Css.BALOO, 16f, 800))) + 8f }
+    /** where each goal pill sits: one centred row, or left-aligned rows of [goalPerRow] when they wrap */
+    fun goalRects(): List<RectF> {
+        val pw = pillWidths(); val out = ArrayList<RectF>()
+        if (goalRows <= 1) { val gw = pw.sum() + 5f * max(0, pw.size - 1); var x = goalsArea.left + (goalsArea.width() - gw - 20f) / 2; val y = goalsArea.top + 4f
+            for (w in pw) { out.add(RectF(x, y, x + w, y + 30f)); x += w + 5f } }
+        else pw.forEachIndexed { i, w -> val r = i / goalPerRow; val c = i % goalPerRow; var x = goalsArea.left; for (j in r * goalPerRow until r * goalPerRow + c) x += pw[j] + 5f; val y = goalsArea.top + 4f + 35f * r; out.add(RectF(x, y, x + w, y + 30f)) }
+        return out
+    }
     fun goalCenter(g: Goal): Pair<Float, Float> {
+        val i = game.goals.indexOfFirst { it === g }; if (i >= 0) { val r = goalRects()[i]; return (r.left + 3f + 13f) to r.centerY() }
+        return goalsArea.centerX() to goalsArea.centerY()
+    }
+    private fun goalCenterOld(g: Goal): Pair<Float, Float> {
         val goals = game.goals; val pills = goals.map { gg -> val txt = (if (gg.k == "score") max(0, gg.n - game.score) else gg.shown).let { if (it > 0) it.toString() else "✓" }; 3f + 26f + 4f + max(19.2f, Css.measure(txt, Css.Font(Css.BALOO, 16f, 800))) + 8f }
         val gw = pills.sum() + 5f * max(0, pills.size - 1); var x = goalsArea.left + (goalsArea.width() - gw - 20f) / 2
         for ((i, gg) in goals.withIndex()) { if (gg === g) return (x + 3f + 13f) to (goalsArea.top + 4f + 15f); x += pills[i] + 5f }

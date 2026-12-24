@@ -88,6 +88,12 @@ class ScreenRenderTest {
         val b2 = Bitmap.createBitmap(786, 1702, Bitmap.Config.ARGB_8888); val g2 = Ctx(Canvas(b2)); g2.setTransform(2f, 0f, 0f, 2f, 0f, 0f)
         screen.draw(g2, 200600L)
         File("build/screens/game_12_praise.png").outputStream().use { b2.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        // a level with 4 goals: two rows in the HUD
+        val i4 = (0 until 400).first { game.start(it); game.goals.size >= 4 }
+        game.start(i4); scene.reset(); game.board.eachPiece { p, r, c -> p.falling = false; p.px = c.toFloat(); p.py = r.toFloat() }
+        screen.background(i4); screen.layout(386f, 836f); screen.hudChanged(0)
+        val b3 = Bitmap.createBitmap(772, 1672, Bitmap.Config.ARGB_8888); val g3 = Ctx(Canvas(b3)); g3.setTransform(2f, 0f, 0f, 2f, 0f, 0f)
+        screen.draw(g3, 300000L); File("build/screens/game_4goals.png").outputStream().use { b3.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 }
 
