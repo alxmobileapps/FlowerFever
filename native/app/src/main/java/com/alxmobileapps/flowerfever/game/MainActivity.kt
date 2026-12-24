@@ -25,6 +25,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (com.alxmobileapps.flowerfever.BuildConfig.DEBUG) crashNote()
         Levels.load(this)
         val save = Save(this)
         sound = Sound(this).also { it.soundOn = save.getKv("petalpop.sound") != "0"; it.musicOn = save.getKv("petalpop.music") != "0"; it.hapticsOn = save.getKv("petalpop.haptics") != "0"; save.getKv("petalpop.voice")?.let { v -> if (v in listOf("calm", "emotion", "female", "male")) it.voiceStyle = v } }
@@ -275,4 +276,14 @@ class MainActivity : Activity() {
     override fun onResume() { super.onResume(); sound?.resume(); film?.resume(); view.removeCallbacks(pubTick); view.postDelayed(pubTick, 300000) }
     /** keep "playing now" right while the game is open: publish every 5 minutes */
     private val pubTick: Runnable = object : Runnable { override fun run() { if (servicesOn && social.pid.isNotEmpty()) social.scope.launch { social.publish() }; view.postDelayed(this, 300000) } }
+    /** test copy only: if the app closed by itself last time, show why (with Share) so it can be sent to Claude */
+    private fun crashNote() {
+        val f = java.io.File(filesDir, "crash.txt"); val prev = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e -> try { f.writeText("Flower Fever ${com.alxmobileapps.flowerfever.BuildConfig.VERSION_NAME} · Android ${Build.VERSION.RELEASE} · ${Build.MANUFACTURER} ${Build.MODEL}\n" + android.util.Log.getStackTraceString(e).take(6000)) } catch (_: Exception) {}; prev?.uncaughtException(t, e) }
+        if (!f.exists()) return
+        val txt = try { f.readText() } catch (_: Exception) { "" }; f.delete()
+        android.app.AlertDialog.Builder(this).setTitle("The app closed last time").setMessage(txt.take(1500))
+            .setPositiveButton("Share") { _, _ -> startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, txt), "Send to Claude")) }
+            .setNegativeButton("Close", null).show()
+    }
 }

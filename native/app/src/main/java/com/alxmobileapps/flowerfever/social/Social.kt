@@ -14,7 +14,8 @@ import java.util.Calendar
  * old and the new app see each other.
  */
 class Social(val save: Save, val levelsCount: Int) {
-    val scope = MainScope()
+    /** network work: a failed Firebase call (offline, not signed in, refused) never closes the game */
+    val scope = MainScope() + CoroutineExceptionHandler { _, e -> android.util.Log.w("FlowerFever", "social: $e") }
     companion object {
         const val FRIENDS_MAX = 60; const val WATER_GIVE_MAX = 5; const val WATER_GET_MAX = 10; const val COIN_GIFT = 100; const val COIN_GET_MAX = 300; const val GIFT_XP = 2; const val WATER_XP = 1
         const val SYNC_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; const val FL_ASK_MS = 24 * 3600 * 1000L; const val TOP_MS = 600000L; const val TOP_MAX = 5e6
