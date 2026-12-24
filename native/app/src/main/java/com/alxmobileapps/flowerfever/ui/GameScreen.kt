@@ -321,6 +321,29 @@ class GameScreen(val art: Art, val scene: BoardScene, private val bitmaps: (Stri
 
     // ---- the frame ----
     private var lastT = 0L
+    // ---- flower shower controls (ffBtn / skipBtn / turboCover of the original) ----
+    var showerBtnsAt = 0L; var ffOn = false; var cover = false
+    val ffRect = RectF(); val skipRect = RectF()
+    private fun pillBtn(label: String, on: Boolean, ff: Boolean) = Box { text = label; font = Css.Font(Css.BALOO, 16f, 800); lineH = 16f; radius = 16f; p(9f, 14f, 7f, 14f)
+        if (!ff) { color = "#fff"; bg = "linear-gradient(180deg,#ff8ab4,#e8467e)"; shadow = "0 0 0 2px #fff,0 4px 0 #a3134c,0 8px 16px rgba(0,0,0,.25)" }
+        else if (on) { color = "#5a3a00"; bg = "linear-gradient(180deg,#ffd23a,#ffb21f)"; shadow = "0 0 0 2px #fff,0 4px 0 #c48a00,0 8px 16px rgba(0,0,0,.25)" }
+        else { color = "#e8467e"; bg = "linear-gradient(180deg,#ffffff,#ffe9f1)"; shadow = "0 0 0 2px #ff8ab4,0 4px 0 #f0bfd2,0 8px 16px rgba(0,0,0,.2)" } }
+    private fun drawShowerBtns(ctx: Ctx, t: Long) {
+        if (cover) { ctx.fillStyle = "rgba(255,248,240,.55)"; ctx.fillRect(stage.left, stage.top, stage.width(), stage.height())
+            val f = Css.Font(Css.BALOO, 18f, 800); val tx = "✨ Adding up your bonus…"; val w = Css.measure(tx, f) + 36f; val h = 18f * 1.2f + 24f
+            val bx = Box { radius = 18f; bg = "#fff"; shadow = "0 6px 18px rgba(0,0,0,.18)"; p(12f, 18f, 12f, 18f); text = tx; font = f; color = "#c2477a"; lineH = 18f * 1.2f }
+            bx.place(stage.centerX() - w / 2, stage.centerY() - h / 2, w, h); bx.draw(ctx, t) }
+        if (showerBtnsAt == 0L || t < showerBtnsAt) { ffRect.setEmpty(); skipRect.setEmpty(); return }
+        val k = min(1f, (t - showerBtnsAt) / 300f)
+        val ff = pillBtn(if (ffOn) "⏩ ${scene.SHOWER_FAST_SPEED}×" else "⏩ Fast", ffOn, true); val sk = pillBtn("Skip ▸▸", false, false)
+        val (fw, fh) = ff.measure(200f); val (sw, sh) = sk.measure(200f)
+        val bottom = boardY + game.board.rows * art.CELL; val bh = max(max(fh, sh), 38f)
+        val top = stage.top + max(0f, min(bottom - stage.top + 4f, stage.height() - bh - 6f))
+        ffRect.set(stage.left + 10f, top, stage.left + 10f + fw, top + fh); skipRect.set(stage.right - 10f - sw, top, stage.right - 10f, top + sh)
+        ctx.save(); ctx.globalAlpha = k
+        ff.place(ffRect.left, ffRect.top, fw, fh); ff.draw(ctx, t); sk.place(skipRect.left, skipRect.top, sw, sh); sk.draw(ctx, t)
+        ctx.restore()
+    }
     fun draw(ctx: Ctx, t: Long) {
         val dt = if (lastT == 0L) 16f else min(40L, t - lastT).toFloat(); lastT = t
         drawCover(ctx, bg)
@@ -334,5 +357,6 @@ class GameScreen(val art: Art, val scene: BoardScene, private val bitmaps: (Stri
         drawHud(ctx, t)
         drawParty(ctx, t, dt)
         drawFlies(ctx, t)
+        drawShowerBtns(ctx, t)
     }
 }

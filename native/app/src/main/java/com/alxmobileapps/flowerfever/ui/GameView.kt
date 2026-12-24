@@ -75,6 +75,8 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
                 if (level >= 3) sound?.sfx("fever", level) }
             override fun celebrateEnd() = screen.celebrateEnd(scene.now())
             override fun boardPetals(r: Float, c: Float, n: Int) = screen.boardPetals(r, c, n)
+            override fun showerStart() { screen.ffOn = false; screen.cover = false; screen.showerBtnsAt = scene.now() + 600 }
+            override fun showerDone() { screen.showerBtnsAt = 0L; screen.ffOn = false; screen.cover = false }
             override fun showerFinale() { val cx = screen.frame.centerX(); val cy = screen.frame.top + screen.frame.height() * .3f; screen.popBurst(cx, cy, 12, .28f, .22f, .14f, 20f, 16f, 500f) }
         }
     }
@@ -100,7 +102,7 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
     }
 
     fun startLevel(i: Int, challenge: Boolean = false) {
-        boosterMode = null; swapFirst = null; screen.lifeImage = null
+        boosterMode = null; swapFirst = null; screen.lifeImage = null; screen.showerBtnsAt = 0L; screen.cover = false; screen.ffOn = false; scene.showerTurbo = false; scene.fastFwd = false
         game.start(i, challenge); scene.reset(); scene.busy = false; started = true
         screen.background(i); relayout(); screen.hudChanged(scene.now()); screen.fillShown = 0f
         invalidate()
@@ -185,6 +187,8 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
         if (overlay.open) { if (e.actionMasked == MotionEvent.ACTION_UP) overlay.tap(px, py); return true }
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                if (screen.showerBtnsAt != 0L && screen.ffRect.contains(px, py)) { scene.fastFwd = !scene.fastFwd; screen.ffOn = scene.fastFwd; sound?.haptic("tap"); return true }
+                if (screen.showerBtnsAt != 0L && screen.skipRect.contains(px, py)) { scene.showerTurbo = true; scene.fastFwd = false; screen.ffOn = false; screen.showerBtnsAt = 0L; screen.cover = true; sound?.haptic("tap"); return true }
                 if (screen.menuBtn.contains(px, py)) { onMenu?.invoke(); return true }
                 if (screen.lifeBtn.contains(px, py)) { onLifeline?.invoke(); return true }
                 if (screen.goalsArea.contains(px, py) || screen.helpBtn.contains(px, py)) { onGoals?.invoke(); return true }
