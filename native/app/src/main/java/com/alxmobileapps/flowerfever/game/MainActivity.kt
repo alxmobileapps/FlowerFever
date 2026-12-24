@@ -73,6 +73,10 @@ class MainActivity : Activity() {
         view.postDelayed({ checkUpdate() }, 1500)
         flow.nameCheck = { then -> if (socialUi.nameDue()) { socialUi.nameWindow(then); true } else false }
         menus.acct = { again -> socialUi.acctBox(again) }
+        menus.testNight = {   // test copy only: the night film, then Home revealing the night gardens; progress is put back afterwards
+            if (film == null) { val had = save.s.has("nightSeen"); val was = save.s.optInt("nightSeen"); view.hide(); view.closeHome(); view.closeMap()
+                film = NightFilm(this, frame, sound) { film = null; save.s.put("nightSeen", 1); revealNext = true; showHome()
+                    view.postDelayed({ if (had) save.s.put("nightSeen", was) else save.s.remove("nightSeen") }, 15000) }.also { it.start() } } }
         val benchLv = if (com.alxmobileapps.flowerfever.BuildConfig.DEBUG) intent.getIntExtra("bench", -1) else -1
         view.post { save.migrate { startServices(); if (benchLv >= 0) bench(benchLv) else if (intent.getStringExtra("go") == "valentine") { intent.removeExtra("go"); showHome(); openValentine() } else showHome() }; sound?.music(true) }
     }

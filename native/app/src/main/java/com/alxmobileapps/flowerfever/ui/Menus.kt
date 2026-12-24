@@ -12,6 +12,8 @@ class Menus(val show: (Box) -> Unit, val hide: () -> Unit, val save: Save, val s
     var privacy: (() -> Unit)? = null
     /** the Google account box (acctBox) */
     var acct: ((() -> Unit) -> Box)? = null
+    /** test copy only: plays the Level 1000 night film and the Home reveal without changing progress */
+    var testNight: (() -> Unit)? = null
     var pricesOf: () -> Map<String, String> = { emptyMap() }
     /** gives a pack paid earlier but never delivered (FlowerFeverGrant) */
     fun grant(id: String): Boolean { val p = PACKS.find { it.id == id } ?: return false; save.addGems(p.n); if (p.lives > 0) save.s.put("freeLife", save.freeLives() + p.lives); if (p.starter) save.s.put("starterBought", true); if (p.noAds) save.s.put("noAds", true); save.persist(); return true }
@@ -53,6 +55,7 @@ class Menus(val show: (Box) -> Unit, val hide: () -> Unit, val save: Save, val s
                     result(msg, back) } })
                 add(Cards.btn("Privacy policy", "alt") { privacy?.invoke() })
                 add(Cards.btn("Credits", "alt") { credits { settings(back) } })
+                if (com.alxmobileapps.flowerfever.BuildConfig.DEBUG) add(Cards.btn("🌙 Test: Level 1000 transition", "alt") { hide(); testNight?.invoke() })   // test copy only
             })
         })
     }
