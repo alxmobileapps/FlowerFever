@@ -108,7 +108,9 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
         invalidate()
     }
     private fun relayout() { if (width == 0 || !started) return; val d = resources.displayMetrics.density; art.DPR = d; screen.layout(width / d, (height - insetTop - insetBottom) / d); screen.extTop = insetTop / d; screen.extBottom = insetBottom / d; overlay.W = screen.W; overlay.H = screen.H; overlay.place() }
-    fun show(card: Box) { overlay.W = screen.W; overlay.H = screen.H; overlay.show(card, scene.now()); invalidate() }
+    // the real screen size (the game screen is only laid out once a level has started, so cards opened from Home used a default size)
+    fun show(card: Box) { if (width > 0) { val d = resources.displayMetrics.density; overlay.W = width / d; overlay.H = (height - insetTop - insetBottom) / d } else { overlay.W = screen.W; overlay.H = screen.H }
+        overlay.show(card, scene.now()); invalidate() }
     fun hide() { overlay.hide() }
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) = relayout()
     /** the system bars were hidden or shown: lay the open screen out again */

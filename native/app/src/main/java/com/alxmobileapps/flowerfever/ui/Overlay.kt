@@ -25,7 +25,7 @@ class Overlay {
     fun showTop(c: Box, t: Long) { top = c; topT0 = t; val cw = min(c.maxW, W - 32f); c.width = cw; val (_, h) = c.measure(cw); c.place((W - cw) / 2, max(16f, (H - h) / 2), cw, h) }
     fun place() {
         val c = card ?: return
-        val cw = min(c.maxW, W - 32f); c.width = cw; val (_, h) = c.measure(cw)
+        val cw0 = min(c.maxW, W - 32f); c.width = cw0; val (mw, h) = c.measure(cw0); val cw = max(cw0, mw)   // a card whose content is wider still sits in the middle
         // every card sits in the middle; a tall one is shrunk to fit the screen (down to 75%), and only scrolls if it still does not fit
         val avail = H - 30f - 24f; fit = if (h <= avail) 1f else max(.75f, avail / h); val vh = h * fit
         val cy = if (vh <= avail) 30f + avail / 2 else 30f + vh / 2
@@ -42,8 +42,11 @@ class Overlay {
     /** a card taller than the screen scrolls (the page scroll of the current game) */
     var scroll = 0f; private var maxScroll = 0f
     fun drag(dy: Float) { scroll = (scroll - dy / fit).coerceIn(0f, maxScroll) }
+    private var placedAt = 0L
     fun draw(ctx: Ctx, t: Long) {
         val c = card ?: return
+        // content that arrives later (a friends list, prices, a rank) changes the card's size: keep it in the middle
+        if (t - placedAt > 200) { placedAt = t; place() }
         backdrop?.let { ctx.drawImage(it, 0, 0, W, H) }
         ctx.fillStyle = "rgba(20,52,50,.6)"; ctx.fillRect(0, 0, W, H)
         if (t0 == 0L) { ctx.save(); ctx.globalAlpha = 0f; c.draw(ctx, t); ctx.restore(); t0 = t }   // first frame: prepare the card's pictures, then the pop-in starts from here
