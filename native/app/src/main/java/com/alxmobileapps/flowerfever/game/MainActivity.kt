@@ -138,7 +138,7 @@ class MainActivity : Activity() {
         override fun copy(text: String) { (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("Player ID", text)); waitView.toast("✓ Copied") }
         override fun shareText(text: String) { startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, text) }, null)) }
         override fun visit(pid: String, back: () -> Unit, only: Boolean, fail: (String) -> Unit) { hideField(); visitFriend(pid, back, only, fail) }
-        override fun signIn(done: (Exception?) -> Unit) { social.scope.launch { try { com.alxmobileapps.flowerfever.social.Fb.signIn(this@MainActivity, getString(R.string.default_web_client_id)); done(null) } catch (e: Exception) { done(e) } } }
+        override fun signIn(done: (Exception?) -> Unit) { social.scope.launch { try { com.alxmobileapps.flowerfever.social.Fb.signIn(this@MainActivity, getString(com.alxmobileapps.flowerfever.R.string.default_web_client_id)); done(null) } catch (e: Exception) { done(e) } } }
         override fun img(path: String) = bmps.getOrPut(path) { try { assets.open(path).use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } }
     }) }
     /** the banner is wanted only while a level is being played (from level 11, not on the win card), like syncBanner() */
