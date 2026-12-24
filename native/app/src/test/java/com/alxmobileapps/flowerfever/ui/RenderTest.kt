@@ -101,7 +101,7 @@ class CardRenderTest {
         val game = Game(levels, rng = Random(5)); game.start(0)
         fun shot(name: String, card: Box, t: Long = 1000) {
             val o = Overlay(); o.W = 393f; o.H = 851f; o.show(card, 0); val bmp = Bitmap.createBitmap(786, 1702, Bitmap.Config.ARGB_8888)
-            val g = Ctx(Canvas(bmp)); g.setTransform(2f, 0f, 0f, 2f, 0f, 0f); g.fillStyle = "#e8a"; g.fillRect(0, 0, 393, 851); o.draw(g, t)
+            val g = Ctx(Canvas(bmp)); g.setTransform(2f, 0f, 0f, 2f, 0f, 0f); o.draw(g, 1L); g.fillStyle = "#e8a"; g.fillRect(0, 0, 393, 851); o.draw(g, 1L + t)
             File("build/screens").mkdirs(); File("build/screens/$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
         val icon = { _: com.alxmobileapps.flowerfever.game.Goal -> try { ctx.assets.open("icons/flower0.png").use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } }
