@@ -390,7 +390,7 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
                         transform = { ctx, r, t -> val k = ((t % 1800) / 1800f); val s = 1 + .035f * (1 - abs(k * 2 - 1)).let { it * it * (3 - 2 * it) }; ctx.translate(r.centerX(), r.centerY()); ctx.scale(s, s); ctx.translate(-r.centerX(), -r.centerY()) }
                         onTap = { next() } })
                     box { m(16f, 0f, 0f, 0f); gap = 12f
-                        box { row = true; gap = 12f; add(Cards.wgb("Garden", Box { width = 29f; height = 29f; img = asset("art/home_img_sproutpot.webp") }) { host.garden { startLevel(min(game.levels.size - 1, levelIdx + 1)) } }); add(Cards.wgb("Home", Cards.iconBox(Cards.icon(Cards.HOME, "rgb(122, 58, 85)"), 29f)) { host.home() }) }
+                        box { row = true; gap = 12f; add(Cards.wgb("Garden", Box { width = 29f; height = 29f; img = asset("art/home_img_sproutpot.webp") }) { val nx = if (wasCh) min(save.unlocked - 1, game.levels.size - 1) else min(game.levels.size - 1, levelIdx + 1); if (!wasCh && save.nightDue()) host.nightIntro() else if (wasCh) host.garden { startLevel(nx) } else afterRated { host.garden { startLevel(nx) } } }); add(Cards.wgb("Home", Cards.iconBox(Cards.icon(Cards.HOME, "rgb(122, 58, 85)"), 29f)) { host.home() }) }
                         box { row = true; gap = 12f; add(Cards.wgb("Share", Cards.iconBox(Cards.icon(Cards.SHARE, "rgb(122, 58, 85)"), 29f)) { host.share(levelIdx + 1, st, game.score) }); add(Cards.wgb("Replay", Cards.iconBox(Cards.icon(Cards.REPLAY, "rgb(122, 58, 85)"), 29f)) { startLevel(levelIdx, wasCh) }) }
                     }
                 })
