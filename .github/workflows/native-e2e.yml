@@ -12,6 +12,12 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - name: Wait for this commit's test APK
+        run: |
+          for i in $(seq 1 90); do
+            m=$(curl -s -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" https://api.github.com/repos/${{ github.repository }}/commits/native-apk | python3 -c "import sys,json; print(json.load(sys.stdin)['commit']['message'])" || true)
+            echo "$m"; case "$m" in *${{ github.sha }}*) exit 0;; esac; sleep 20
+          done; echo "no APK for this commit yet, testing the latest one"
       - name: Get the latest test APK
         run: curl -sL -o /tmp/apk.apk https://github.com/${{ github.repository }}/raw/native-apk/flower-fever-native-dev.apk && ls -l /tmp/apk.apk
       - name: Enable KVM

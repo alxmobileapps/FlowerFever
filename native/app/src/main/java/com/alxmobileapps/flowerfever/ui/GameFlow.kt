@@ -126,6 +126,8 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
         val c = game.goals.find { it.k == "color" }
         return if (c != null) "Make line flowers and bouquets near the ${plural(COLORS[c.c].name)}: one blast collects a whole row of them." else "Look for 4- and 5-matches before taking the first easy match."
     }
+    /** test copy only (speed test): starts the round without the start card or a life */
+    fun benchPlay() { v.hide(); v.scene.busy = false; v.scene.lastInput = T() }
     private fun play() {
         if (!challenge && save.lives() <= 0) { outOfLives(); return }
         if (!challenge) { save.addLives(-1); lifeHeld = true }

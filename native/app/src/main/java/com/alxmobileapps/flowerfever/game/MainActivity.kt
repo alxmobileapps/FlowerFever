@@ -69,7 +69,8 @@ class MainActivity : Activity() {
         view.postDelayed({ checkUpdate() }, 1500)
         flow.nameCheck = { then -> if (socialUi.nameDue()) { socialUi.nameWindow(then); true } else false }
         menus.acct = { again -> socialUi.acctBox(again) }
-        view.post { save.migrate { startServices(); showHome() }; sound?.music(true) }
+        val benchLv = if (com.alxmobileapps.flowerfever.BuildConfig.DEBUG) intent.getIntExtra("bench", -1) else -1
+        view.post { save.migrate { startServices(); if (benchLv >= 0) bench(benchLv) else showHome() }; sound?.music(true) }
     }
     private lateinit var save: Save
     /** everything that reads or writes the save from outside (purchases, friends, cloud) starts only after the old app's progress has been brought over */
@@ -285,5 +286,14 @@ class MainActivity : Activity() {
         android.app.AlertDialog.Builder(this).setTitle("The app closed last time").setMessage(txt.take(1500))
             .setPositiveButton("Share") { _, _ -> startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, txt), "Send to Claude")) }
             .setNegativeButton("Close", null).show()
+    }
+    /** test copy only: plays a level by itself again and again and logs drawing times (adb ... --ei bench <level>) */
+    private fun bench(level: Int) {
+        view.screen.perfOn = true; view.closeHome(); flow.startLevel(level)
+        val h = android.os.Handler(mainLooper); var waitEnd = 0
+        h.postDelayed(object : Runnable { override fun run() {
+            if (view.overlay.open) { if (flow.playing && view.game.moves > 0 && !flow.winOpen && waitEnd == 0) flow.benchPlay() else if (++waitEnd > 4) { waitEnd = 0; view.hide(); flow.startLevel(level); h.postDelayed({ flow.benchPlay() }, 800) } }
+            else if (!view.scene.busy) { val m = view.game.board.findMove(); if (m != null) view.swap(m[0][0], m[0][1], m[1][0], m[1][1]) }
+            h.postDelayed(this, 700) } }, 3000)
     }
 }

@@ -321,6 +321,8 @@ class GameScreen(val art: Art, val scene: BoardScene, private val bitmaps: (Stri
 
     // ---- the frame ----
     private var lastT = 0L
+    /** test copy only: time spent in each part of the picture (ns) */
+    var perfOn = false; val perf = LongArray(9)
     // ---- flower shower controls (ffBtn / skipBtn / turboCover of the original) ----
     var showerBtnsAt = 0L; var ffOn = false; var cover = false
     val ffRect = RectF(); val skipRect = RectF()
@@ -346,17 +348,19 @@ class GameScreen(val art: Art, val scene: BoardScene, private val bitmaps: (Stri
     }
     fun draw(ctx: Ctx, t: Long) {
         val dt = if (lastT == 0L) 16f else min(40L, t - lastT).toFloat(); lastT = t
-        drawCover(ctx, bg)
-        drawRays(ctx, t)
+        var p0 = if (perfOn) System.nanoTime() else 0L
+        fun mark(i: Int) { if (perfOn) { val n = System.nanoTime(); perf[i] += n - p0; p0 = n } }
+        drawCover(ctx, bg); mark(0)
+        drawRays(ctx, t); mark(1)
         val (sx, sy) = shakeOffset(t)
         ctx.save(); ctx.translate(sx, sy)
-        drawFrameGlow(ctx, t)
-        ctx.save(); ctx.translate(boardX, boardY); scene.draw(ctx, t); ctx.restore()
-        drawPraise(ctx, t)
+        drawFrameGlow(ctx, t); mark(2)
+        ctx.save(); ctx.translate(boardX, boardY); scene.draw(ctx, t); ctx.restore(); mark(3)
+        drawPraise(ctx, t); mark(4)
         ctx.restore()
-        drawHud(ctx, t)
-        drawParty(ctx, t, dt)
-        drawFlies(ctx, t)
-        drawShowerBtns(ctx, t)
+        drawHud(ctx, t); mark(5)
+        drawParty(ctx, t, dt); mark(6)
+        drawFlies(ctx, t); mark(7)
+        drawShowerBtns(ctx, t); mark(8)
     }
 }
