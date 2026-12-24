@@ -21,6 +21,8 @@ class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String)
     private var introT0 = -1L; private var stopped = false
     private var NP = 4; private var KX = 17124f / 8580f; private val PANEL_STEP = 12.47372f
     /** just back from the night film: the intro runs across to the night gardens (revealNight) */
+    /** the note on the Friends' Gardens row (socBadge) */
+    var friendsBadge = ""
     var reveal = false; var onRevealDone: (() -> Unit)? = null
     private var fromX = 0f; private var dayEnd = 0f
     private val alive = HomeAlive()
@@ -124,7 +126,7 @@ class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String)
             }
             add(navRow("art/home_img_mapicon.webp", "Choose a Level", null, "#3a8be0") { actions?.map() })
             add(navRow("art/home_img_sproutpot.webp", "View My Garden", "Lv ${farmLevel(save.farm().optInt("xp"))}", "#35a64a") { actions?.garden() })
-            add(navRow("ui/friends.webp", "Friends' Gardens", null, "#8a5ad8", true) { actions?.friends() })
+            add(navRow("ui/friends.webp", "Friends' Gardens", friendsBadge.ifEmpty { null }, "#8a5ad8", true) { actions?.friends() }.also { r -> if (friendsBadge.isNotEmpty()) r.kids.lastOrNull { it.text == friendsBadge }?.let { it.bg = "#d8eefc"; it.color = "#1d5f8a" } })
         }
         val (_, rh) = root.measure(911 * U)
         root.place((W - 911 * U) / 2, 0f, 911 * U, rh)

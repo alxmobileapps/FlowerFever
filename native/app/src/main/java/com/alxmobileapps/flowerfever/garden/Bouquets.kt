@@ -6,6 +6,7 @@ import com.alxmobileapps.flowerfever.ui.Rich.COIN
 import com.alxmobileapps.flowerfever.ui.Rich.GEM
 import com.alxmobileapps.flowerfever.ui.Rich.b
 import org.json.JSONArray
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 import kotlin.math.*
 
@@ -105,8 +106,22 @@ class Bouquets(val g: GardenScreen) {
                     box { row = true; align = "center"; gap = 8f; bg = "#fff6ea"; radius = 12f; p(4f, 10f, 4f, 4f)
                         add(Box { width = 44f; height = 44f; img = g.img(Farm.brImg(id)); imgFit = "contain" })
                         box { grow = 1f; txt(sd.n) { font = Css.Font(Css.BALOO, 14f, 800); color = "#5a3a20"; lineH = 16.8f }; txt(PLACE[sd.t] ?: "") { font = Css.Font(Css.NUNITO, 12f, 700); color = "#8a6a50"; lineH = 14.4f } }
-                        txt("${min(h, q)}/$q") { font = Css.Font(Css.BALOO, 16f, 800); color = if (h >= q) "#2f8a3e" else "#b8325f"; lineH = 16f } } } }
+                        txt("${min(h, q)}/$q") { font = Css.Font(Css.BALOO, 16f, 800); color = if (h >= q) "#2f8a3e" else "#b8325f"; lineH = 16f }
+                        val so = g.social
+                        if (h < q && so != null && so.flAskable(id)) { val asked = so.flAskLive(g.save.s.optJSONObject("flAsk")) && g.save.s.optJSONObject("flAsk")?.optString("f") == id
+                            if (asked) txt("🙏 Asked") { font = Css.Font(Css.BALOO, 14f, 800); color = "#2f8a3e"; lineH = 14f; radius = 12f; p(8f, 10f, 8f, 10f); bg = "#e9f6ea" }
+                            else txt("🙏 Ask") { font = Css.Font(Css.BALOO, 14f, 800); color = "#fff"; lineH = 14f; radius = 12f; p(8f, 10f, 8f, 10f); bg = "linear-gradient(180deg,#ff8fb8,#e8467e)"; shadow = "0 3px 0 #b8325f"; onTap = { ask(id, no) } } } } } }
+            askNote?.let { add(RichBox(it, Css.Font(Css.NUNITO, 14f, 700), Css.Font(Css.NUNITO, 14f, 900), "#8a5e6e", lh = 19.6f).also { r -> r.m(4f, 0f, 0f, 0f) }) }
             btns(col = true) { if (plantNeed(bq).isNotEmpty()) btn("🌱 Plant all I need") { plantAll(no) }; btn("Back", "alt") { albumSheet() } } } }
+    }
+    private var askNote: String? = null
+    private fun ask(id: String, no: Int) {
+        val so = g.social ?: return; val fr = so.friends(); val any = (0 until fr.length()).any { !so.isBlocked(fr.optJSONObject(it)?.optString("p") ?: "") }
+        if (!any) { askNote = "Add a friend first, then you can ask them for flowers."; stickerTap(no); askNote = null; return }
+        val old = g.save.s.optJSONObject("flAsk")?.takeIf { so.flAskLive(it) }?.optString("f") ?: ""
+        so.scope.launch { val ok = so.flAsk(id); g.sound?.sfx("create")
+            askNote = if (ok) "🙏 You asked your friends for a ${b(Farm.SEEDS[id]!!.n)}." + (if (old.isNotEmpty() && old != id) " (Instead of the ${Farm.SEEDS[old]?.n}.)" else "") + " It lasts 1 day." else so.why(so.lastErr)
+            stickerTap(no); askNote = null }
     }
     private fun plantNeed(bq: Bq): List<Pair<String, Int>> {
         val growing = HashMap<String, Int>(); for (s in g.bedsAndAreas()) if (s.optInt("open") == 1) { val pl = Farm.plots(s); for (i in 0 until pl.length()) pl.optJSONObject(i)?.optString("b")?.let { growing[it] = (growing[it] ?: 0) + 1 } }

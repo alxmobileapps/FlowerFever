@@ -80,7 +80,12 @@ class SocialUi(val v: GameView, val save: Save, val so: Social, val host: Host) 
                         if (so.wateredToday(p)) add(done("✓💧")) else add(sq("💧", "linear-gradient(180deg,#8fd3ff,#4aa8e8)", "0 4px 0 #2f7fbf") { so.scope.launch { val r = so.water(p, nm)
                             if (r.ok) { v.sound?.sfx("create"); friends(back) } else { msg.text = r.msg; v.overlay.place() } } })
                         if (so.giftedToday(p)) add(done("✓🎁")) else add(sq("🎁", "linear-gradient(180deg,#ffd77a,#f3a72a)", "0 4px 0 #c27a12") { giftAsk(p, nm, again) })
-                        txt("✕") { font = Css.Font("system", 18f, 400); color = "#c9a3b5"; lineH = 22f; p(6f); onTap = { remove(p, nm, again) } } } } }
+                        txt("✕") { font = Css.Font("system", 18f, 400); color = "#c9a3b5"; lineH = 22f; p(6f); onTap = { remove(p, nm, again) } } }
+                    so.flOpenAsk(x)?.let { a -> val fid = a.optString("f"); val sd = Farm.SEEDS[fid]
+                        if (sd != null) box { row = true; align = "center"; gap = 8f; m(-4f, 0f, 0f, 0f); radius = 14f; p(6f, 12f, 6f, 6f); bg = "linear-gradient(180deg,#fff0f6,#ffd9e8)"; shadow = "inset 0 -2px 0 #f3b6cd"
+                            add(Box { width = 40f; height = 40f; img = host.img(Farm.brImg(fid)); imgFit = "contain" })
+                            add(RichBox("🌷 Send ${b(nm)} a ${sd.n}", Css.Font(Css.NUNITO, 15f, 700), Css.Font(Css.NUNITO, 15f, 900), "#7a3a55", lh = 18.75f, ta = "left").also { it.grow = 1f })
+                            onTap = { sendAsk(x, again) } } } } }
             add(Box { text = "Someone bothering you? Tap ✕ next to their name to block & report them. Help: alx.mobileapps@gmail.com"; font = Css.Font(Css.NUNITO, 13.8f, 700); color = "rgb(138, 94, 110)"; lineH = 20f; textAlign = "center"; opacity = .85f })
             add(Cards.btns { add(Cards.btn("Back", "alt") { back() }) })
         })
@@ -92,6 +97,23 @@ class SocialUi(val v: GameView, val save: Save, val so: Social, val host: Host) 
     private fun refresh(fr: org.json.JSONArray) { if (System.currentTimeMillis() - refAt < 600000) return; refAt = System.currentTimeMillis()
         so.scope.launch { for (i in 0 until minOf(20, fr.length())) { val x = fr.optJSONObject(i) ?: continue; try { val d = Fb.get("profiles/" + x.optString("p")) ?: continue
             x.put("n", d.optString("name", x.optString("n")).take(16)); x.put("lv", d.opt("lv")); x.put("glv", d.opt("glv")); x.put("av", d.opt("av")); x.put("at", d.opt("at")) } catch (_: Exception) {} }; save.persist() } }
+    private fun sendAsk(x: JSONObject, again: () -> Unit) {
+        val a = so.flOpenAsk(x) ?: run { again(); return }; val id = a.optString("f"); val sd = Farm.SEEDS[id] ?: return; val who = x.optString("n").ifEmpty { pidShow(x.optString("p")) }
+        val have = so.flInv().optInt(id); val kept = have > 0 && have <= so.keptNeed(id); val left = so.FL_GIVE_MAX - so.flGaveToday(); val can = have > 0 && left > 0
+        fun pic() = Box { width = 110f; height = 110f; self = "center"; img = host.img(Farm.brImg(id)); imgFit = "contain"; m(0f, 0f, 4f, 0f) }
+        show(Cards.card { add(Cards.ribbon("Send a flower")); add(pic()); add(Cards.h2("$who needs a ${sd.n}"))
+            if (have < 1) add(RichBox("You don't have a ${b(sd.n)} yet.", Css.Font(Css.NUNITO, 15f, 700), Css.Font(Css.NUNITO, 15f, 900), "rgb(138, 94, 110)", lh = 21.75f).also { it.m(6f, 0f, 14f, 0f) })
+            else if (left < 1) add(Cards.p("You've sent ${so.FL_GIVE_MAX} flowers today. You can send more tomorrow."))
+            else { add(RichBox("Send 1 ${b(sd.n)} to ${b(who)}?", Css.Font(Css.NUNITO, 15f, 700), Css.Font(Css.NUNITO, 15f, 900), "rgb(138, 94, 110)", lh = 21.75f).also { it.m(6f, 0f, 6f, 0f) })
+                if (kept) add(Box { text = "💐 You need this flower for a bouquet."; font = Css.Font(Css.NUNITO, 13.8f, 700); color = "rgb(138, 94, 110)"; lineH = 20f; textAlign = "center"; opacity = .85f })
+                add(RichBox("You have ${b(have)} · You get ⭐${b("+${so.FL_XP}")} XP and 💧${b("+1")}", Css.Font(Css.NUNITO, 13.8f, 700), Css.Font(Css.NUNITO, 13.8f, 900), "rgb(138, 94, 110)", lh = 20f).also { it.opacity = .85f; it.m(0f, 0f, 8f, 0f) }) }
+            add(Cards.btns { if (can) add(Cards.btn(if (kept) "Send anyway" else "Send") { so.scope.launch { val r = so.flSend(x.optString("p"), who, id)
+                    if (!r.ok) { show(Cards.card { add(Cards.ribbon("Send a flower")); add(pic()); add(Cards.h2("$who needs a ${sd.n}")); add(Cards.p(r.msg)); add(Cards.btns { add(Cards.btn("OK", "alt") { again() }) }) }); return@launch }
+                    v.sound?.sfx("create"); v.sound?.haptic("swap")
+                    show(Cards.card { add(Cards.ribbon("Flower sent")); add(pic()); add(Cards.h2("$who gets your ${sd.n}!")); add(Cards.p("They'll get it next time they play."))
+                        add(RichBox("⭐ ${b("+${so.FL_XP}")} XP · 💧 ${b("+1")}", Css.Font(Css.NUNITO, 20f, 700), Css.Font(Css.NUNITO, 20f, 900), "rgb(138, 94, 110)", lh = 28f)); add(Cards.btns { add(Cards.btn("Lovely!") { again() }) }) }) } })
+                add(Cards.btn(if (can) "Not now" else "OK", "alt") { again() }) }) })
+    }
     private fun giftAsk(p: String, nm: String, again: () -> Unit) {
         val G = Social.COIN_GIFT
         if (!so.gardenStarted()) { show(Cards.card { add(Cards.ribbon("Gift")); add(Cards.h2("🎁 Gift $G")); add(Cards.p(so.GIFT_LOCKED)); add(Cards.btns { add(Cards.btn("OK", "alt") { again() }) }) }); return }
@@ -247,16 +269,20 @@ class SocialUi(val v: GameView, val save: Save, val so: Social, val host: Host) 
 
     // ---------- Gifts from friends ----------
     fun waterNews(back: () -> Unit, toFriends: () -> Unit): Boolean {
-        val n = so.news ?: return false; so.news = null
+        val n = so.news ?: return false; if (n.names.isEmpty() && n.cnames.isEmpty() && n.fl.isEmpty()) { so.news = null; return false }; so.news = null
         fun who(l: List<String>) = if (l.size == 1) b(l[0]) else if (l.size == 2) "${b(l[0])} and ${b(l[1])}" else "${b(l[0])} and ${l.size - 1} friends"
         val w = n.names; val c = n.cnames; v.sound?.sfx("create")
         fun big(t: String, h2: Boolean) = RichBox(t, if (h2) Css.Font(Css.BALOO, 30f, 800) else Css.Font(Css.NUNITO, 20f, 700), if (h2) Css.Font(Css.BALOO, 30f, 800) else Css.Font(Css.NUNITO, 20f, 900), if (h2) Cards.INK else "rgb(138, 94, 110)", lh = if (h2) 31.5f else 28f).also { it.m(if (h2) 14f else 6f, 0f, 6f, 0f) }
         show(Cards.card { add(Cards.ribbon("Gifts from friends"))
             add(Box { text = (if (c.isNotEmpty()) "🎁" else "💧") + "🌷" + (if (w.isNotEmpty()) "💧" else "🎁"); font = Css.Font("system", 34f, 400); lineH = 44f; textAlign = "center" })
-            if (c.isNotEmpty()) add(big("${who(c)} sent you $COIN${n.coins}!", true))
+            n.fl.forEachIndexed { j, (nm, fid) -> box { row = true; align = "center"; justify = "center"; gap = 8f; m(if (j == 0) 14f else 6f, 0f, 6f, 0f)
+                add(Box { width = 56f; height = 56f; img = host.img(Farm.brImg(fid)); imgFit = "contain" })
+                add(RichBox("${b(nm)} sent you a ${Farm.SEEDS[fid]?.n ?: ""}!", if (j == 0) Css.Font(Css.BALOO, 30f, 800) else Css.Font(Css.NUNITO, 20f, 700), if (j == 0) Css.Font(Css.BALOO, 30f, 800) else Css.Font(Css.NUNITO, 20f, 900), if (j == 0) Cards.INK else "rgb(138, 94, 110)", lh = if (j == 0) 31.5f else 28f).also { it.grow = 1f }) } }
+            if (n.fl.isNotEmpty()) add(Box { text = "It's in your 🧺 Basket." + if (n.flMax) " You can get ${so.FL_GET_MAX} flowers a day. More arrive tomorrow." else ""; font = Css.Font(Css.NUNITO, 13.8f, 700); color = "rgb(138, 94, 110)"; lineH = 20f; textAlign = "center"; opacity = .85f })
+            if (c.isNotEmpty()) add(big("${who(c)} sent you $COIN${n.coins}!", n.fl.isEmpty()))
             if (w.isNotEmpty()) { add(big("${who(w)} watered your garden!", c.isEmpty())); if (n.gain > 0) add(big("💧 ${b("+${n.gain}")} water for you", false)) else add(Cards.p("You've had today's ${Social.WATER_GET_MAX} water gifts.")) }
             if (c.isNotEmpty() && n.coins >= Social.COIN_GET_MAX) add(RichBox("You can get up to $COIN${Social.COIN_GET_MAX} a day. More gifts arrive tomorrow.", Css.Font(Css.NUNITO, 13.8f, 700), Css.Font(Css.NUNITO, 13.8f, 700), "rgb(138, 94, 110)", lh = 20f).also { it.opacity = .85f })
-            add(Cards.btns { add(Cards.btn(if (c.isNotEmpty() && w.isEmpty()) "🎁 Say thank you" else "💧 Water back") { toFriends() }); add(Cards.btn("Lovely!", "alt") { back() }) }) })
+            add(Cards.btns { add(Cards.btn(if ((c.isNotEmpty() || n.fl.isNotEmpty()) && w.isEmpty()) "🎁 Say thank you" else "💧 Water back") { toFriends() }); add(Cards.btn("Lovely!", "alt") { back() }) }) })
         return true
     }
 }

@@ -130,7 +130,7 @@ class Social(val save: Save, val levelsCount: Int) {
         addFriend(JSONObject().put("p", p).put("n", name)); save.persist(); return Result(ok = true)
     }
     /** what friends sent since last time, for the "Gifts from friends" window */
-    class News(val names: MutableList<String> = ArrayList(), var gain: Int = 0, val cnames: MutableList<String> = ArrayList(), var coins: Int = 0)
+    class News(val names: MutableList<String> = ArrayList(), var gain: Int = 0, val cnames: MutableList<String> = ArrayList(), var coins: Int = 0, val fl: MutableList<Pair<String, String>> = ArrayList(), var flMax: Boolean = false)
     var news: News? = null
     suspend fun claimCoins() {
         if (pid.isEmpty()) return
@@ -169,6 +169,53 @@ class Social(val save: Save, val levelsCount: Int) {
         if (pid.isEmpty()) return
         try { Fb.set("reports/${pid}_$p", JSONObject().put("pid", p).put("name", name.take(16)).put("by", pid).put("why", "blocked").put("at", System.currentTimeMillis())) } catch (_: Exception) {}
     }
+
+    // ---------- flowers: ask friends for one, send one to a friend who asks (FLOWER_ASK_PATCH) ----------
+    val FL_GIVE_MAX = 5; val FL_GET_MAX = 5; val FL_XP = 2
+    fun flAskable(id: String) = Farm.SEEDS[id]?.let { it.r == "Common" || it.r == "Uncommon" } ?: false
+    fun flAskLive(a: JSONObject?): Boolean { if (a == null) return false; val at = a.optLong("at"); val now = System.currentTimeMillis(); return flAskable(a.optString("f")) && at > 0 && now - at < FL_ASK_MS && at < now + 3600000 }
+    fun flSentToday(p: String) = dayMap("flSent")?.optString(p) == dayKey()
+    fun flGaveToday() = s.optJSONObject("flGave")?.takeIf { it.optString("d") == dayKey() }?.optInt("n") ?: 0
+    fun flInv(): JSONObject { val f = Farm.farm(save); return f.optJSONObject("inv") ?: JSONObject().also { f.put("inv", it) } }
+    var keptNeed: (String) -> Int = { 0 }
+    fun flOpenAsk(x: JSONObject?): JSONObject? { if (x == null) return null; val p = x.optString("p"); if (p.isEmpty() || isBlocked(p)) return null; val a = x.optJSONObject("ask"); return if (flAskLive(a) && !flSentToday(p)) a else null }
+    fun flFriendAsks(): Boolean { val fr = friends(); return (0 until fr.length()).any { i -> val a = flOpenAsk(fr.optJSONObject(i)); a != null && flInv().optInt(a.optString("f")) > 0 } }
+    /** the small note on the Home "Friends' Gardens" row */
+    fun badge(): String { val n = news; if (n != null) { val k = n.names.size + n.cnames.size + n.fl.size; if (k > 0) return (if (n.fl.isNotEmpty()) "🌷" else if (n.cnames.isNotEmpty()) "🎁" else "💧") + k }; return if (flFriendAsks()) "🌷" else "" }
+    suspend fun flAsk(id: String): Boolean { if (!flAskable(id)) return false; s.put("flAsk", JSONObject().put("f", id).put("at", System.currentTimeMillis())); save.persist(); return publish(true) }
+    suspend fun flSend(p: String, name: String, id: String): Result {
+        if (!gardenStarted()) return Result(msg = "Plant your first flower in My Garden first. Then you can send flowers to friends.")
+        if (!flAskable(id)) return Result(msg = "Only Common and Uncommon flowers can be sent.")
+        if (flSentToday(p)) return Result(msg = "You already sent a flower to this friend today.")
+        if (flGaveToday() >= FL_GIVE_MAX) return Result(msg = "You've sent $FL_GIVE_MAX flowers today. You can send more tomorrow.")
+        if (flInv().optInt(id) < 1) return Result(msg = "You don't have a ${Farm.SEEDS[id]?.n} yet.")
+        if (!publish()) return Result(msg = why(lastErr))
+        val today = dayKey()
+        try { Fb.set("profiles/$p/flowers/${pid}_$today", JSONObject().put("from", pid).put("name", s.optString("nick")).put("day", today).put("f", id).put("at", System.currentTimeMillis())) }
+        catch (e: Exception) { if (!isDenied(e)) return Result(msg = why(e)); putDay("flSent", p); save.persist(); return Result(msg = "You already sent a flower to this friend today.") }
+        val f = Farm.farm(save); flInv().put(id, flInv().optInt(id) - 1); f.put("xp", f.optInt("xp") + FL_XP); f.put("water", f.optInt("water") + 1)
+        putDay("flSent", p); s.put("flGave", JSONObject().put("d", today).put("n", flGaveToday() + 1))
+        addFriend(JSONObject().put("p", p).put("n", name)); save.persist(); return Result(ok = true)
+    }
+    suspend fun claimFlowers() {
+        if (pid.isEmpty()) return
+        val docs = try { Fb.list("profiles/$pid/flowers") } catch (e: Exception) { return }; if (docs.isEmpty()) return
+        val today = dayKey(); var fg = s.optJSONObject("flGot"); if (fg == null || fg.optString("d") != today) { fg = JSONObject().put("d", today).put("n", 0); s.put("flGot", fg) }
+        val got = ArrayList<Pair<String, String>>(); var full = false; var askDone = false
+        for ((id, d) in docs.sortedBy { it.second.optLong("at") }) {
+            val from = d.optString("from"); val bad = !flAskable(d.optString("f")) || (from.isNotEmpty() && isBlocked(from))
+            if (!bad && fg.optInt("n") >= FL_GET_MAX) { full = true; break }
+            try { Fb.del("profiles/$pid/flowers/$id") } catch (e: Exception) { continue }
+            if (bad) continue
+            val name = d.optString("name", "A friend").take(16); val fl = d.optString("f")
+            flInv().put(fl, flInv().optInt(fl) + 1); fg.put("n", fg.optInt("n") + 1); got.add(name to fl)
+            if (from.isNotEmpty()) addFriend(JSONObject().put("p", from).put("n", name).put("gb", today))
+            if (flAskLive(s.optJSONObject("flAsk")) && s.optJSONObject("flAsk")?.optString("f") == fl) askDone = true }
+        if (askDone) s.remove("flAsk")
+        save.persist(); if (askDone) publish(true)
+        if (got.isNotEmpty()) { val n = news ?: News().also { news = it }; n.fl.addAll(got); if (full) n.flMax = true }
+    }
+    suspend fun refreshAsks() { val fr = friends(); for (i in 0 until minOf(20, fr.length())) { val x = fr.optJSONObject(i) ?: continue; try { val d = Fb.get("profiles/" + x.optString("p")) ?: continue; if (d.has("ask")) x.put("ask", d.get("ask")) else x.remove("ask") } catch (_: Exception) {} } }
 
     // ---------- other players (PLAYERS_PATCH): the most recent players and friends, kept 10 minutes ----------
     private val PL_MS = 600000L

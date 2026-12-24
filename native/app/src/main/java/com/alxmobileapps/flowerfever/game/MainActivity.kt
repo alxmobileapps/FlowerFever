@@ -58,10 +58,13 @@ class MainActivity : Activity() {
         menus.buy = { id, done -> billing.buy(id) { ok -> if (ok) analytics.track("purchase", mapOf("id" to id, "price" to (billing.prices[id] ?: ""))); done(ok) } }; menus.restore = { done -> billing.restore(done) }; menus.watchAd = { _, done -> ads.showRewarded(done) }
         menus.pricesOf = { billing.prices }
         bannerTick()
+        // garden data first: the public profile and gifts read the plant list
+        com.alxmobileapps.flowerfever.garden.Farm.load(assets); com.alxmobileapps.flowerfever.garden.Bouquets.load(assets)
         social = com.alxmobileapps.flowerfever.social.Social(save, Levels.all.size)
         flow.social = social; flow.visitTop = { pid, back -> visitFriend(pid, back, true) }
-        social.scope.launch { social.ensure(); social.publish(); social.claimWater(); social.claimCoins() }
+        social.scope.launch { social.ensure(); social.publish(); social.claimWater(); social.claimCoins(); social.claimFlowers(); social.refreshAsks() }
         social.topBackfill()
+        social.keptNeed = { id -> var n = 0; val stk = com.alxmobileapps.flowerfever.garden.Farm.farm(save).optJSONObject("stk"); for (b in com.alxmobileapps.flowerfever.garden.Bouquets.BQ) if ((stk?.optInt(b.no.toString()) ?: 0) == 0) for ((q, k) in b.ing) if (k == id) n = maxOf(n, q); n }
         save.onPersist = { social.soon(); socialUi.soon() }
         socialUi.onRestored = { if (view.homeOpen && !view.overlay.open) showHome() }
         social.scope.launch { kotlinx.coroutines.delay(2500); if (com.alxmobileapps.flowerfever.social.Fb.user != null) socialUi.sync() }
@@ -79,6 +82,7 @@ class MainActivity : Activity() {
     private fun showHome() {
         if (save.nightDue()) { nightIntro(); return }
         val h = HomeScreen(save, Levels.all.size, { n -> bmps.getOrPut(n) { try { assets.open(n).use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } } }, gardens)
+        h.friendsBadge = try { social.badge() } catch (e: Exception) { "" }
         if (revealNext) { revealNext = false; h.reveal = true; h.onRevealDone = { sound?.pick(1000); sound?.music(sound?.soundOn != false) } }
         h.actions = object : HomeScreen.Actions {
             override fun play(level: Int) { view.closeHome(); flow.startLevel(level) }
@@ -212,7 +216,7 @@ class MainActivity : Activity() {
     private fun newsTick() { if (social.news != null && view.homeOpen && !view.overlay.open && view.garden == null && view.map == null) socialUi.waterNews({ view.hide(); showHome() }) { socialUi.friends { view.hide(); showHome() } }
         view.postDelayed({ newsTick() }, 2500) }
     override fun onStop() { super.onStop(); try { Notes.schedule(this, save) } catch (_: Exception) {}; social.scope.launch { social.publish(); socialUi.saveNow() } }
-    override fun onRestart() { super.onRestart(); if (!updShown) checkUpdate(); social.scope.launch { kotlinx.coroutines.delay(1500); social.claimWater(); social.claimCoins() } }
+    override fun onRestart() { super.onRestart(); if (!updShown) checkUpdate(); social.scope.launch { kotlinx.coroutines.delay(1500); social.claimWater(); social.claimCoins(); social.claimFlowers(); social.refreshAsks() } }
     val analytics by lazy { Analytics(this, save) }
     private val pics by lazy { com.alxmobileapps.flowerfever.social.SharePics(save) { n -> bmps.getOrPut(n) { try { assets.open(n).use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } } } }
     /** the same once-a-day +1 diamond as sharing a bouquet */
