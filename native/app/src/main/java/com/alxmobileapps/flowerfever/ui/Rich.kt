@@ -37,7 +37,7 @@ class RichBox(val src: String, var rf: Css.Font, var bf: Css.Font, var col: Stri
     private fun lineW(l: List<Word>) = l.sumOf { it.w.toDouble() }.toFloat() + Css.measure(" ", rf) * max(0, l.size - 1)
     override fun measure(availW: Float): Pair<Float, Float> {
         if (!visible) return 0f to 0f
-        val outer = (width ?: availW).coerceIn(minW, maxW); val inner = max(0f, outer - pad[1] - pad[3])
+        val outer = max(minW, min(maxW, width ?: availW)); val inner = max(0f, outer - pad[1] - pad[3])
         lines = wrap(inner); val cw = if (width != null) inner else min(inner, lines.maxOf { lineW(it) })
         return (width ?: (cw + pad[1] + pad[3])) to max(minH, height ?: (lines.size * lh + pad[0] + pad[2]))
     }

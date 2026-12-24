@@ -46,6 +46,6 @@ class Tutorial(val g: GardenScreen) {
         Css.text(ctx, "👆", ring.centerX() - 8f, ring.bottom - 12f, 52f, Css.Font("system", 44f, 400), "#000", "left", "0 3px 4px rgba(0,0,0,.35)")
         if (msg.isNotEmpty()) { val tb = RichBox(msg, Css.Font(Css.BALOO, 20f, 800), Css.Font(Css.BALOO, 20f, 800), "#5a2e44", lh = 25f).also { it.p(12f, 18f, 12f, 18f); it.bg = "#fff"; it.radius = 18f; it.shadow = "0 8px 22px rgba(0,0,0,.3)" }
             val (w, h) = tb.measure(g.W * .88f); val above = ring.top > g.H * .45f; val y = if (above) ring.top - 70f - h else ring.bottom + 64f
-            tb.place((g.W - w) / 2, y.coerceIn(8f, g.H - h - 8f), w, h); tb.draw(ctx, t) }
+            tb.place((g.W - w) / 2, max(8f, min(g.H - h - 8f, y)), w, h); tb.draw(ctx, t) }
     }
 }

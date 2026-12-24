@@ -54,7 +54,7 @@ class GameScreen(val art: Art, val scene: BoardScene, private val bitmaps: (Stri
         if (img == null) return
         // background-size: cover; background-position: center (of the game area), stretched to also fill under the bars
         val s = max(max(W / img.width, H / img.height), fullH / img.height); val w = img.width * s; val h = img.height * s
-        val y0 = ((H - h) / 2).coerceIn(H + extBottom - h, top)
+        val y0 = min(top, max(H + extBottom - h, (H - h) / 2))
         ctx.drawImage(img, (W - w) / 2, y0, w, h)
     }
 

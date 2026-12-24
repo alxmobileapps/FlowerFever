@@ -58,7 +58,7 @@ open class Box(init: Box.() -> Unit = {}) {
     /** the size this box wants inside [availW] (content-box sizes come from children / text) */
     open fun measure(availW: Float): Pair<Float, Float> {
         if (!visible) return 0f to 0f
-        val outerAvail = (width ?: availW).coerceIn(minW, maxW)
+        val outerAvail = max(minW, min(maxW, width ?: availW))
         val innerAvail = max(0f, outerAvail - pad[1] - pad[3])
         var cw: Float; var ch: Float
         val t = text
@@ -77,7 +77,7 @@ open class Box(init: Box.() -> Unit = {}) {
                 cw = 0f; ch = 0f; flow.forEachIndexed { i, k -> val (_, h) = k.measure(ws[i]); cw += ws[i] + k.margin[1] + k.margin[3] + (if (i > 0) gap else 0f); ch = max(ch, h + k.margin[0] + k.margin[2]) } }
             else { cw = 0f; ch = 0f; flow.forEachIndexed { i, k -> val (w, h) = k.measure(innerAvail - k.margin[1] - k.margin[3]); cw = max(cw, w + k.margin[1] + k.margin[3]); ch += h + k.margin[0] + k.margin[2] + (if (i > 0) gap else 0f) - (if (collapse && i > 0) min(flow[i - 1].margin[2], k.margin[0]) else 0f) } }
         }
-        val w = (width ?: (cw + pad[1] + pad[3])).coerceIn(minW, maxW)
+        val w = max(minW, min(maxW, width ?: (cw + pad[1] + pad[3])))
         var h = max(minH, height ?: (ch + pad[0] + pad[2]))
         maxH?.let { h = min(h, it) }
         return w to h
