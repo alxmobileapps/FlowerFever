@@ -1,0 +1,33 @@
+name: Native phone test (emulator)
+on:
+  workflow_dispatch:
+  push:
+    branches: [native]
+    paths: ['native/e2e/**', '.github/workflows/native-e2e.yml']
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the latest test APK
+        run: curl -sL -o /tmp/apk.apk https://github.com/${{ github.repository }}/raw/native-apk/flower-fever-native-dev.apk && ls -l /tmp/apk.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Run on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          script: bash native/e2e/run.sh
+      - name: Publish results to the native-e2e branch
+        if: always()
+        run: |
+          cd /tmp/e2e && git init -q -b native-e2e && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "e2e ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" native-e2e
