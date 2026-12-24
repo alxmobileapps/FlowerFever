@@ -332,7 +332,8 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
         if (lifeHeld) { save.addLives(1); lifeHeld = false }
         host.track("level_win", mapOf("level" to levelIdx + 1, "stars" to st, "moves_left" to game.moves, "attempts" to (save.s.optJSONObject("fails")?.optInt(levelIdx.toString()) ?: 0) + 1, "challenge" to challenge))
         val wasCh = challenge; var chGain = 0
-        if (!wasCh) social?.topSubmit(levelIdx, game.score.toLong())
+        var myRank = 0; var rankT0 = 0L
+        if (!wasCh) social?.topSubmit(levelIdx, game.score.toLong()) { r -> myRank = r; rankT0 = T(); v.sound?.sfx("star", 2); v.invalidate() }
         if (challenge) { challenge = false; val wk = save.weekKey(); if (save.s.optString("weekly") != wk) { save.s.put("weekly", wk); save.addGems(10); chGain = 10 } }
         val firstWin = !wasCh && save.stars(levelIdx) <= 0
         if (!wasCh) save.setStars(levelIdx, max(save.stars(levelIdx), st))
@@ -365,6 +366,8 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
         fun render() {
             val shownAt = T(); val first = !again; again = true
             v.show(Cards.card {
+                // a rosette in the top-left corner when this score made the level's Top 3 (gold 1st, silver 2nd, bronze 3rd)
+                add(Box { width = 78f; height = 98f; absAt(l = -20f, t = -30f); paintExtra = { ctx, r, _ -> if (myRank in 1..3) Cards.rosette(ctx, r, myRank, T() - rankT0) } })
                 add(Box {
                     add(Cards.ribbon("In full bloom!", top = -40f))
                     add(Cards.winStars(st, shownAt, !first) { i -> v.sound?.sfx("star", i) })

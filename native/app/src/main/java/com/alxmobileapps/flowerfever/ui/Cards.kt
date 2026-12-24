@@ -112,4 +112,29 @@ object Cards {
         fun m(x: Int, y: Int): Int = (x + (y - x) * k).roundToInt()
         return "rgb(" + m((ca shr 16) and 255, (cb shr 16) and 255) + "," + m((ca shr 8) and 255, (cb shr 8) and 255) + "," + m(ca and 255, cb and 255) + ")"
     }
+    /** the Top 3 award rosette: rank 1 gold, 2 silver, 3 bronze, with "1st"/"2nd"/"3rd" on it; pops in over [age] ms */
+    fun rosette(ctx: Ctx, r: android.graphics.RectF, rank: Int, age: Long) {
+        val (hi, mid, lo, ink) = when (rank) { 1 -> listOf("#fff3a8", "#ffc928", "#b77e00", "#7a4a00"); 2 -> listOf("#ffffff", "#d3d9e2", "#7f8a9a", "#3f4856"); else -> listOf("#ffd9b0", "#d9894a", "#8a4a1c", "#5a2c0c") }
+        val k = (age / 450f).coerceIn(0f, 1f); val s = if (k < .7f) 1.25f * (k / .7f) else 1.25f - .25f * ((k - .7f) / .3f)
+        if (s <= .01f) return
+        val cx = r.centerX(); val cy = r.top + 38f
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.toRadians(-12.0).toFloat()); ctx.scale(s, s)
+        // two tails with a V cut
+        for (side in listOf(-1f, 1f)) {
+            ctx.fillStyle = if (side < 0) mid else lo; ctx.beginPath()
+            ctx.moveTo(side * 6f, 0f); ctx.lineTo(side * 24f, 50f); ctx.lineTo(side * 16f, 44f); ctx.lineTo(side * 8f, 54f); ctx.lineTo(side * -6f, 4f); ctx.closePath(); ctx.fill()
+        }
+        // pleated edge
+        ctx.save(); ctx.shadowColor = "rgba(0,0,0,.3)"; ctx.shadowBlur = 6f; ctx.shadowOffsetY = 3f
+        ctx.fillStyle = lo; ctx.beginPath()
+        for (j in 0 until 32) { val a = Math.toRadians(j * 360.0 / 32); val rr = if (j % 2 == 0) 34f else 29f; val x = (rr * kotlin.math.cos(a)).toFloat(); val y = (rr * kotlin.math.sin(a)).toFloat(); if (j == 0) ctx.moveTo(x, y) else ctx.lineTo(x, y) }
+        ctx.closePath(); ctx.fill(); ctx.restore()
+        // medal face
+        ctx.fillStyle = ctx.rg2(-8f, -10f, 0f, 0f, 28f, 0 to hi, .55 to mid, 1 to lo); ctx.circle(0f, 0f, 27f); ctx.fill()
+        ctx.strokeStyle = hi; ctx.lineWidth = 2f; ctx.circle(0f, 0f, 22f); ctx.stroke()
+        val label = when (rank) { 1 -> "1st"; 2 -> "2nd"; else -> "3rd" }
+        Css.text(ctx, label, 0f, -14f, 24f, Css.Font(Css.BALOO, 20f, 900), ink, "center", "rgba(255,255,255,.7) 0px 1px 0px")
+        Css.text(ctx, "TOP 3", 0f, 6f, 12f, Css.Font(Css.BALOO, 9f, 900), ink, "center")
+        ctx.restore()
+    }
 }

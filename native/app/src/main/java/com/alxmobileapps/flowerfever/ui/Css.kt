@@ -141,7 +141,10 @@ object Css {
     private fun clipOut(ctx: Ctx, p: Path) { if (Build.VERSION.SDK_INT >= 26) ctx.canvas.clipOutPath(p) else @Suppress("DEPRECATION") ctx.canvas.clipPath(p, Region.Op.DIFFERENCE) }
     /** draws a shape (painted in a w x h area from 0,0) blurred like Chrome (sigma = 0.289 * blur + 0.5), at screen resolution, cached */
     fun drawBlurred(ctx: Ctx, key: String, x: Float, y: Float, w: Float, h: Float, blur: Float, paint: (Canvas, Float, Float) -> Unit) {
-        val k0 = scaleOf(ctx); val sigma0 = (.288675f * blur + .5f) * k0
+        // the scale is rounded to steps of about 19%, so a shadow on something that grows or shrinks (a pop-in, the map close-up)
+        // is blurred a few times in all instead of on every frame
+        val kRaw = scaleOf(ctx); val k0 = if (kRaw > 0f) 2f.pow((ln(kRaw) / ln(2f) * 4f).roundToInt() / 4f) else kRaw
+        val sigma0 = (.288675f * blur + .5f) * k0
         // a wide blur looks the same worked out on a smaller picture and stretched back up, and is many times faster
         val ds = if (sigma0 > 6f) 6f / sigma0 else 1f; val k = k0 * ds; val sigma = sigma0 * ds; val m = ceil(sigma * 3).toInt() + 2
         val (bmp, o) = bmpCache.getOrPut("$key|$w|$h|$k0") {

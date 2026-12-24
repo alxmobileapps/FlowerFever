@@ -271,11 +271,15 @@ class Social(val save: Save, val levelsCount: Int) {
         if (out.none { it.p == me }) return null
         return JSONArray().also { a -> out.forEach { a.put(JSONObject().put("p", it.p).put("n", it.n).put("s", it.sc)) } }
     }
-    fun topSubmit(i: Int, score: Long) { scope.launch {
+    /** [onRank]: where this score stands in the level's Top 3 (1, 2 or 3), called only when it made it */
+    fun topSubmit(i: Int, score: Long, onRank: ((Int) -> Unit)? = null) { scope.launch {
         if (pid.isEmpty() || s.optBoolean("hideMe") || score <= 0 || score > TOP_MAX) return@launch
         val ch = i / 25; val k = "a${i % 25}"; val c = topCache.optJSONObject(ch.toString())
         if (c != null && System.currentTimeMillis() - c.optLong("t") < TOP_MS) { val l = topClean(c.getJSONObject("d").opt(k)); if (l.size >= 3 && l[2].sc >= score && l.none { it.p == pid }) return@launch }
-        try { val d = topChapter(ch, true); val out = topMerge(d.opt(k), score) ?: return@launch; Fb.merge("lvtop/c$ch", JSONObject().put(k, out)); d.put(k, out); topKeep() } catch (_: Exception) {}
+        fun rank(a: Any?) { val l = topClean(a); val r = l.count { it.p != pid && it.sc > score } + 1; if (r <= 3 && l.any { it.p == pid && it.sc >= score }) onRank?.invoke(r) }
+        try { val d = topChapter(ch, true); val out = topMerge(d.opt(k), score)
+            if (out == null) { rank(d.opt(k)); return@launch }
+            Fb.merge("lvtop/c$ch", JSONObject().put(k, out)); d.put(k, out); topKeep(); rank(out) } catch (_: Exception) {}
     } }
     /** once: the best scores already on this phone */
     fun topBackfill() { scope.launch {
