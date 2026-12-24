@@ -40,20 +40,23 @@ class MapScreen(val save: Save, val levelsCount: Int, val sprites: Map<String, B
         // header ~ 58.7 + padding 8; legend ~ 33
         scene.set(10f, 8f + 58.7f, W - 10f, H - 8f - 36f)
         pageH = scene.height() * MAP_K
-        maxScroll = max(0f, (top + 1) * pageH - scene.height())   // the map ends with the first page (no strip under Level 1)
+        maxScroll = max(0f, (top + 1) * pageH + FOOT - scene.height())
         val want = focus ?: if (page0 != null) (if (page0 == cur / 25) cur else page0 * 25 + 12) else cur
         scrollTo(min(want, cur))
     }
     private fun pageTop(pg: Int) = (top - pg) * pageH            // content y of a page (top page first)
-    private fun nodeAt(i: Int): Pair<Float, Float> { val pg = i / 25; val (nodes, _) = MapArt.mapPoints(pg); val p = nodes[i % 25]; return (p[0] / 100f * scene.width()) to (pageTop(pg) + p[1] / 100f * pageH) }
+    /** the first page is drawn 104 dp taller: room under Level 1 for the Play button, filled with the garden itself (no plain strip) */
+    private val FOOT = 104f
+    private fun ph(pg: Int) = if (pg == 0) pageH + FOOT else pageH
+    private fun nodeAt(i: Int): Pair<Float, Float> { val pg = i / 25; val (nodes, _) = MapArt.mapPoints(pg); val p = nodes[i % 25]; return (p[0] / 100f * scene.width()) to (pageTop(pg) + p[1] / 100f * ph(pg)) }
     fun scrollTo(i: Int) { val (_, y) = nodeAt(i); scroll = (y - scene.height() * .55f).coerceIn(0f, maxScroll) }
     private fun pic(pg: Int): Bitmap? {
         pics[pg]?.let { return it }
         val pad = if (pg < top) SEAM else 0f
-        val bw = (scene.width() * density).roundToInt(); val bh = ((pageH + pad) * density).roundToInt()
+        val bw = (scene.width() * density).roundToInt(); val bh = ((ph(pg) + pad) * density).roundToInt()
         if (bw <= 0 || bh <= 0) return null
         val b = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888); val g = Ctx(Canvas(b)); g.setTransform(density, 0f, 0f, density, 0f, pad * density)
-        MapArt.drawMapScene(g, scene.width(), pageH, pg, pad, sprites)
+        MapArt.drawMapScene(g, scene.width(), ph(pg), pg, pad, sprites)
         if (pad > 0) {   // mask: the extra strip fades in from transparent over 56px
             val c = Canvas(b); val p = android.graphics.Paint(); p.shader = android.graphics.LinearGradient(0f, 0f, 0f, pad * density, 0, 0xFF000000.toInt(), android.graphics.Shader.TileMode.CLAMP)
             p.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN); c.drawRect(0f, 0f, bw.toFloat(), pad * density, p)
@@ -74,8 +77,8 @@ class MapScreen(val save: Save, val levelsCount: Int, val sprites: Map<String, B
         ctx.translate(scene.left, scene.top - scroll)
         // the top page first, then down to page 0: each page's 56 dp fade strip is painted over the page above it (like the page order of the current game)
         val visTop = scroll - pageH; val visBot = scroll + scene.height() + pageH
-        for (pg in top downTo 0) { val y = pageTop(pg); if (y + pageH < visTop || y > visBot) { pics.remove(pg)?.recycle(); continue }
-            val pad = if (pg < top) SEAM else 0f; pic(pg)?.let { ctx.drawImage(it, 0, y - pad, scene.width(), pageH + pad) } }
+        for (pg in top downTo 0) { val y = pageTop(pg); if (y + ph(pg) < visTop || y > visBot) { pics.remove(pg)?.recycle(); continue }
+            val pad = if (pg < top) SEAM else 0f; pic(pg)?.let { ctx.drawImage(it, 0, y - pad, scene.width(), ph(pg) + pad) } }
         // garden gates and level buttons
         for (pg in 0..top) { val y = pageTop(pg); if (y + pageH < scroll - 60 || y > scroll + scene.height() + 60) continue
             if (pg % 2 == 0 && pg > 0) drawGate(ctx, scene.width() / 2, y + pageH + 17f - 17f, gardens.getJSONArray(pg / 2).getString(0))
