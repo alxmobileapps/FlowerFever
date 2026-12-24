@@ -200,18 +200,19 @@ class MainActivity : Activity() {
     }
     private var field: EditText? = null
     /** a real text box (for typing) laid over the drawn screen; [r] is in css px of the screen area */
-    fun showField(r: android.graphics.RectF, text: String, max: Int, hint: String, onChange: (String) -> Unit, style: String = "msg", onEnter: (() -> Unit)? = null) {
+    fun showField(r0: android.graphics.RectF, text: String, max: Int, hint: String, onChange: (String) -> Unit, style: String = "msg", onEnter: (() -> Unit)? = null) {
         hideField(); val d = resources.displayMetrics.density; val Cs = com.alxmobileapps.flowerfever.ui.Css
+        val ov = view.overlay; val inCard = ov.open && ov.owns(r0); val r = if (inCard) ov.mapRect(r0) else r0; val fs = if (inCard) ov.fit else 1f
         val e = EditText(this).apply {
             background = null; setPadding((12 * d).toInt(), (if (style == "msg") 10 else 4) * d.toInt(), (12 * d).toInt(), (if (style == "msg") 10 else 4) * d.toInt())
             setTextColor(if (style == "msg") 0xFF5A2E44.toInt() else 0xFF7A3A55.toInt()); setHintTextColor(0x667A3A55)
             setText(text); setSelection(text.length); this.hint = hint
             when (style) {
-                "code" -> { typeface = Cs.face("mono", 800); textSize = 22f; letterSpacing = .2f; gravity = android.view.Gravity.CENTER; isSingleLine = true
+                "code" -> { typeface = Cs.face("mono", 800); textSize = 22f * fs; letterSpacing = .2f; gravity = android.view.Gravity.CENTER; isSingleLine = true
                     filters = arrayOf(android.text.InputFilter.LengthFilter(max), android.text.InputFilter.AllCaps()); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS }
-                "name" -> { typeface = Cs.face(Cs.BALOO, 800); textSize = 22f; gravity = android.view.Gravity.CENTER; isSingleLine = true
+                "name" -> { typeface = Cs.face(Cs.BALOO, 800); textSize = 22f * fs; gravity = android.view.Gravity.CENTER; isSingleLine = true
                     filters = arrayOf(android.text.InputFilter.LengthFilter(max)); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_VARIATION_PERSON_NAME }
-                else -> { typeface = Cs.face(Cs.NUNITO, 700); textSize = 18f; filters = arrayOf(android.text.InputFilter.LengthFilter(max)); maxLines = 2; setLineSpacing(0f, 1.35f)
+                else -> { typeface = Cs.face(Cs.NUNITO, 700); textSize = 18f * fs; filters = arrayOf(android.text.InputFilter.LengthFilter(max)); maxLines = 2; setLineSpacing(0f, 1.35f)
                     inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES }
             }
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
@@ -221,7 +222,7 @@ class MainActivity : Activity() {
         }
         val lp = android.widget.FrameLayout.LayoutParams((r.width() * d).toInt(), (r.height() * d).toInt()); lp.leftMargin = (r.left * d).toInt(); lp.topMargin = (r.top * d).toInt() + view.insetTop
         frame.addView(e, lp); field = e
-        com.alxmobileapps.flowerfever.ui.Box.watch = r; com.alxmobileapps.flowerfever.ui.Box.watchSeen = android.os.SystemClock.uptimeMillis(); view.postDelayed(fieldTick, 500)
+        com.alxmobileapps.flowerfever.ui.Box.watch = r0; com.alxmobileapps.flowerfever.ui.Box.watchSeen = android.os.SystemClock.uptimeMillis(); view.postDelayed(fieldTick, 500)
         e.postDelayed({ e.requestFocus(); (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(e, 0) }, 300)
     }
     private val fieldTick: Runnable = object : Runnable { override fun run() {

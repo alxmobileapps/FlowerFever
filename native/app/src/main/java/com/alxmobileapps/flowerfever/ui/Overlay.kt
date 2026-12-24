@@ -26,12 +26,22 @@ class Overlay {
     fun place() {
         val c = card ?: return
         val cw = min(c.maxW, W - 32f); c.width = cw; val (_, h) = c.measure(cw)
-        c.place((W - cw) / 2, max(30f, (H - h) / 2), cw, h)
-        maxScroll = max(0f, h + 30f + 70f - H); scroll = scroll.coerceIn(0f, maxScroll)   // room for the card's bottom edge and shadow
+        // every card sits in the middle; a tall one is shrunk to fit the screen (down to 75%), and only scrolls if it still does not fit
+        val avail = H - 30f - 24f; fit = if (h <= avail) 1f else max(.75f, avail / h); val vh = h * fit
+        val cy = if (vh <= avail) 30f + avail / 2 else 30f + vh / 2
+        c.place((W - cw) / 2, cy - h / 2, cw, h)
+        maxScroll = max(0f, (vh + 30f + 70f - H) / fit); scroll = scroll.coerceIn(0f, maxScroll)   // room for the card's bottom edge and shadow
     }
+    /** how much a tall card is shrunk to fit (1 = full size) */
+    var fit = 1f; private set
+    /** where a point of the card is on the screen (for a text field laid over it) */
+    fun mapRect(r: android.graphics.RectF): android.graphics.RectF { val c = card ?: return r; if (fit == 1f && scroll == 0f) return r
+        val cx = c.frame.centerX(); val cy = c.frame.centerY()
+        return android.graphics.RectF(cx + (r.left - cx) * fit, cy + (r.top - scroll - cy) * fit, cx + (r.right - cx) * fit, cy + (r.bottom - scroll - cy) * fit) }
+    fun owns(r: android.graphics.RectF) = card?.frame?.contains(r.centerX(), r.centerY()) == true
     /** a card taller than the screen scrolls (the page scroll of the current game) */
     var scroll = 0f; private var maxScroll = 0f
-    fun drag(dy: Float) { scroll = (scroll - dy).coerceIn(0f, maxScroll) }
+    fun drag(dy: Float) { scroll = (scroll - dy / fit).coerceIn(0f, maxScroll) }
     fun draw(ctx: Ctx, t: Long) {
         val c = card ?: return
         backdrop?.let { ctx.drawImage(it, 0, 0, W, H) }
@@ -39,7 +49,7 @@ class Overlay {
         if (t0 == 0L) { ctx.save(); ctx.globalAlpha = 0f; c.draw(ctx, t); ctx.restore(); t0 = t }   // first frame: prepare the card's pictures, then the pop-in starts from here
         val k = max(0f, min(1f, (t - t0) / 400f)); val e = ease(k)
         ctx.save(); ctx.globalAlpha = e
-        val s = .6f + .4f * e; val cx = c.frame.centerX(); val cy = c.frame.centerY(); ctx.translate(cx, cy); ctx.scale(s, s); ctx.translate(-cx, -cy)
+        val s = (.6f + .4f * e) * fit; val cx = c.frame.centerX(); val cy = c.frame.centerY(); ctx.translate(cx, cy); ctx.scale(s, s); ctx.translate(-cx, -cy)
         ctx.translate(0f, -scroll); c.draw(ctx, t); ctx.restore()
         top?.let { tc -> val q = min(1f, (t - topT0) / 350f); ctx.save(); ctx.globalAlpha = q; ctx.fillStyle = "rgba(60,20,40,.45)"; ctx.fillRect(0, 0, W, H); ctx.restore()
             val k = min(1f, (t - topT0) / 450f); var u = k; var lo = 0f; var hi = 1f; repeat(20) { val bx = 3 * (1 - u) * (1 - u) * u * .3f + 3 * (1 - u) * u * u * .5f + u * u * u; if (bx < k) lo = u else hi = u; u = (lo + hi) / 2 }
@@ -48,7 +58,8 @@ class Overlay {
     }
     /** CSS "ease" */
     private fun ease(x: Float): Float { var lo = 0f; var hi = 1f; var u = x; repeat(20) { val bx = 3 * (1 - u) * (1 - u) * u * .25f + 3 * (1 - u) * u * u * .25f + u * u * u; if (bx < x) lo = u else hi = u; u = (lo + hi) / 2 }; return 3 * (1 - u) * (1 - u) * u * .1f + 3 * (1 - u) * u * u * 1f + u * u * u }
-    fun tap(x: Float, y: Float): Boolean { top?.let { it.hit(x, y)?.onTap?.invoke(); return true }; val c = card ?: return false; c.hit(x, y + scroll)?.onTap?.invoke(); return true }
+    fun tap(x: Float, y: Float): Boolean { top?.let { it.hit(x, y)?.onTap?.invoke(); return true }; val c = card ?: return false
+        val cx = c.frame.centerX(); val cy = c.frame.centerY(); c.hit(cx + (x - cx) / fit, cy + (y - cy) / fit + scroll)?.onTap?.invoke(); return true }
 
     companion object {
         /** blurs a picture of the screen: CSS blur(4px) is a Gaussian with sigma = 4 css px */
