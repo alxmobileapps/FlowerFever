@@ -19,6 +19,7 @@ jobs:
       - uses: actions/cache@v4
         with: { path: ~/.m2/repository/org/robolectric, key: robolectric-android-all-34 }
       - name: Build debug APK (test copy, installs beside the real app)
+        env: { VERSION_CODE: "${{ github.run_number }}" }   # each test build has its own number (Settings shows it)
         run: |
           gradle -p native :app:assembleDebug --no-daemon
           # Robolectric downloads Android from Maven Central, which sometimes says "too many requests": try again

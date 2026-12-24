@@ -56,6 +56,7 @@ class Menus(val show: (Box) -> Unit, val hide: () -> Unit, val save: Save, val s
                 add(Cards.btn("Privacy policy", "alt") { privacy?.invoke() })
                 add(Cards.btn("Credits", "alt") { credits { settings(back) } })
                 if (com.alxmobileapps.flowerfever.BuildConfig.DEBUG) add(Cards.btn("🌙 Test: Level 1000 transition", "alt") { hide(); testNight?.invoke() })   // test copy only
+                if (com.alxmobileapps.flowerfever.BuildConfig.DEBUG) add(Box { text = "Test build ${com.alxmobileapps.flowerfever.BuildConfig.VERSION_NAME}"; font = Css.Font(Css.NUNITO, 12f, 700); color = "#a07a8c"; lineH = 16f; textAlign = "center"; m(6f, 0f, 0f, 0f) })
             })
         })
     }
