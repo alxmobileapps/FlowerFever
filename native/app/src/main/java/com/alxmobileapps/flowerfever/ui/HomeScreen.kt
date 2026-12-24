@@ -272,7 +272,7 @@ class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String)
             spawnAcc += dt; if (spawnAcc > .7f) { spawnAcc = 0f; spawn(x0) }
             ctx.save(); ctx.translate(r.left, r.top)
             if (nx - x0 < W) for (st in stars) { val x = st[0] * W; if (x0 + x < nx) continue; ctx.save(); ctx.globalAlpha = .35f + .65f * abs(sin(t * 1.4f + st[2])); ctx.fillStyle = "#fffbe0"; ctx.beginPath(); ctx.arc(x, st[1], st[3], 0, 6.3f); ctx.fill(); ctx.restore() }
-            for (c in clouds) { if (c[0] - x0 * .5f + x0 > nx - 30) continue c[0] += c[3] * dt; var x = c[0] - x0 * .5f; if (x > W + 60) { c[0] -= W + 120 }; x = c[0] - x0 * .5f
+            for (c in clouds) { if (c[0] - x0 * .5f + x0 > nx - 30) continue; c[0] += c[3] * dt; var x = c[0] - x0 * .5f; if (x > W + 60) { c[0] -= W + 120 }; x = c[0] - x0 * .5f
                 ctx.fillStyle = "rgba(255,255,255,.55)"; for ((dx, dy, rr) in listOf(Triple(0f, 0f, 13f), Triple(14f, -6f, 12f), Triple(27f, 0f, 11f), Triple(12f, 5f, 12f), Triple(-12f, 3f, 9f))) { ctx.beginPath(); ctx.arc(x + dx * c[2], c[1] + dy * c[2], rr * c[2], 0, 6.3f); ctx.fill() } }
             val it = items.iterator()
             while (it.hasNext()) { val i = it.next(); i.life += dt; if (i.life > i.max) { it.remove(); continue }
