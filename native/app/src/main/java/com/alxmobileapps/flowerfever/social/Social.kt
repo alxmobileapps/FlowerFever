@@ -170,6 +170,27 @@ class Social(val save: Save, val levelsCount: Int) {
         try { Fb.set("reports/${pid}_$p", JSONObject().put("pid", p).put("name", name.take(16)).put("by", pid).put("why", "blocked").put("at", System.currentTimeMillis())) } catch (_: Exception) {}
     }
 
+    // ---------- other players (PLAYERS_PATCH): the most recent players and friends, kept 10 minutes ----------
+    private val PL_MS = 600000L
+    private fun cacheGet(k: String): JSONArray? = try { val o = JSONObject(save.getKv(k) ?: return null); if (System.currentTimeMillis() - o.optLong("t") < PL_MS) o.optJSONArray("list") else null } catch (e: Exception) { null }
+    private fun cachePut(k: String, a: JSONArray) = save.setKv(k, JSONObject().put("t", System.currentTimeMillis()).put("list", a).toString())
+    suspend fun playersNow(force: Boolean = false): JSONArray {
+        if (!force) cacheGet("ff.plc")?.let { return it }
+        val out = JSONArray()
+        try { for ((id, d) in Fb.recent(30)) { d.put("p", id); if (id != pid && !d.optBoolean("hide") && d.optLong("at") > 0 && d.optString("name").isNotEmpty() && System.currentTimeMillis() - d.optLong("at") < 86400000L) out.put(d) } } catch (e: Exception) { return cacheGet("ff.plc") ?: out }
+        cachePut("ff.plc", out); return out
+    }
+    suspend fun friendsNow(): JSONArray {
+        cacheGet("ff.frc")?.let { return it }
+        val out = JSONArray(); val fr = friends()
+        for (i in 0 until minOf(20, fr.length())) { val x = fr.optJSONObject(i) ?: continue
+            try { val d = Fb.get("profiles/" + x.optString("p")) ?: continue
+                x.put("n", d.optString("name", x.optString("n")).take(16)); x.put("lv", d.opt("lv")); x.put("glv", d.opt("glv")); x.put("av", d.opt("av")); x.put("at", d.opt("at"))
+                d.put("p", x.optString("p")); d.put("friend", 1); out.put(d) } catch (_: Exception) {} }
+        cachePut("ff.frc", out); return out
+    }
+    fun dropFriendsCache() = save.setKv("ff.frc", null)
+
     // ---------- level Top 3 ----------
     class Top(val p: String, val n: String, val sc: Long)
     private val topCache: JSONObject by lazy { try { JSONObject(save.getKv("ff.top") ?: "{}") } catch (e: Exception) { JSONObject() } }

@@ -16,6 +16,15 @@ import kotlin.math.*
 class MapScreen(val save: Save, val levelsCount: Int, val sprites: Map<String, Bitmap>, private val gardens: JSONArray, private val density: Float) {
     var onPick: ((Int) -> Unit)? = null; var onClose: (() -> Unit)? = null
     var sound: Sound? = null
+    /** friends and players near your level, with a badge at their level (mapPlayers) */
+    class Player(val p: String, val name: String, val lv: Int, val glv: Int, val at: Long, val friend: Boolean)
+    var players: List<Player> = emptyList(); set(v) { field = v; badges = null }
+    var isFriend: (String) -> Boolean = { false }
+    var onVisitPlayer: ((Player) -> Unit)? = null; var onAddPlayer: ((Player) -> Unit)? = null; var onReportPlayer: ((Player) -> Unit)? = null; var onBlockPlayer: ((Player) -> Unit)? = null
+    private class Badge(val pl: Player, val i: Int, val k: Int, val ahead: Boolean)
+    private var badges: List<Badge>? = null
+    private val badgeR = ArrayList<Pair<RectF, Player>>()
+    private var card: Box? = null; private var cardT0 = 0L
     var W = 393f; var H = 851f
     private val scene = RectF(); private var pageH = 0f; private var top = 0; private var cur = 0
     var scroll = 0f; private var maxScroll = 0f; private var vel = 0f
@@ -73,6 +82,7 @@ class MapScreen(val save: Save, val levelsCount: Int, val sprites: Map<String, B
             if (pg % 2 == 0 && pg > 0) drawGate(ctx, scene.width() / 2, y + pageH + 17f - 17f, gardens.getJSONArray(pg / 2).getString(0))
             for (j in 0 until 25) { val i = pg * 25 + j; if (i >= levelsCount) break; if (i != cur) drawNode(ctx, i, t) } }
         if (cur / 25 <= top) drawNode(ctx, cur, t)
+        drawBadges(ctx, t)
         win?.let { drawHop(ctx, it, t) }
         ctx.restore()
         win?.let { drawZoom(ctx, it, t) }
@@ -83,6 +93,49 @@ class MapScreen(val save: Save, val levelsCount: Int, val sprites: Map<String, B
             Css.box(ctx, jump.left, jump.top, w, h, 999f, "linear-gradient(#ff7fb4,#e8467e)", "0 4px 10px rgba(0,0,0,.22)"); Css.text(ctx, label, jump.centerX(), jump.top, h, f, "#fff", "center") } else jump.setEmpty()
         drawLegend(ctx)
         win?.let { drawWinBar(ctx, it, t) }
+        card?.let { c -> ctx.fillStyle = "rgba(40,20,30,.45)"; ctx.fillRect(scene.left, scene.top, scene.width(), scene.height()); c.draw(ctx, t) }
+    }
+    private val SIL = listOf(Css.Shape("M7.7 8.6a4.3 4.3 0 1 0 8.6 0a4.3 4.3 0 1 0 -8.6 0z", fill = "#8b8b8b"), Css.Shape("M3.6 22c.3-5 3.9-8 8.4-8s8.1 3 8.4 8z", fill = "#8b8b8b"))
+    private fun layoutBadges(): List<Badge> {
+        val shownHi = min(levelsCount - 1, (top + 1) * 25 - 1); val per = HashMap<Int, Int>(); val out = ArrayList<Badge>()
+        for (pl in players) { var i = (pl.lv - 1).coerceIn(0, levelsCount - 1); var ahead = false
+            if (i > shownHi) { i = shownHi; ahead = true }
+            val k = (per[i] ?: 0) + 1; per[i] = k; if (k > 3) continue; out.add(Badge(pl, i, k - 1, ahead)) }
+        return out
+    }
+    private fun drawBadges(ctx: Ctx, t: Long) {
+        if (players.isEmpty()) { badgeR.clear(); return }
+        val bs = badges ?: layoutBadges().also { badges = it }; badgeR.clear()
+        for (b in bs) { val (x, y0) = nodeAt(b.i); val y = y0 - NODE_SIZE * .06f; val pg = b.i / 25; val topPct = MapArt.mapPoints(pg).first[b.i % 25][1]
+            val dn = topPct < 12 || b.i == cur; val cx = x - 20f + b.k * 20f; val cy = y + (if (b.i == cur) 62f else if (dn) 50f else -46f)
+            if (cy - scroll < -30 || cy - scroll > scene.height() + 30) continue
+            val fr = b.pl.friend || isFriend(b.pl.p)
+            Css.box(ctx, cx - 13f, cy - 13f, 26f, 26f, 13f, if (fr) "radial-gradient(circle at 35% 30%,#fff,#ffd3e4 65%,#ff9cc1)" else "radial-gradient(circle at 35% 30%,#f1ebff,#b8a3ee 60%,#8a6cd8)", "0 2px 6px rgba(0,0,0,.35)", 2f, if (fr) "#ff5c9a" else "#fff")
+            ctx.save(); Css.roundRect(ctx, cx - 11f, cy - 11f, 22f, 22f, 11f); ctx.clip(); Css.icon(ctx, SIL, cx - 10.1f, cy - 11f + 22f * .14f, 20.2f, 20.2f, 24f, 24f); ctx.restore()
+            if (System.currentTimeMillis() - b.pl.at < 600000) Css.box(ctx, cx + 13f + 2f - 9f, cy + 13f + 2f - 9f, 9f, 9f, 4.5f, "#2ecc5f", null, 2f, "#fff")
+            if (b.ahead) { val f = Css.Font(Css.NUNITO, 11f, 700); val txt = "↑${b.pl.lv}"; val w = Css.measure(txt, f) + 10f; Css.box(ctx, cx - w / 2, cy + 15f, w, 16f, 9f, "#fff", "0 1px 3px rgba(0,0,0,.25)"); Css.text(ctx, txt, cx, cy + 15f, 16f, f, "#6b2147", "center") }
+            badgeR.add(RectF(cx - 15f + scene.left, cy - 15f + scene.top - scroll, cx + 15f + scene.left, cy + 15f + scene.top - scroll) to b.pl) }
+    }
+    private fun seenTxt(at: Long): String { if (at <= 0) return ""; val m = (System.currentTimeMillis() - at) / 60000.0
+        return if (m < 10) " · 🟢 Playing now" else if (m < 60) " · played ${max(1, Math.round(m).toInt())} min ago" else if (m < 1440) " · played ${Math.round(m / 60)} h ago" else if (m < 2880) " · played yesterday" else "" }
+    private fun playerCard(pl: Player, reported: Boolean = false) {
+        val fr = isFriend(pl.p); val name = if (fr) pl.name else pl.name.trim().split(Regex("\\s+")).firstOrNull() ?: ""
+        val c = Box { maxW = 340f; bg = "#fff8f1"; radius = 24f; p(18f, 18f, 12f, 18f); shadow = "0 10px 30px rgba(0,0,0,.3)"; align = "center"
+            if (reported) { txt("Thank you") { font = Css.Font(Css.BALOO, 22.4f, 800); color = "#6b2147"; lineH = 26f; m(6f, 0f, 2f, 0f) }; txt("We'll look at this player. You won't see them again.") { font = Css.Font(Css.NUNITO, 16f, 900); color = "#7a5566"; lineH = 21f; textAlign = "center"; m(4f, 0f, 10f, 0f) }
+                add(Cards.btn("OK") { card = null }.also { it.self = "stretch" }); return@Box }
+            box { width = 62f; height = 62f; radius = 31f; bg = if (fr) "#e0457b" else "#8a6cd8"; border = 4f; borderColor = "#fff"; shadow = "0 2px 8px rgba(0,0,0,.25)"; text = (name.ifEmpty { "?" }).take(1).uppercase(); font = Css.Font(Css.NUNITO, 30f, 900); color = "#fff"; lineH = 54f; textAlign = "center" }
+            txt(name) { font = Css.Font(Css.BALOO, 22.4f, 800); color = "#6b2147"; lineH = 26f; textAlign = "center"; m(6f, 0f, 2f, 0f) }
+            txt("Level ${pl.lv} · Garden Lv ${max(1, pl.glv)}${seenTxt(pl.at)}") { font = Css.Font(Css.NUNITO, 16f, 900); color = "#7a5566"; lineH = 21f; textAlign = "center"; m(4f, 0f, 10f, 0f) }
+            box { gap = 10f; self = "stretch"
+                add(Cards.btn("🌷 Visit garden") { card = null; onVisitPlayer?.invoke(pl) })
+                if (!fr) add(Cards.btn("➕ Add friend", "alt") { onAddPlayer?.invoke(pl); playerCard(pl) })
+                add(Cards.btn("Close", "alt") { card = null }) }
+            if (!fr) box { row = true; justify = "center"; gap = 4f; m(10f, 0f, 0f, 0f)
+                txt("🚩 Report") { font = Css.Font(Css.NUNITO, 13f, 800); color = "#7a3a55"; lineH = 15.6f; bg = "#fde3ee"; radius = 999f; p(3f, 10f, 3f, 10f); onTap = { onReportPlayer?.invoke(pl); players = players.filter { it.p != pl.p }; playerCard(pl, true) } }
+                txt("·") { font = Css.Font(Css.NUNITO, 14f, 700); color = "#7a5566"; lineH = 20f }
+                txt("🚫 Block") { font = Css.Font(Css.NUNITO, 13f, 800); color = "#7a3a55"; lineH = 15.6f; bg = "#fde3ee"; radius = 999f; p(3f, 10f, 3f, 10f); onTap = { onBlockPlayer?.invoke(pl); players = players.filter { it.p != pl.p }; card = null } } }
+        }
+        val cw = min(340f, scene.width() - 32f); c.width = cw; val (_, h) = c.measure(cw); c.place(scene.centerX() - cw / 2, scene.centerY() - h / 2, cw, h); card = c
     }
     private val jump = RectF(); private val closeR = RectF()
     private fun drawHeader(ctx: Ctx) {
@@ -150,6 +203,8 @@ class MapScreen(val save: Save, val levelsCount: Int, val sprites: Map<String, B
             Css.text(ctx, label, x + 30f, y, 24f, f, "#5a4636"); x += widths[i] + 14f }
     }
     fun tap(px: Float, py: Float) {
+        card?.let { c -> if (!c.frame.contains(px, py)) { if (scene.contains(px, py)) card = null; return }; c.hit(px, py)?.onTap?.invoke(); return }
+        if (win == null) for ((r, pl) in badgeR.reversed()) if (r.contains(px, py)) { playerCard(pl); return }
         win?.let { wa -> if (!wa.ready) { if (skipR.contains(px, py)) wa.finish(); return }
             if (!playR.isEmpty && playR.contains(px, py)) { val nx = wa.won + 1; win = null; onPick?.invoke(nx); return } }
         if (closeR.contains(px, py)) { onClose?.invoke(); return }

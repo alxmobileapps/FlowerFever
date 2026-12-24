@@ -109,6 +109,20 @@ class MainActivity : Activity() {
         m.onClose = { view.closeMap(); back() }
         m.onPick = { i -> view.closeMap(); view.closeHome(); flow.startLevel(i) }
         view.openMap(m, page)
+        m.isFriend = { p -> social.isFriend(p) }
+        m.onVisitPlayer = { pl -> view.closeMap(); analytics.track("player_visit", mapOf("friend" to social.isFriend(pl.p))); visitFriend(pl.p, { openMap(page, back) }, false) }
+        m.onAddPlayer = { pl -> social.addFriend(org.json.JSONObject().put("p", pl.p).put("n", pl.name.take(16)).put("lv", pl.lv).put("glv", pl.glv)); social.dropFriendsCache(); save.persist(); analytics.track("player_add", emptyMap()) }
+        m.onReportPlayer = { pl -> val b = save.s.optJSONArray("blocked") ?: org.json.JSONArray(); b.put(pl.p); save.s.put("blocked", b); social.scope.launch { social.block(pl.p, pl.name) }; analytics.track("player_report", emptyMap()) }
+        m.onBlockPlayer = { pl -> social.scope.launch { social.block(pl.p, pl.name); social.dropFriendsCache() } }
+        social.scope.launch { try {
+            val fr = social.friendsNow(); val pl = social.playersNow(); val cur = minOf(save.unlocked - 1, Levels.all.size - 1)
+            val list = ArrayList<com.alxmobileapps.flowerfever.ui.MapScreen.Player>()
+            fun P(o: org.json.JSONObject, f: Boolean) = com.alxmobileapps.flowerfever.ui.MapScreen.Player(o.optString("p"), o.optString("name"), o.optInt("lv", 1), o.optInt("glv", 1), o.optLong("at"), f)
+            for (i in 0 until fr.length()) fr.optJSONObject(i)?.let { if (!social.isBlocked(it.optString("p"))) list.add(P(it, true)) }
+            val near = (0 until pl.length()).mapNotNull { pl.optJSONObject(it) }.filter { !social.isFriend(it.optString("p")) && !social.isBlocked(it.optString("p")) && Math.abs(it.optInt("lv", 1) - 1 - cur) <= 40 }.sortedByDescending { it.optLong("at") }.take(5)
+            near.forEach { list.add(P(it, false)) }
+            if (view.map === m) m.players = list
+        } catch (_: Exception) {} }
         if (won != null) m.playWin(won)
     }
     /** a friend's (or a Top 3 player's) garden */
