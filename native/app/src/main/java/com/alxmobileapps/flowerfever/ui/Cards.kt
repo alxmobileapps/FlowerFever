@@ -117,8 +117,11 @@ object Cards {
         val (hi, mid, lo, ink) = when (rank) { 1 -> listOf("#fff3a8", "#ffc928", "#b77e00", "#7a4a00"); 2 -> listOf("#ffffff", "#d3d9e2", "#7f8a9a", "#3f4856"); else -> listOf("#ffd9b0", "#d9894a", "#8a4a1c", "#5a2c0c") }
         val k = (age / 450f).coerceIn(0f, 1f); val s = if (k < .7f) 1.25f * (k / .7f) else 1.25f - .25f * ((k - .7f) / .3f)
         if (s <= .01f) return
-        val cx = r.centerX(); val cy = r.top + 38f
-        ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.toRadians(-12.0).toFloat()); ctx.scale(s, s)
+        val cx = r.centerX(); val cy = r.top + 52f
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.toRadians(-12.0).toFloat()); ctx.scale(s * 1.4f, s * 1.4f)
+        // soft glow behind, gently pulsing
+        val glow = when (rank) { 1 -> "255,214,74"; 2 -> "214,228,255"; else -> "255,170,100" }; val pulse = .75f + .25f * sin(age / 420f)
+        ctx.fillStyle = ctx.rg(0f, 4f, 58f, 0 to "rgba($glow,${.85f * pulse})", .5 to "rgba($glow,${.35f * pulse})", 1 to "rgba($glow,0)"); ctx.circle(0f, 4f, 58f); ctx.fill()
         // two tails with a V cut
         for (side in listOf(-1f, 1f)) {
             ctx.fillStyle = if (side < 0) mid else lo; ctx.beginPath()

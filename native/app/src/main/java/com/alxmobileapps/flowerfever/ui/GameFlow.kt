@@ -367,7 +367,7 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
             val shownAt = T(); val first = !again; again = true
             v.show(Cards.card {
                 // a rosette in the top-left corner when this score made the level's Top 3 (gold 1st, silver 2nd, bronze 3rd)
-                add(Box { width = 78f; height = 98f; absAt(l = -20f, t = -30f); paintExtra = { ctx, r, _ -> if (myRank in 1..3) Cards.rosette(ctx, r, myRank, T() - rankT0) } })
+                add(Box { width = 110f; height = 136f; absAt(l = -34f, t = -48f); paintExtra = { ctx, r, _ -> if (myRank in 1..3) Cards.rosette(ctx, r, myRank, T() - rankT0) } })
                 add(Box {
                     add(Cards.ribbon("In full bloom!", top = -40f))
                     add(Cards.winStars(st, shownAt, !first) { i -> v.sound?.sfx("star", i) })

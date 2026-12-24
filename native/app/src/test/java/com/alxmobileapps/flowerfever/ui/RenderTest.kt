@@ -110,6 +110,7 @@ class CardRenderTest {
             val g = Ctx(Canvas(bmp)); g.setTransform(2f, 0f, 0f, 2f, 0f, 0f); o.draw(g, 1L); g.fillStyle = "#e8a"; g.fillRect(0, 0, 393, 851); o.draw(g, 1L + t)
             File("build/screens").mkdirs(); File("build/screens/$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
+        for (rk in 1..3) shot("card_rank$rk", Cards.card { add(Box { width = 110f; height = 136f; absAt(l = -34f, t = -48f); paintExtra = { c, r, _ -> Cards.rosette(c, r, rk, 1000L) } }); add(Box { add(Cards.ribbon("In full bloom!", top = -40f)); add(Cards.h2("Perfect bloom!")); add(Cards.p("Score 29,144")) }) })
         run { val sv = com.alxmobileapps.flowerfever.game.Save(ctx); Menus({ b -> shot("card_shop", b) }, {}, sv, null).gems({ _ -> }) }
         val icon = { _: com.alxmobileapps.flowerfever.game.Goal -> try { ctx.assets.open("icons/flower0.png").use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } }
         shot("card_start", Cards.card {
