@@ -118,7 +118,7 @@ object Cards {
         val k = (age / 450f).coerceIn(0f, 1f); val s = if (k < .7f) 1.25f * (k / .7f) else 1.25f - .25f * ((k - .7f) / .3f)
         if (s <= .01f) return
         val cx = r.centerX(); val cy = r.top + 52f
-        ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.toRadians(-12.0).toFloat()); ctx.scale(s * 1.4f, s * 1.4f)
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.toRadians(-12.0).toFloat()); ctx.scale(s * 1.32f, s * 1.32f)
         // soft glow behind, gently pulsing
         val glow = when (rank) { 1 -> "255,214,74"; 2 -> "214,228,255"; else -> "255,170,100" }; val pulse = .75f + .25f * sin(age / 420f)
         ctx.fillStyle = ctx.rg(0f, 4f, 58f, 0 to "rgba($glow,${.85f * pulse})", .5 to "rgba($glow,${.35f * pulse})", 1 to "rgba($glow,0)"); ctx.circle(0f, 4f, 58f); ctx.fill()
