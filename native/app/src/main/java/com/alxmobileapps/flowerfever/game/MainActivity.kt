@@ -43,6 +43,7 @@ class MainActivity : Activity() {
             override fun mapWin(won: Int, play: () -> Unit) { openMap(won / 25, { showHome() }, won) }
             override fun watchAd(kind: String, done: (Boolean) -> Unit) = ads.showRewarded { ok -> if (ok) analytics.track("ad_reward", mapOf("kind" to kind)); done(ok) }
             override fun track(name: String, params: Map<String, Any?>) = analytics.track(name, params)
+            override fun openStore() { try { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(com.alxmobileapps.flowerfever.social.SharePics.PLAY_URL))) } catch (_: Exception) {} }
             override fun share(level: Int, stars: Int, score: Int) { social.scope.launch { social.ensure(); social.publish() }
                 val st = "⭐".repeat(stars); sharePic(pics.win(level, stars, score), "flower-fever-level-$level.png", "I finished Level $level in Flower Fever! $st${pics.idText()} 🌷 ${com.alxmobileapps.flowerfever.social.SharePics.PLAY_URL}") { ok -> if (ok) shareReward() } }
         })

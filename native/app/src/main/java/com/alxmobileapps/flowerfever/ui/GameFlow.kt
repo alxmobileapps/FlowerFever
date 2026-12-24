@@ -25,6 +25,7 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
         fun gemShop(need: Int, done: (Boolean) -> Unit) { done(false) }
         fun share(level: Int, stars: Int, score: Int) {}
         fun track(name: String, params: Map<String, Any?>) {}
+        fun openStore() {}
     }
     val game get() = v.game
     var levelIdx = 0; var challenge = false
@@ -394,7 +395,31 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
             })
         }
         render()
+        if (!wasCh) gardenPromo { host.garden { startLevel(min(game.levels.size - 1, levelIdx + 1)) } }
     }
-    private fun next() { val won = levelIdx; if (challenge) startLevel(min(game.levels.size - 1, levelIdx + 1)) else host.mapWin(won) { startLevel(min(game.levels.size - 1, won + 1)) } }
+    private fun next() { val won = levelIdx; if (challenge) startLevel(min(game.levels.size - 1, levelIdx + 1)) else afterRated { host.mapWin(won) { startLevel(min(game.levels.size - 1, won + 1)) } } }
+    private var ratingSeen = false
+    /** "Leave a review" after Level 16; "Not now" asks again ~30 levels later, 3 times at most; "Rate" never again (afterRatedMilestone) */
+    private fun afterRated(next: () -> Unit) {
+        if (save.unlocked < 16 || ratingSeen || save.getKv("ff.rated") != null) { next(); return }
+        var times = save.getKv("ff.rateTimes")?.toIntOrNull() ?: 0; var laterAt = save.getKv("ff.rateLaterAt")?.toIntOrNull() ?: 0
+        if (save.getKv("ff.ratingPromptSeen") != null && times == 0) { times = 1; laterAt = save.unlocked; save.setKv("ff.rateTimes", "1"); save.setKv("ff.rateLaterAt", laterAt.toString()) }
+        if (times >= 3 || (times > 0 && save.unlocked < laterAt + 30)) { next(); return }
+        ratingSeen = true; save.setKv("ff.ratingPromptSeen", "1"); save.setKv("ff.rateTimes", (times + 1).toString()); save.setKv("ff.rateLaterAt", save.unlocked.toString())
+        v.show(Cards.card { add(Cards.ribbon("Rate Flower Fever")); add(Cards.h2("Leave a review")); add(Cards.p("Share your experience on Google Play."))
+            add(Cards.btns { add(Cards.btn("Rate in Play Store") { save.setKv("ff.rated", "1"); host.openStore(); next() }); add(Cards.btn("Not now", "alt") { next() }) }) })
+    }
+    /** "Plant, harvest and arrange flowers in your garden!" once, over the win card after Level 10 (gardenPromo) */
+    private fun gardenPromo(openGarden: () -> Unit) {
+        if (levelIdx < 9 || save.s.optInt("gardenPromo") == 1 || save.s.optJSONObject("farm")?.optInt("seen") == 1) return
+        save.s.put("gardenPromo", 1); save.persist()
+        v.postDelayed({ if (!winOpen || !v.overlay.open) return@postDelayed
+            v.sound?.sfx("pick"); host.track("garden_promo_show", emptyMap())
+            v.overlay.showTop(Box { maxW = 340f; bg = "#fffaf3"; radius = 26f; p(16f, 16f, 18f, 16f); shadow = "0 18px 44px rgba(60,20,40,.4)"
+                box { height = 170f; radius = 18f; shadow = "inset 0 0 0 3px #fff,0 4px 12px rgba(60,40,20,.2)"; img = asset("garden/overview.webp"); imgFit = "cover"
+                    paintExtra = null }
+                add(Box { text = "Plant, harvest and arrange flowers in your garden!"; font = Css.Font(Css.BALOO, 22f, 800); color = "#5a2e44"; lineH = 26.4f; textAlign = "center"; m(14f, 6f, 12f, 6f) })
+                box { gap = 8f; add(Cards.btn("🌷 Visit garden") { v.overlay.top = null; host.track("garden_promo_go", emptyMap()); openGarden() }); add(Cards.btn("Do it later", "alt") { v.overlay.top = null; host.track("garden_promo_later", emptyMap()) }) } }, v.scene.now()) }, 1400)
+    }
     private fun confetti() { val sc = v.scene; repeat(30) { sc.parts.add(BoardScene.Part(kotlin.random.Random.nextFloat() * game.board.cols, -kotlin.random.Random.nextFloat() * 3, (kotlin.random.Random.nextFloat() - .5f) * .003f, .002f + kotlin.random.Random.nextFloat() * .004f, kotlin.random.Random.nextFloat() * TAU, (kotlin.random.Random.nextFloat() - .5f) * .02f, 0f, 2200 + kotlin.random.Random.nextFloat() * 1200, "petal", COLORS[kotlin.random.Random.nextInt(6)].main, .14f + kotlin.random.Random.nextFloat() * .1f, .000002f)) } }
 }
