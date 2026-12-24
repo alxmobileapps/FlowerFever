@@ -69,7 +69,7 @@ class MainActivity : Activity() {
             override fun play(level: Int) { view.closeHome(); flow.startLevel(level) }
             override fun weekly(level: Int) { view.closeHome(); flow.startLevel(level, true) }
             override fun map() = openMap(null, { showHome() })
-            override fun garden() = openGarden { showHome() }
+            override fun garden() = openGarden({ showHome() })
             override fun friends() = soon("Friends' Gardens")
             override fun gems() = menus.gems({ _ -> view.hide() })
             override fun settings() = menus.settings { view.hide() }
