@@ -176,7 +176,10 @@ class Bouquets(val g: GardenScreen) {
     }
     // ---------- Valentine's Day: one free bouquet a year, picked from the whole album (Feb 14, open until Feb 16) ----------
     private fun year() = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
-    fun valOpen(): Boolean { val c = java.util.Calendar.getInstance(); return com.alxmobileapps.flowerfever.BuildConfig.DEBUG || (c.get(java.util.Calendar.MONTH) == java.util.Calendar.FEBRUARY && c.get(java.util.Calendar.DAY_OF_MONTH) in 14..16) }   // the test copy can try it any day
+    fun valOpen(): Boolean { val c = java.util.Calendar.getInstance(); return com.alxmobileapps.flowerfever.BuildConfig.DEBUG || (c.get(java.util.Calendar.MONTH) == java.util.Calendar.FEBRUARY && c.get(java.util.Calendar.DAY_OF_MONTH) >= 14) }   // Feb 14 to the end of February   // the test copy can try it any day
+    /** the Valentine bouquet's message is free all February (test copy: any day) */
+    fun valMsgFree(bq: Bq): Boolean { val c = java.util.Calendar.getInstance()
+        return f.optInt("valYear") == year() && f.optInt("valNo") == bq.no && (com.alxmobileapps.flowerfever.BuildConfig.DEBUG || c.get(java.util.Calendar.MONTH) == java.util.Calendar.FEBRUARY) }
     fun valentineSheet(pg: Int = 0) {
         g.area = null
         if (f.optInt("valYear") == year()) { val mine = BQ.firstOrNull { it.no == f.optInt("valNo") }
@@ -221,12 +224,12 @@ class Bouquets(val g: GardenScreen) {
             btns(col = true) {
                 btn("📤 Share" + if (bonus) " · $GEM+1" else "") { g.host.share(card(bq), file(bq), "${bq.n} 💐 ${bq.occ} — made in Flower Fever") { ok ->
                     if (ok && f.optString("shareDay") != todayStr()) { f.put("shareDay", todayStr()); persist(); g.save.addGems(1); sound?.sfx("create"); bouquetCard(bq) } } }
-                btn(if (m.isNotEmpty()) "✏️ Change message" else "✏️ Add a message · $GEM$MSG_COST", "alt") { messageSheet(bq) }
+                btn(if (m.isNotEmpty()) "✏️ Change message" else if (valMsgFree(bq)) "✏️ Add a message · free 💝" else "✏️ Add a message · $GEM$MSG_COST", "alt") { messageSheet(bq) }
                 btn("⬇ Save", "alt") { g.host.savePic(card(bq), file(bq)) { } }
                 btn("Back", "alt") { albumSheet() } } } }
     }
     fun messageSheet(bq: Bq) {
-        val cur = bmsg.optJSONObject(bq.no.toString()); val free = cur != null && System.currentTimeMillis() - cur.optLong("at") < MSG_FREE_MS
+        val cur = bmsg.optJSONObject(bq.no.toString()); val promo = valMsgFree(bq); val free = promo || (cur != null && System.currentTimeMillis() - cur.optLong("at") < MSG_FREE_MS)
         var text = cur?.optString("t")?.replace(Regex("[<&]"), "") ?: ""
         lateinit var prev: Box; lateinit var left: Box; lateinit var slot: Box
         g.sheetShow { with(g) { h3("✏️ Your message")
@@ -238,7 +241,7 @@ class Bouquets(val g: GardenScreen) {
                     val v = text.trim().take(MSG_MAX); if (v.isEmpty()) return@btn
                     if (!free) { if (g.save.gems < MSG_COST) { closeSheet(); g.host.gems(MSG_COST) { } ; return@btn }
                         g.save.addGems(-MSG_COST); bmsg.put(bq.no.toString(), JSONObject().put("t", v).put("at", System.currentTimeMillis())) }
-                    else cur!!.put("t", v)
+                    else if (cur != null) cur.put("t", v) else bmsg.put(bq.no.toString(), JSONObject().put("t", v).put("at", System.currentTimeMillis()))
                     persist(); sound?.sfx("create"); bouquetCard(bq) }
                 if (cur != null) btn("Remove message", "alt") { bmsg.remove(bq.no.toString()); persist(); bouquetCard(bq) }
                 btn("Back", "alt") { bouquetCard(bq) } } } }
