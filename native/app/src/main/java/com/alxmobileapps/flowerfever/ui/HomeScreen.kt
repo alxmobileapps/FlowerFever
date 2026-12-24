@@ -23,6 +23,8 @@ class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String)
     /** just back from the night film: the intro runs across to the night gardens (revealNight) */
     /** the note on the Friends' Gardens row (socBadge) */
     var friendsBadge = ""
+    /** "🟢 N playing now" under Friends' Gardens (empty below 50) */
+    var playingNow = ""
     var reveal = false; var onRevealDone: (() -> Unit)? = null
     private var fromX = 0f; private var dayEnd = 0f
     private val alive = HomeAlive()
@@ -126,7 +128,7 @@ class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String)
             }
             add(navRow("art/home_img_mapicon.webp", "Choose a Level", null, "#3a8be0") { actions?.map() })
             add(navRow("art/home_img_sproutpot.webp", "View My Garden", "Lv ${farmLevel(save.farm().optInt("xp"))}", "#35a64a") { actions?.garden() })
-            add(navRow("ui/friends.webp", "Friends' Gardens", friendsBadge.ifEmpty { null }, "#8a5ad8", true) { actions?.friends() }.also { r -> if (friendsBadge.isNotEmpty()) r.kids.lastOrNull { it.text == friendsBadge }?.let { it.bg = "#d8eefc"; it.color = "#1d5f8a" } })
+            add(navRow("ui/friends.webp", "Friends' Gardens", friendsBadge.ifEmpty { null }, "#8a5ad8", true, playingNow.ifEmpty { null }) { actions?.friends() }.also { r -> if (friendsBadge.isNotEmpty()) r.kids.lastOrNull { it.text == friendsBadge }?.let { it.bg = "#d8eefc"; it.color = "#1d5f8a" } })
         }
         val (_, rh) = root.measure(911 * U)
         root.place((W - 911 * U) / 2, 0f, 911 * U, rh)
@@ -145,11 +147,13 @@ class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String)
         val col = if (kind == "green") "#fff" else if (kind == "weekly") "#5a3a10" else "#5a3400"; val fs = if (kind == "gold") 40 * u else 36 * u
         paintExtra = { ctx, r, _ -> Css.text(ctx, label, r.centerX(), r.top, r.height(), Css.Font(Css.BALOO, fs, 800), col, "center") }
         this.onTap = onTap }
-    private fun navRow(icon: String, label: String, badge: String?, arrow: String, last: Boolean = false, onTap: () -> Unit) = Box {
+    private fun navRow(icon: String, label: String, badge: String?, arrow: String, last: Boolean = false, sub: String? = null, onTap: () -> Unit) = Box {
         val (c1, c2) = when (arrow) { "#3a8be0" -> "rgb(214, 236, 251)" to "rgb(159, 208, 245)"; "#35a64a" -> "rgb(216, 240, 211)" to "rgb(163, 217, 156)"; else -> "rgb(233, 224, 251)" to "rgb(201, 182, 242)" }
         row = true; align = "center"; width = 873 * u; height = if (last) 148 * u else 120 * u; m(26 * u, 0f, 0f, 0f); p(0f, 36 * u, 0f, 40 * u); gap = 36 * u; radius = 40 * u; bg = WHITE_BTN; shadow = "$c1 0px ${-4 * u}px 0px 0px inset, $c2 0px ${9 * u}px 0px 0px"
         box { width = 104 * u; height = 104 * u; img = bmp(icon); imgFit = "contain" }
-        txt(label) { font = Css.Font(Css.BALOO, 52 * u, 800); color = PINK_INK; lineH = 70 * u; grow = 1f }
+        if (sub == null) txt(label) { font = Css.Font(Css.BALOO, 52 * u, 800); color = PINK_INK; lineH = 70 * u; grow = 1f }
+        else box { grow = 1f; txt(label) { font = Css.Font(Css.BALOO, 52 * u, 800); color = PINK_INK; lineH = 70 * u }
+            txt(sub) { font = Css.Font(Css.BALOO, 52 * .72f * u, 800); color = "#2f8f4e"; lineH = 51 * u; m(1 * u, 0f, 0f, 0f) } }
         if (badge != null) txt(badge) { font = Css.Font(Css.BALOO, 36 * u, 800); color = "rgb(47, 122, 51)"; lineH = 58 * u; p(4 * u, 22 * u); radius = 30 * u; bg = "rgb(226, 245, 222)" }
         box { width = 30 * u; height = 70 * u; paintExtra = { ctx, r, _ -> Css.text(ctx, "›", r.centerX(), r.top - 8 * u, 70 * u, Css.Font(Css.BALOO, 70 * u, 800), arrow, "center") } }
         this.onTap = onTap

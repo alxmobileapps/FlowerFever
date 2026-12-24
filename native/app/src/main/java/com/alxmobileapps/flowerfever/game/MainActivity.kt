@@ -76,7 +76,7 @@ class MainActivity : Activity() {
     private fun startServices() {
         if (servicesOn) return; servicesOn = true
         billing.start()
-        social.scope.launch { social.ensure(); social.publish(); social.claimWater(); social.claimCoins(); social.claimFlowers(); social.refreshAsks() }
+        social.scope.launch { social.ensure(); social.publish(); social.claimWater(); social.claimCoins(); social.claimFlowers(); social.refreshAsks(); social.watchGifts { social.claimWater(); social.claimCoins(); social.claimFlowers() } }
         social.topBackfill()
         save.onPersist = { social.soon(); socialUi.soon() }
         social.scope.launch { kotlinx.coroutines.delay(2500); if (com.alxmobileapps.flowerfever.social.Fb.user != null) socialUi.sync() }
@@ -89,6 +89,7 @@ class MainActivity : Activity() {
         if (save.nightDue()) { nightIntro(); return }
         val h = HomeScreen(save, Levels.all.size, { n -> bmps.getOrPut(n) { try { assets.open(n).use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } } }, gardens)
         h.friendsBadge = try { social.badge() } catch (e: Exception) { "" }
+        h.playingNow = try { social.nowLine() } catch (e: Exception) { "" }
         if (revealNext) { revealNext = false; h.reveal = true; h.onRevealDone = { sound?.pick(1000); sound?.music(sound?.soundOn != false) } }
         h.actions = object : HomeScreen.Actions {
             override fun play(level: Int) { view.closeHome(); flow.startLevel(level) }
@@ -270,6 +271,8 @@ class MainActivity : Activity() {
         if (film != null) return; view.hide(); view.closeHome(); view.closeMap()
         film = NightFilm(this, frame, sound) { film = null; save.s.put("nightSeen", 1); save.unlocked = maxOf(save.unlocked, 1001); save.persist(); revealNext = true; showHome() }.also { it.start() }
     }
-    override fun onPause() { super.onPause(); sound?.pause(); film?.pause() }
-    override fun onResume() { super.onResume(); sound?.resume(); film?.resume() }
+    override fun onPause() { super.onPause(); sound?.pause(); film?.pause(); view.removeCallbacks(pubTick) }
+    override fun onResume() { super.onResume(); sound?.resume(); film?.resume(); view.removeCallbacks(pubTick); view.postDelayed(pubTick, 300000) }
+    /** keep "playing now" right while the game is open: publish every 5 minutes */
+    private val pubTick: Runnable = object : Runnable { override fun run() { if (servicesOn && social.pid.isNotEmpty()) social.scope.launch { social.publish() }; view.postDelayed(this, 300000) } }
 }

@@ -227,6 +227,17 @@ class Social(val save: Save, val levelsCount: Int) {
         try { for ((id, d) in Fb.recent(30)) { d.put("p", id); if (id != pid && !d.optBoolean("hide") && d.optLong("at") > 0 && d.optString("name").isNotEmpty() && System.currentTimeMillis() - d.optLong("at") < 86400000L) out.put(d) } } catch (e: Exception) { return cacheGet("ff.plc") ?: out }
         cachePut("ff.plc", out); return out
     }
+    /** the Home "🟢 N playing now" line (homeNow): real numbers only, and only from 50 up */
+    fun nowLine(): String { val list = try { JSONObject(save.getKv("ff.plc") ?: return "").optJSONArray("list") } catch (e: Exception) { null } ?: return ""
+        var n = 1; for (i in 0 until list.length()) if (System.currentTimeMillis() - list.optJSONObject(i).optLong("at") < 600000L) n++
+        return if (n >= 50) "🟢 ${if (n >= 100) "100+" else n.toString()} playing now" else "" }
+    // live gifts (socWatch): a friend's water, coins or flowers are claimed within a second
+    private var watchPid = ""; private val unwatch = ArrayList<() -> Unit>(); private var pingJob: Job? = null
+    suspend fun watchGifts(claim: suspend () -> Unit) {
+        if (pid.isEmpty() || watchPid == pid) return
+        unwatch.forEach { it() }; unwatch.clear(); watchPid = pid
+        for (k in listOf("water", "coins", "flowers")) try { unwatch.add(Fb.watch("profiles/$pid/$k") { n -> if (n > 0) { pingJob?.cancel(); pingJob = scope.launch { delay(600); claim() } } }) } catch (e: Exception) { watchPid = "" }
+    }
     suspend fun friendsNow(): JSONArray {
         cacheGet("ff.frc")?.let { return it }
         val out = JSONArray(); val fr = friends()
