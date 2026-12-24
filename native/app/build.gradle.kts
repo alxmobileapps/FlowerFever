@@ -23,9 +23,10 @@ android {
             }
         }
     }
+    buildFeatures { buildConfig = true }
     buildTypes {
-        release { isMinifyEnabled = false; signingConfig = signingConfigs.getByName("release") }
-        debug { applicationIdSuffix = ".nativedev" }   // a test copy that installs beside the real app
+        release { buildConfigField("boolean", "TEST_ADS", "false"); isMinifyEnabled = false; signingConfig = signingConfigs.getByName("release") }
+        debug { applicationIdSuffix = ".nativedev"; buildConfigField("boolean", "TEST_ADS", "true") }   // a test copy that installs beside the real app
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
@@ -34,6 +35,9 @@ android {
 dependencies {
     implementation("org.json:json:20240303")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("com.google.android.gms:play-services-ads:23.6.0")
+    implementation("com.google.android.ump:user-messaging-platform:3.1.0")
+    implementation("com.android.billingclient:billing-ktx:7.1.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
     testImplementation("org.robolectric:robolectric:4.14.1")

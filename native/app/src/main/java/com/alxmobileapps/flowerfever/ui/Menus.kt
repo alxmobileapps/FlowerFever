@@ -10,7 +10,9 @@ class Menus(val show: (Box) -> Unit, val hide: () -> Unit, val save: Save, val s
     var restore: ((done: (List<String>?) -> Unit) -> Unit)? = null
     var watchAd: ((kind: String, done: (Boolean) -> Unit) -> Unit)? = null
     var privacy: (() -> Unit)? = null
-    var prices: Map<String, String> = emptyMap()
+    var pricesOf: () -> Map<String, String> = { emptyMap() }
+    /** gives a pack paid earlier but never delivered (FlowerFeverGrant) */
+    fun grant(id: String): Boolean { val p = PACKS.find { it.id == id } ?: return false; save.addGems(p.n); if (p.lives > 0) save.s.put("freeLife", save.freeLives() + p.lives); if (p.starter) save.s.put("starterBought", true); if (p.noAds) save.s.put("noAds", true); save.persist(); return true }
     private val PINK = "rgb(122, 58, 85)"
 
     private fun toggleRow(icon: String, name: String, on: Boolean, tap: () -> Unit) = Box {
@@ -118,7 +120,7 @@ class Menus(val show: (Box) -> Unit, val hide: () -> Unit, val save: Save, val s
         txt("diamonds") { font = Css.Font(Css.BALOO, 11f, 700); color = "rgb(122, 26, 69)"; lineH = 18f; opacity = .8f }
         if (p.noAds) txt("+ No forced ads") { font = Css.Font(Css.BALOO, 10f, 900); color = "rgb(193, 29, 92)"; lineH = 11f }
         else if (p.lives > 0) txt("+ ${p.lives} free lifelines") { font = Css.Font(Css.BALOO, 10f, 900); color = "rgb(193, 29, 92)"; lineH = 11f }
-        txt(prices[p.id] ?: p.price) { font = Css.Font(Css.BALOO, 15f, 900); color = "#fff"; lineH = 18f; p(5f, 10f); radius = 12f; bg = "linear-gradient(180deg,#ff8ab4,#e8467e)" }
+        txt(pricesOf()[p.id] ?: p.price) { font = Css.Font(Css.BALOO, 15f, 900); color = "#fff"; lineH = 18f; p(5f, 10f); radius = 12f; bg = "linear-gradient(180deg,#ff8ab4,#e8467e)" }
         val me = this; onTap = { tap(me) }
     }
 }

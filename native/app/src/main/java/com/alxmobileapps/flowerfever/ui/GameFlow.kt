@@ -28,6 +28,8 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
     }
     val game get() = v.game
     var levelIdx = 0; var challenge = false
+    /** a level has been started (the banner may show), and the win card is up (it may not) */
+    var playing = false; var winOpen = false
     private var lifeHeld = false; private var continued = 0; private var roundCounted = false
     private val CONT_GEMS = intArrayOf(3, 9, 15, 20)
     private val icons = HashMap<String, Bitmap?>()
@@ -49,6 +51,7 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
 
     // ---------- starting ----------
     fun startLevel(i: Int, asChallenge: Boolean = false) {
+        playing = true; winOpen = false
         levelIdx = i; challenge = asChallenge; lifeHeld = false; continued = 0; roundCounted = false; lifePaidUses = 0; adLifeUsed = false; switchUsed = false
         v.startLevel(i, asChallenge); v.sound?.pick(i)
         v.scene.busy = true; showStart()
@@ -289,6 +292,7 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
         delay(300); v.scene.bigPraise(t.second); delay(2300)
     }
     fun showWin() {
+        winOpen = true
         v.scene.busy = true; v.sound?.sfx("win"); v.scope.launch { delay(250); v.sound?.say("In full bloom!") }
         val st = game.starsFor(game.score)
         if (lifeHeld) { save.addLives(1); lifeHeld = false }

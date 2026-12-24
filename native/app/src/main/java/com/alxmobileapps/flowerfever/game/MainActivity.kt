@@ -40,9 +40,18 @@ class MainActivity : Activity() {
             override fun garden(back: () -> Unit) = openGarden(back)
             override fun gemShop(need: Int, done: (Boolean) -> Unit) = menus.gems(done, need)
             override fun mapWin(won: Int, play: () -> Unit) { openMap(won / 25, { showHome() }, won) }
+            override fun watchAd(kind: String, done: (Boolean) -> Unit) = ads.showRewarded(done)
         })
         frame = android.widget.FrameLayout(this).also { it.addView(view) }
+        waitView = com.alxmobileapps.flowerfever.ui.WaitView(this)
+        ads = Ads(this, frame, { k -> waitView.show(k) }, { m -> waitView.toast(m) }, { q -> if (q) sound?.pause() else sound?.resume() })
+        billing = Billing(this, save, { k -> waitView.show(k) }) { id -> menus.grant(id) }
+        frame.addView(waitView)
         setContentView(frame)
+        ads.start(); billing.start()
+        menus.buy = { id, done -> billing.buy(id, done) }; menus.restore = { done -> billing.restore(done) }; menus.watchAd = { _, done -> ads.showRewarded(done) }
+        menus.pricesOf = { billing.prices }
+        bannerTick()
         view.post { save.migrate { showHome() }; sound?.music(true) }
     }
     private lateinit var save: Save
@@ -60,7 +69,7 @@ class MainActivity : Activity() {
             override fun settings() = menus.settings { view.hide() }
             override fun profile() = soon("Profile")
             override fun collect(): Boolean { val ok = menus.dailyGift() > 0; if (ok) sound?.sfx("create"); showHome(); return ok }
-            override fun adGems() = soon("Video for diamonds")
+            override fun adGems() { if (save.adLeft("gems") <= 0) return; ads.showRewarded { ok -> if (ok) { save.adUsed("gems"); save.addGems(1); sound?.sfx("create") }; showHome() } }
             override fun shop() = menus.gems({ _ -> view.hide() })
         }
         view.openHome(h)
@@ -95,6 +104,14 @@ class MainActivity : Activity() {
         view.closeHome(); view.openGarden(g)
     }
     private lateinit var frame: android.widget.FrameLayout
+    private lateinit var waitView: com.alxmobileapps.flowerfever.ui.WaitView
+    private lateinit var ads: Ads; private lateinit var billing: Billing
+    /** the banner is wanted only while a level is being played (from level 11, not on the win card), like syncBanner() */
+    private fun bannerTick() {
+        val want = !save.s.optBoolean("noAds") && view.garden == null && view.map == null && !view.homeOpen && flow.playing && !flow.winOpen && flow.levelIdx >= 10
+        ads.setBanner(want, view.insetBottom + (10 * resources.displayMetrics.density).toInt())
+        view.postDelayed({ bannerTick() }, 500)
+    }
     private var field: EditText? = null
     /** a real text box (for typing) laid over the drawn screen; [r] is in css px of the screen area */
     fun showField(r: android.graphics.RectF, text: String, max: Int, hint: String, onChange: (String) -> Unit) {
