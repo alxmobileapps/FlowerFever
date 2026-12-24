@@ -41,7 +41,8 @@ class MainActivity : Activity() {
             override fun gemShop(need: Int, done: (Boolean) -> Unit) = menus.gems(done, need)
             override fun mapWin(won: Int, play: () -> Unit) { openMap(won / 25, { showHome() }, won) }
         })
-        setContentView(view)
+        frame = android.widget.FrameLayout(this).also { it.addView(view) }
+        setContentView(frame)
         view.post { save.migrate { showHome() }; sound?.music(true) }
     }
     private lateinit var save: Save
@@ -86,9 +87,41 @@ class MainActivity : Activity() {
                 override fun play() { view.closeGarden(); back() }
                 override fun home() { view.closeGarden(); showHome() }
                 override fun gems(need: Int, done: (Boolean) -> Unit) = menus.gems({ ok -> view.hide(); done(ok) }, need)
+                override fun field(r: android.graphics.RectF, text: String, max: Int, hint: String, onChange: (String) -> Unit) = showField(r, text, max, hint, onChange)
+                override fun hideField() = this@MainActivity.hideField()
+                override fun share(png: android.graphics.Bitmap, file: String, text: String, done: (Boolean) -> Unit) = sharePic(png, file, text, done)
+                override fun savePic(png: android.graphics.Bitmap, file: String, done: (Boolean) -> Unit) = savePicture(png, file, done)
             })
         view.closeHome(); view.openGarden(g)
     }
+    private lateinit var frame: android.widget.FrameLayout
+    private var field: EditText? = null
+    /** a real text box (for typing) laid over the drawn screen; [r] is in css px of the screen area */
+    fun showField(r: android.graphics.RectF, text: String, max: Int, hint: String, onChange: (String) -> Unit) {
+        hideField(); val d = resources.displayMetrics.density
+        val e = EditText(this).apply {
+            background = null; setPadding((12 * d).toInt(), (10 * d).toInt(), (12 * d).toInt(), (10 * d).toInt())
+            typeface = com.alxmobileapps.flowerfever.ui.Css.face(com.alxmobileapps.flowerfever.ui.Css.NUNITO, 700); textSize = 18f; setTextColor(0xFF5A2E44.toInt()); setHintTextColor(0x995A2E44.toInt())
+            setText(text); setSelection(text.length); this.hint = hint; filters = arrayOf(android.text.InputFilter.LengthFilter(max)); maxLines = 2; setLineSpacing(0f, 1.35f)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            addTextChangedListener(object : android.text.TextWatcher { override fun beforeTextChanged(a: CharSequence?, b: Int, c: Int, e: Int) {}; override fun onTextChanged(a: CharSequence?, b: Int, c: Int, e: Int) {}
+                override fun afterTextChanged(x: android.text.Editable?) { onChange(x?.toString() ?: "") } })
+        }
+        val lp = android.widget.FrameLayout.LayoutParams((r.width() * d).toInt(), (r.height() * d).toInt()); lp.leftMargin = (r.left * d).toInt(); lp.topMargin = (r.top * d).toInt() + view.insetTop
+        frame.addView(e, lp); field = e
+        e.postDelayed({ e.requestFocus(); (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(e, 0) }, 300)
+    }
+    fun hideField() { field?.let { (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(it.windowToken, 0); frame.removeView(it) }; field = null }
+    /** shares a picture through Android's share sheet (FileProvider-free: MediaStore) */
+    private fun sharePic(png: android.graphics.Bitmap, file: String, text: String, done: (Boolean) -> Unit) {
+        val uri = storePic(png, file) ?: return done(false)
+        startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).apply { type = "image/png"; putExtra(android.content.Intent.EXTRA_STREAM, uri); putExtra(android.content.Intent.EXTRA_TEXT, text); addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }, null)); done(true)
+    }
+    private fun savePicture(png: android.graphics.Bitmap, file: String, done: (Boolean) -> Unit) { done(storePic(png, file) != null) }
+    private fun storePic(png: android.graphics.Bitmap, file: String): android.net.Uri? = try {
+        val v = android.content.ContentValues().apply { put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, file); put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png"); if (android.os.Build.VERSION.SDK_INT >= 29) put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Flower Fever") }
+        contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)?.also { u -> contentResolver.openOutputStream(u)?.use { png.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+    } catch (e: Exception) { null }
     private fun soon(what: String) { AlertDialog.Builder(this).setTitle(what).setMessage("This screen is being moved to the native app next.").setPositiveButton("OK", null).show() }
     private fun pickLevel() {
         val e = EditText(this).apply { inputType = InputType.TYPE_CLASS_NUMBER; setText((flow.levelIdx + 1).toString()) }

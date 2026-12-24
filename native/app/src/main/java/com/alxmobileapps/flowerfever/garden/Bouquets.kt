@@ -163,25 +163,63 @@ class Bouquets(val g: GardenScreen) {
         val gift = ALBUM_GIFT.getOrElse(a) { intArrayOf(0, 0, 0) }; albDone.put(a.toString(), 1); val w = g.save.addWater(gift[1]); g.addCoins(gift[2]); g.persist(); if (gift[0] > 0) g.save.addGems(gift[0]); g.sound?.sfx("win"); g.render()
         g.sheetShow { with(g) { h3("🎉 ${BQA.getOrElse(a) { "" }}"); p("Album complete!"); p("$GEM${b("+${gift[0]}")} · " + (if (w > 0) "💧${b("+$w")} · " else "") + "$COIN${b("+${gift[2]}")}", big = true); btns { btn("Thank you!") { closeSheet() } } } }
     }
+    private val MSG_COST = 10; private val MSG_FREE_MS = 5 * 60 * 1000L; private val MSG_MAX = 80
+    private val bmsg get() = obj("bmsg")
+    private fun msgOf(bq: Bq) = bmsg.optJSONObject(bq.no.toString())?.optString("t")?.trim().orEmpty()
+    private fun todayStr() = java.text.SimpleDateFormat("EEE MMM dd yyyy", java.util.Locale.US).format(java.util.Date())   // Date.toDateString()
     fun bouquetCard(bq: Bq) {
-        val today = java.util.Date().toString().substring(0, 10); val bonus = f.optString("shareDay") != today
-        g.sheetShow { with(g) { add(Box { width = 210f; height = 210f; self = "center"; img = g.img(bq.img); imgFit = "contain" }); h3(bq.n); sub(bq.occ)
+        val today = todayStr(); val bonus = f.optString("shareDay") != today; val m = msgOf(bq)
+        g.sheetShow { with(g) {
+            add(Box { width = 210f; height = 210f; self = "center"; img = if (m.isNotEmpty()) card(bq) else g.img(bq.img); imgFit = "contain"; if (m.isNotEmpty()) { radius = 16f; bg = "#fff6fa" } }); h3(bq.n); sub(if (m.isNotEmpty()) "“$m”" else bq.occ)
             btns(col = true) {
-                btn("📤 Share" + if (bonus) " · $GEM+1" else "") { val png = card(bq); g.host.share(png, file(bq), "${bq.n} 💐 ${bq.occ} — made in Flower Fever") { ok ->
-                    if (ok && f.optString("shareDay") != today) { f.put("shareDay", today); persist(); g.save.addGems(1); sound?.sfx("create"); bouquetCard(bq) } } }
+                btn("📤 Share" + if (bonus) " · $GEM+1" else "") { g.host.share(card(bq), file(bq), "${bq.n} 💐 ${bq.occ} — made in Flower Fever") { ok ->
+                    if (ok && f.optString("shareDay") != todayStr()) { f.put("shareDay", todayStr()); persist(); g.save.addGems(1); sound?.sfx("create"); bouquetCard(bq) } } }
+                btn(if (m.isNotEmpty()) "✏️ Change message" else "✏️ Add a message · $GEM$MSG_COST", "alt") { messageSheet(bq) }
                 btn("⬇ Save", "alt") { g.host.savePic(card(bq), file(bq)) { } }
                 btn("Back", "alt") { albumSheet() } } } }
     }
+    fun messageSheet(bq: Bq) {
+        val cur = bmsg.optJSONObject(bq.no.toString()); val free = cur != null && System.currentTimeMillis() - cur.optLong("at") < MSG_FREE_MS
+        var text = cur?.optString("t")?.replace(Regex("[<&]"), "") ?: ""
+        lateinit var prev: Box; lateinit var left: Box; lateinit var slot: Box
+        g.sheetShow { with(g) { h3("✏️ Your message")
+            prev = add(Box { width = 190f; height = 190f; self = "center"; radius = 16f; bg = "#fff6fa"; shadow = "0 2px 8px rgba(90,30,60,.15)"; img = card(bq, text.trim()); imgFit = "contain"; m(6f, 0f, 6f, 0f) })
+            slot = add(Box { height = 18f * 1.35f * 2 + 24f; radius = 14f; bg = "#fff"; border = 2f; borderColor = "#f0c2d4" })
+            left = add(Box { text = "${MSG_MAX - text.length} letters left"; font = Css.Font(Css.NUNITO, 13f, 700); color = "#8a6a50"; lineH = 17f; textAlign = "right"; m(4f, 0f, 0f, 0f) })
+            btns(col = true) {
+                btn(if (free) "Use message · free" else "Use message · $GEM$MSG_COST") {
+                    val v = text.trim().take(MSG_MAX); if (v.isEmpty()) return@btn
+                    if (!free) { if (g.save.gems < MSG_COST) { closeSheet(); g.host.gems(MSG_COST) { } ; return@btn }
+                        g.save.addGems(-MSG_COST); bmsg.put(bq.no.toString(), JSONObject().put("t", v).put("at", System.currentTimeMillis())) }
+                    else cur!!.put("t", v)
+                    persist(); sound?.sfx("create"); bouquetCard(bq) }
+                if (cur != null) btn("Remove message", "alt") { bmsg.remove(bq.no.toString()); persist(); bouquetCard(bq) }
+                btn("Back", "alt") { bouquetCard(bq) } } } }
+        var tick = 0L
+        g.host.field(slot.frame, text, MSG_MAX, "Happy birthday, Mama! Love, Alex") { v -> text = v; left.text = "${MSG_MAX - v.length} letters left"
+            val my = ++tick; android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (my == tick) prev.img = card(bq, text.trim()) }, 250) }
+    }
     private fun file(bq: Bq) = "flower-fever-" + bq.n.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-') + ".png"
-    /** the 1080 x 1080 picture of a made bouquet */
-    fun card(bq: Bq): android.graphics.Bitmap {
+    /** the 1080 x 1080 picture of a made bouquet, with the player's message if there is one */
+    fun card(bq: Bq, msgOverride: String? = null): android.graphics.Bitmap {
+        val msg = (msgOverride ?: msgOf(bq)).trim()
         val S = 1080; val bm = android.graphics.Bitmap.createBitmap(S, S, android.graphics.Bitmap.Config.ARGB_8888); val c = Ctx(android.graphics.Canvas(bm))
         c.fillStyle = c.createLinearGradient(0, 0, 0, S).also { it.addColorStop(0, "#fff6fa"); it.addColorStop(1, "#fde3ee") }; c.fillRect(0, 0, S, S)
-        c.fillStyle = "rgba(255,255,255,.75)"; c.circle(S / 2f, 430f, 380f); c.fill()
-        g.img(bq.img)?.let { c.save(); c.shadowColor = "rgba(90,30,60,.22)"; c.shadowBlur = 30f; c.shadowOffsetY = 12f; c.drawImage(it, S / 2f - 360, 70, 720, 720); c.restore() }
-        c.textAlign = "center"; c.fillStyle = "#5a2e44"; c.font(Css.face(Css.BALOO, 800), 76f); c.fillText(bq.n, S / 2f, 880f)
-        c.fillStyle = "#a0607e"; c.font(Css.face(Css.NUNITO, 700), 44f); c.fillText(bq.occ, S / 2f, 950f)
-        c.textAlign = "right"; c.fillStyle = "rgba(232,70,126,.85)"; c.font(Css.face(Css.BALOO, 800), 34f); c.fillText("🌷 Flower Fever", S - 36f, S - 34f)
+        val big = msg.isEmpty()
+        c.fillStyle = "rgba(255,255,255,.75)"; c.circle(S / 2f, if (big) 430f else 330f, if (big) 380f else 300f); c.fill()
+        g.img(bq.img)?.let { c.save(); c.shadowColor = "rgba(90,30,60,.22)"; c.shadowBlur = 30f; c.shadowOffsetY = 12f; if (big) c.drawImage(it, S / 2f - 360, 70, 720, 720) else c.drawImage(it, S / 2f - 290, 40, 580, 580); c.restore() }
+        c.textAlign = "center"; c.fillStyle = "#5a2e44"; c.font(Css.face(Css.BALOO, 800), if (big) 76f else 58f); c.fillText(bq.n, S / 2f, if (big) 880f else 680f)
+        if (big) { c.fillStyle = "#a0607e"; c.font(Css.face(Css.NUNITO, 700), 44f); c.fillText(bq.occ, S / 2f, 950f) }
+        else {
+            c.font(Css.face(Css.NUNITO, 700), 50f); c.textSkew = -.2f
+            val lines = ArrayList<String>(); var line = ""
+            for (w in msg.split(Regex("\\s+"))) { val t = if (line.isEmpty()) w else "$line $w"; if (c.measureText(t) > 820 && line.isNotEmpty()) { lines.add(line); line = w } else line = t }
+            if (line.isNotEmpty()) lines.add(line); val ls = lines.take(3); val lh = 64f; val ch = 70 + ls.size * lh; val x = 100f; val y = 720f; val w = S - 200f
+            c.save(); c.shadowColor = "rgba(90,30,60,.18)"; c.shadowBlur = 20f; c.shadowOffsetY = 6f; c.fillStyle = "#fff"; c.rrect(x, y, w, ch, 28f); c.fill(); c.restore()
+            c.strokeStyle = "#f3bdd2"; c.lineWidth = 4f; c.setLineDash(floatArrayOf(12f, 10f)); c.rrect(x + 14, y + 14, w - 28, ch - 28, 20f); c.stroke(); c.setLineDash(floatArrayOf())
+            c.fillStyle = "#7a2e52"; ls.forEachIndexed { i, l -> c.fillText(l, S / 2f, y + 35 + lh * (i + .75f)) }; c.textSkew = 0f
+        }
+        c.textAlign = "right"; c.fillStyle = "rgba(232,70,126,.85)"; c.font(Css.face(Css.BALOO, 800), if (big) 34f else 30f); c.fillText("🌷 Flower Fever", S - (if (big) 36f else 30f), S - (if (big) 34f else 26f))
         return bm
     }
 }

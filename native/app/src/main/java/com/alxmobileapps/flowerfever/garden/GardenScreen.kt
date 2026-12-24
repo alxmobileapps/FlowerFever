@@ -14,7 +14,10 @@ import kotlin.random.Random
 
 /** My Garden (showMyGarden of the current game): the garden picture, the beds close up, and the bottom sheets. */
 class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitmap?, val chapters: Int, val host: Host) {
-    interface Host { fun play(); fun home(); fun gems(need: Int, done: (Boolean) -> Unit); fun share(png: Bitmap, file: String, text: String, done: (Boolean) -> Unit) { done(false) }; fun savePic(png: Bitmap, file: String, done: (Boolean) -> Unit) { done(false) } }
+    interface Host { fun play(); fun home(); fun gems(need: Int, done: (Boolean) -> Unit); fun share(png: Bitmap, file: String, text: String, done: (Boolean) -> Unit) { done(false) }; fun savePic(png: Bitmap, file: String, done: (Boolean) -> Unit) { done(false) }
+        /** a real text box over the screen at [r] (css px); null text hides it */
+        fun field(r: android.graphics.RectF, text: String, max: Int, hint: String, onChange: (String) -> Unit) {}
+        fun hideField() {} }
     var W = 393f; var H = 851f
     val f: JSONObject = Farm.farm(save)
     var view = -1; var area: String? = null; var moving = false; var moveFrom: Int? = null
@@ -202,8 +205,10 @@ class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitma
         sheet?.let { c -> ctx.fillStyle = "rgba(40,30,20,.45)"; ctx.fillRect(0, -200, W, H + 400)
             val k = min(1f, (t - sheetT0) / 250f); val e = 1 - (1 - k).pow(2); ctx.save(); ctx.globalAlpha = e; val s = .6f + .4f * e
             ctx.translate(c.frame.centerX(), c.frame.centerY()); ctx.scale(s, s); ctx.translate(-c.frame.centerX(), -c.frame.centerY()); c.draw(ctx, t); ctx.restore() }
+        waterAt?.let { r -> if (t - waterT0 > 1700) waterAt = null else { ctx.save(); ctx.translate(r.left + r.width() / 2 + 3f, r.top - r.height() * .38f + 18f); ctx.rotate(Math.toRadians(-25.0).toFloat()); Css.text(ctx, "🚿", 0f, -18f, 36f, Css.Font("system", 30f, 400), "#000", "left"); ctx.restore() } }
         tut?.draw(ctx, t)
     }
+    private var waterAt: android.graphics.RectF? = null; private var waterT0 = 0L
     private fun sig(): String { val sb = StringBuilder(); val nowMs = System.currentTimeMillis(); for (s in bedsAndAreas()) { for (i in 0 until Farm.plots(s).length()) sb.append(Farm.plotState(Farm.plot(s, i), nowMs)[0]); sb.append('|') }; return sb.toString() }
     private var dragBox: Box? = null
     fun down(x: Float, y: Float) { dragBox = sheet?.scroller(x, y) }
@@ -217,13 +222,14 @@ class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitma
 
     // ---------- sheets ----------
     fun sheetShow(build: Box.() -> Unit) {
+        host.hideField()
         val card = Box { bg = "#fffaf0"; radius = 24f; p(18f, 18f, 14f, 18f); shadow = "0 10px 30px rgba(0,0,0,.3)"; collapse = true }
         card.build(); val cw = min(440f, W - 24f); card.width = cw; card.maxH = (H - 24f) * .9f
         val (_, h) = card.measure(cw); card.place((W - cw) / 2, H - 12f - h, cw, h)
         val first = sheet == null; sheet = card; if (first) sheetT0 = now
         if (area != null) card.find("sMove")?.visible = false
     }
-    fun closeSheet() { sheet = null }
+    fun closeSheet() { sheet = null; host.hideField() }
     fun Box.h3(s: String) = add(Box { text = s; font = Css.Font(Css.BALOO, 23f, 800); color = H3; lineH = 23f * 1.15f; textAlign = "center"; m(4f, 0f, 8f, 0f) })
     fun Box.p(s: String, big: Boolean = false, col: String = INK) = add(RichBox(s, if (big) Css.Font(Css.NUNITO, 20f, 700) else BODY, if (big) Css.Font(Css.NUNITO, 20f, 900) else BODYB, col, lh = (if (big) 20f else 16f) * 1.4f).also { it.m(6f, 0f, 6f, 0f) })
     fun Box.sub(s: String) = add(RichBox(s, BODY, BODYB, "#8a6a50", lh = 22.4f))
@@ -328,7 +334,7 @@ class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitma
                 val left = p.optLong("at") + p.optDouble("ms").toLong() - System.currentTimeMillis(); val gem = max(1, ceil(left / 3600000.0).toInt())
                 sheetShow { pic(Farm.plotImg(p, st)!!); h3("${sd.n} is growing"); p("⏳ ${b(Farm.fmtLeft(left))} left", big = true)
                     btns(col = true) {
-                        btn("💧 Water it · 20% faster (you have $water)", enabled = water > 0) { val l = p.optLong("at") + p.optDouble("ms").toLong() - System.currentTimeMillis(); addWaterRaw(-1); p.put("ms", p.optDouble("ms") - l * .2); persist(); closeSheet(); sound?.sfx("ice"); render(); gainXP(1) }
+                        btn("💧 Water it · 20% faster (you have $water)", enabled = water > 0) { val l = p.optLong("at") + p.optDouble("ms").toLong() - System.currentTimeMillis(); addWaterRaw(-1); p.put("ms", p.optDouble("ms") - l * .2); persist(); closeSheet(); sound?.sfx("ice"); if (btnBox.frame.width() > 0) { waterAt = android.graphics.RectF(btnBox.frame); waterT0 = now }; render(); gainXP(1) }
                         btn("$GEM Bloom now · $gem diamond${if (gem > 1) "s" else ""}", "gem") { if (save.gems < gem) { closeSheet(); host.gems(gem) { render() }; return@btn }
                             save.addGems(-gem); p.put("ms", (System.currentTimeMillis() - p.optLong("at")).toDouble()); persist(); closeSheet(); sound?.sfx("create"); render() }
                         btn("↔ Move · $COIN${Farm.MOVE_COST}", "alt", id = "sMove") { closeSheet(); moving = true; moveFrom = i; sound?.sfx("pick"); render() }
