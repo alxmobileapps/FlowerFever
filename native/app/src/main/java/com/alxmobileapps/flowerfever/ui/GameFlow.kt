@@ -30,6 +30,32 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
     var levelIdx = 0; var challenge = false
     /** a level has been started (the banner may show), and the win card is up (it may not) */
     var playing = false; var winOpen = false
+    var social: com.alxmobileapps.flowerfever.social.Social? = null
+    /** opens a Top 3 player's garden (view only), then back */
+    var visitTop: ((String, () -> Unit) -> Unit)? = null
+    private val SIL = listOf(Css.Shape("M7.7 8.6a4.3 4.3 0 1 0 8.6 0a4.3 4.3 0 1 0 -8.6 0z", fill = "#8b8b8b"), Css.Shape("M3.6 22c.3-5 3.9-8 8.4-8s8.1 3 8.4 8z", fill = "#8b8b8b"))
+    /** the level's Top 3 in the start window (startTop) */
+    private fun topBox(i: Int): Box {
+        val box = Box { minH = 52f; m(6f, 0f, 0f, 0f) }; val so = social ?: return box
+        so.scope.launch {
+            val d = try { so.topChapter(i / 25) } catch (e: Exception) { box.visible = false; v.overlay.place(); return@launch }
+            if (levelIdx != i) return@launch
+            val l = so.topClean(d.opt("a${i % 25}")).filter { !so.isBlocked(it.p) }
+            val tf = Css.Font(Css.NUNITO, 12f, 800)
+            if (l.isEmpty()) box.add(Box { text = "🏆 Be the first in this level's Top 3!"; font = tf; color = "#7a3a55"; lineH = 17.4f; textAlign = "center"; p(14f, 0f, 0f, 0f); m(0f, 0f, 4f, 0f) })
+            else { box.add(Box { text = "🏆 Top 3 on this level"; font = tf; color = "#7a3a55"; lineH = 17.4f; textAlign = "center"; m(0f, 0f, 4f, 0f) })
+                box.add(Box { row = true; justify = "center"; gap = 6f
+                    l.forEachIndexed { r, x -> val me = x.p == so.pid; val fr = so.isFriend(x.p); val nm = if (me) "You" else if (fr) x.n else com.alxmobileapps.flowerfever.social.Social.firstName(x.n)
+                        box { row = true; align = "center"; gap = 5f; bg = "#fff"; radius = 999f; p(3f, 8f, 3f, 3f); shadow = if (me) "0 0 0 2px #ffd23a,0 3px 0 #f3d6e2" else "0 2px 0 #f3d6e2"; maxW = 110f
+                            box { width = 28f; height = 28f; radius = 14f; border = 2f; borderColor = if (fr) "#ff5c9a" else "#fff"
+                                bg = listOf("radial-gradient(circle at 35% 30%,#fff3b0,#f2c230 60%,#c99500)", "radial-gradient(circle at 35% 30%,#fff,#cfd6de 60%,#9aa4ae)", "radial-gradient(circle at 35% 30%,#ffd9b8,#d08a4f 60%,#9c5b2a)")[r]
+                                paintExtra = { ctx, rr, _ -> ctx.save(); Css.roundRect(ctx, rr.left + 2f, rr.top + 2f, 24f, 24f, 12f); ctx.clip(); Css.icon(ctx, SIL, rr.left + 14f - 11.04f, rr.top + 2f + 24f * .14f, 22.08f, 22.08f, 24f, 24f); ctx.restore() } }
+                            box { grow = 0f; txt(nm) { font = Css.Font(Css.NUNITO, 9.6f, 800); color = "#7a3a55"; lineH = 10.56f }; txt(String.format(java.util.Locale.US, "%,d", x.sc)) { font = Css.Font(Css.NUNITO, 8.8f, 700); color = "#8a5e6e"; lineH = 9.7f } }
+                            if (!me) onTap = { v.hide(); visitTop?.invoke(x.p) { startLevel(i) } } } } }) }
+            v.overlay.place(); v.invalidate()
+        }
+        return box
+    }
     private var lifeHeld = false; private var continued = 0; private var roundCounted = false
     private val CONT_GEMS = intArrayOf(3, 9, 15, 20)
     private val icons = HashMap<String, Bitmap?>()
@@ -79,7 +105,7 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
             add(Cards.focus(L.optString("focus")))
             if (fails >= 2) add(Cards.tipbox(levelTip()))
             add(Cards.goals(game.goals, game.score, ::goalIcon))
-            if (!challenge) add(Box { m(6f, 0f, 0f, 0f); txt("🏆 Be the first in this level's Top 3!") { font = Css.Font(Css.NUNITO, 15f, 800); color = "rgb(122, 58, 85)"; lineH = 21.75f; textAlign = "center"; p(14f, 0f, 0f, 0f) } })
+            if (!challenge && social != null) add(topBox(levelIdx))
             add(Cards.btns {
                 add(Cards.btn("Play") { play() })
                 if (!first) add(Cards.btn("Power-ups guide", "alt") { guide { showStart() } })
@@ -298,6 +324,7 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
         if (lifeHeld) { save.addLives(1); lifeHeld = false }
         host.track("level_win", mapOf("level" to levelIdx + 1, "stars" to st, "moves_left" to game.moves))
         val wasCh = challenge; var chGain = 0
+        if (!wasCh) social?.topSubmit(levelIdx, game.score.toLong())
         if (challenge) { challenge = false; val wk = save.weekKey(); if (save.s.optString("weekly") != wk) { save.s.put("weekly", wk); save.addGems(10); chGain = 10 } }
         val firstWin = !wasCh && save.stars(levelIdx) <= 0
         if (!wasCh) save.setStars(levelIdx, max(save.stars(levelIdx), st))

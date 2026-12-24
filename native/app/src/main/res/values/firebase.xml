@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the same values the google-services plugin makes from google-services.json (project flower-fever) -->
+<resources>
+    <string name="google_app_id" translatable="false">1:1047258709262:android:3867bb3ca553528f0c6b5f</string>
+    <string name="google_api_key" translatable="false">AIzaSyCNfiWCBttIJtmg0gRQGNKiIORhgDT-CJA</string>
+    <string name="google_crash_reporting_api_key" translatable="false">AIzaSyCNfiWCBttIJtmg0gRQGNKiIORhgDT-CJA</string>
+    <string name="project_id" translatable="false">flower-fever</string>
+    <string name="gcm_defaultSenderId" translatable="false">1047258709262</string>
+    <string name="google_storage_bucket" translatable="false">flower-fever.firebasestorage.app</string>
+    <string name="default_web_client_id" translatable="false">1047258709262-lge1ihe9biv9gr7qkkacvartlpvhugs2.apps.googleusercontent.com</string>
+</resources>

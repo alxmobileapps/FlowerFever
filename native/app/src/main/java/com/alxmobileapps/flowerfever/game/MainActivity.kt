@@ -1,6 +1,7 @@
 package com.alxmobileapps.flowerfever.game
 
 import android.app.Activity
+import kotlinx.coroutines.launch
 import android.app.AlertDialog
 import android.os.Build
 import android.os.Bundle
@@ -52,6 +53,11 @@ class MainActivity : Activity() {
         menus.buy = { id, done -> billing.buy(id, done) }; menus.restore = { done -> billing.restore(done) }; menus.watchAd = { _, done -> ads.showRewarded(done) }
         menus.pricesOf = { billing.prices }
         bannerTick()
+        social = com.alxmobileapps.flowerfever.social.Social(save, Levels.all.size)
+        flow.social = social; flow.visitTop = { pid, back -> visitFriend(pid, back, true) }
+        save.onPersist = { social.soon() }
+        social.scope.launch { social.ensure(); social.publish(); social.claimWater(); social.claimCoins() }
+        social.topBackfill()
         view.post { save.migrate { showHome() }; sound?.music(true) }
     }
     private lateinit var save: Save
@@ -89,7 +95,16 @@ class MainActivity : Activity() {
         view.openMap(m, page)
         if (won != null) m.playWin(won)
     }
-    private fun openGarden(back: () -> Unit) {
+    /** a friend's (or a Top 3 player's) garden */
+    private fun visitFriend(pid: String, back: () -> Unit, only: Boolean) { social.scope.launch {
+        val d = try { com.alxmobileapps.flowerfever.social.Fb.get("profiles/$pid") } catch (e: Exception) { null }
+        if (d == null) { back(); return@launch }
+        val g = try { org.json.JSONObject(d.optString("g", "{}")) } catch (e: Exception) { org.json.JSONObject() }
+        val name = d.optString("name", "Gardener").take(16)
+        if (!only) { social.addFriend(org.json.JSONObject().put("p", pid).put("n", name).put("lv", d.opt("lv")).put("glv", d.opt("glv")).put("av", d.opt("av"))); save.persist() }
+        openGarden(back, com.alxmobileapps.flowerfever.garden.GardenScreen.Visit(pid, name, d.optInt("lv", 1), social.farmFromPublic(g), only))
+    } }
+    private fun openGarden(back: () -> Unit, visit: com.alxmobileapps.flowerfever.garden.GardenScreen.Visit? = null) {
         com.alxmobileapps.flowerfever.garden.Farm.load(assets); com.alxmobileapps.flowerfever.garden.Bouquets.load(assets)
         val g = com.alxmobileapps.flowerfever.garden.GardenScreen(save, sound, { n -> bmps.getOrPut(n) { try { assets.open(n).use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } } }, (Levels.all.size + 24) / 25,
             object : com.alxmobileapps.flowerfever.garden.GardenScreen.Host {
@@ -100,12 +115,13 @@ class MainActivity : Activity() {
                 override fun hideField() = this@MainActivity.hideField()
                 override fun share(png: android.graphics.Bitmap, file: String, text: String, done: (Boolean) -> Unit) = sharePic(png, file, text, done)
                 override fun savePic(png: android.graphics.Bitmap, file: String, done: (Boolean) -> Unit) = savePicture(png, file, done)
-            })
+            }, visit, social)
         view.closeHome(); view.openGarden(g)
     }
     private lateinit var frame: android.widget.FrameLayout
     private lateinit var waitView: com.alxmobileapps.flowerfever.ui.WaitView
     private lateinit var ads: Ads; private lateinit var billing: Billing
+    lateinit var social: com.alxmobileapps.flowerfever.social.Social
     /** the banner is wanted only while a level is being played (from level 11, not on the win card), like syncBanner() */
     private fun bannerTick() {
         val want = !save.s.optBoolean("noAds") && view.garden == null && view.map == null && !view.homeOpen && flow.playing && !flow.winOpen && flow.levelIdx >= 10

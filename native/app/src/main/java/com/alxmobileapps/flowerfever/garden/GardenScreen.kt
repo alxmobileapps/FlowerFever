@@ -11,15 +11,18 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.*
 import kotlin.random.Random
+import kotlinx.coroutines.launch
 
 /** My Garden (showMyGarden of the current game): the garden picture, the beds close up, and the bottom sheets. */
-class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitmap?, val chapters: Int, val host: Host) {
+class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitmap?, val chapters: Int, val host: Host, val visit: Visit? = null, val social: com.alxmobileapps.flowerfever.social.Social? = null) {
+    /** a friend's garden: the same picture, nothing to tap, and Water / Gift (only = Top 3 visit: just Back) */
+    class Visit(val pid: String, val name: String, val lv: Int, val farm: JSONObject, val only: Boolean)
     interface Host { fun play(); fun home(); fun gems(need: Int, done: (Boolean) -> Unit); fun share(png: Bitmap, file: String, text: String, done: (Boolean) -> Unit) { done(false) }; fun savePic(png: Bitmap, file: String, done: (Boolean) -> Unit) { done(false) }
         /** a real text box over the screen at [r] (css px); null text hides it */
         fun field(r: android.graphics.RectF, text: String, max: Int, hint: String, onChange: (String) -> Unit) {}
         fun hideField() {} }
     var W = 393f; var H = 851f
-    val f: JSONObject = Farm.farm(save)
+    val f: JSONObject = visit?.farm ?: Farm.farm(save)
     var view = -1; var area: String? = null; var moving = false; var moveFrom: Int? = null
     var root = Box(); private val stageR = android.graphics.RectF()
     var sheet: Box? = null; private var sheetT0 = 0L
@@ -39,6 +42,7 @@ class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitma
 
     fun open(w: Float, h: Float) {
         W = w; H = h; render()
+        if (visit != null) return
         if (!f.has("lvSeen") || f.optInt("lvSeen") == 0) { f.put("lvSeen", lv()); persist() } else if (lv() > f.optInt("lvSeen")) levelUp(f.optInt("lvSeen"))
         if (f.optInt("seen") == 0) { f.put("seen", 1); persist()
             sheetShow { h3("🌷 Welcome to your garden!"); p("Win levels to earn $COIN ${b("flower coins")} and 💧 water."); p("Here are $COIN${b(100)} and 💧${b(5)} to start!"); btns { btn("Let's plant!", id = "x") { closeSheet() } } }
@@ -66,11 +70,11 @@ class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitma
     private fun chip(init: Box.() -> Unit) = Box { row = true; align = "center"; gap = 5f; bg = "#fff"; radius = 999f; shadow = "0 3px 0 #ead9bd"; p(5f, 12f, 5f, 6f); init() }
     private fun bar() = Box { row = true; align = "center"; gap = 8f; m(2f, 0f, 8f, 0f)
         add(chip { p(6f, 9f, 6f, 9f); add(Cards.iconBox(Cards.icon(listOf(Css.Shape("M3.5 11 12 4l8.5 7", stroke = "#c2477a", width = 2.4f, cap = "round", join = "round"), Css.Shape("M6 9.5V20h4.5v-5.5h3V20H18V9.5", stroke = "#c2477a", width = 2.4f, cap = "round", join = "round")), "#c2477a"), 24f)); onTap = { tut?.stop(); host.home() } })
-        add(chip { box { width = 22f; height = 22f; paintExtra = { ctx, r, _ -> Cards.drawCoin(ctx, r.left, r.top, 22f) } }
+        if (visit == null) add(chip { box { width = 22f; height = 22f; paintExtra = { ctx, r, _ -> Cards.drawCoin(ctx, r.left, r.top, 22f) } }
             txt(coins.toString()) { font = Css.Font(Css.BALOO, 19f, 800); color = INK; lineH = 19f }
             txt("+") { font = Css.Font(Css.BALOO, 15f, 900); color = "#fff"; lineH = 20f; width = 20f; height = 20f; textAlign = "center"; radius = 10f; bg = "rgb(63, 174, 74)"; m(0f, 0f, 0f, 2f) }
             onTap = { exchange() } })
-        add(chip { txt("💧") { font = Css.Font("system", 18f, 400); lineH = 20f }; txt(water.toString()) { font = Css.Font(Css.BALOO, 19f, 800); color = INK; lineH = 19f } })
+        if (visit == null) add(chip { txt("💧") { font = Css.Font("system", 18f, 400); lineH = 20f }; txt(water.toString()) { font = Css.Font(Css.BALOO, 19f, 800); color = INK; lineH = 19f } })
         val L = Farm.level(f.optInt("xp"))
         add(Box { grow = 1f; bg = "#fff"; radius = 999f; shadow = "0 3px 0 #ead9bd"; p(6f, 12f, 6f, 12f)
             txt("Garden Lv ${L.lv}") { font = Css.Font(Css.BALOO, min(13f, max(10f, W * .031f)), 800); color = "#3d7a2e"; lineH = min(13f, max(10f, W * .031f)); m(0f, 22f, 4f, 0f) }
@@ -82,6 +86,7 @@ class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitma
     fun bedsAndAreas(): List<JSONObject> { val l = ArrayList<JSONObject>(); val beds = f.getJSONArray("beds"); for (i in Farm.BEDS.indices) l.add(beds.getJSONObject(i)); for (k in Farm.XAREAS.keys) l.add(f.getJSONObject("areas").getJSONObject(k)); return l }
     private fun hintBox(): Box {
         val hf = Css.Font(Css.NUNITO, 15f, 700)
+        visit?.let { v -> return RichBox("${b(v.name)}'s garden · Level ${v.lv} · Garden Lv ${lv()}", hf, Css.Font(Css.NUNITO, 15f, 900), "rgb(122, 90, 64)", lh = 19.5f) }
         if (view < 0) { val nr = readyAll()
             if (nr > 0) return Box { align = "center"; txt("🌸 Pick all · $nr") { font = Css.Font(Css.BALOO, 17f, 800); color = "#fff"; lineH = 20.4f; p(8f, 18f, 8f, 18f); radius = 999f; bg = "linear-gradient(180deg,#ff8ab4,#e8467e)"; shadow = "0 3px 0 #b8325f"; onTap = { pickAll(this) } } }
             return Box { text = "Tap a flower bed to plant. Tap the house to change it."; font = hf; color = "rgb(122, 90, 64)"; lineH = 19.5f; textAlign = "center" } }
@@ -99,6 +104,12 @@ class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitma
         txt(bq.invCount().toString()) { font = Css.Font(Css.BALOO, 15f, 900); color = "#fff"; lineH = 15f; bg = "#e8467e"; radius = 999f; p(1f, 8f, 1f, 8f); m(-1f, 0f, -1f, 4f) }
         onTap = { bq.basketSheet() } }
     private fun buttons(): Box = Box { gap = 10f
+        val v = visit
+        if (v != null) { box { row = true; gap = 10f; add(fbtn("⬅ Back", "alt") { close() })
+            if (!v.only) { val done = social?.wateredToday(v.pid) == true; val gave = social?.giftedToday(v.pid) == true
+                add(fbtn(if (done) "✓ Watered" else "💧 Water", "main") { if (!done) waterIt() }.also { b -> b.bg = "linear-gradient(180deg,#8fd3ff,#4aa8e8)"; b.shadow = "inset 0 2px 0 rgba(255,255,255,.4),0 5px 0 #2f7fbf"; if (done) b.opacity = .45f })
+                add(RichBox(if (gave) "✓ Gifted" else "🎁 $COIN${com.alxmobileapps.flowerfever.social.Social.COIN_GIFT}", Css.Font(Css.BALOO, 17f, 800), Css.Font(Css.BALOO, 17f, 800), "#5a3a10", lh = 17f).also { b -> b.grow = 1f; b.p(12f, 6f, 10f, 6f); b.radius = 18f; b.bg = "linear-gradient(180deg,#ffd77a,#f3a72a)"; b.shadow = "inset 0 2px 0 rgba(255,255,255,.4),0 5px 0 #c27a12"; if (gave) b.opacity = .45f else b.onTap = { giftIt() } }) } }
+            return@Box }
         if (view < 0) {
             box { row = true; gap = 10f; add(basketBtn(true)); add(fbtn("💐 Album", "bk") { bq.albumSheet() }.also { b -> if (bq.anyMake()) b.paintExtra = { ctx, r, _ -> Css.box(ctx, r.right - 22f, r.top + 8f, 12f, 12f, 6f, "#e8467e", "0 0 0 2px #fff") } }) }
             box { row = true; gap = 10f; add(fbtn("🏠 House", "alt") { houseSheet() }); add(fbtn("🛍 Store", "alt") { storeSheet() }); add(fbtn("▶ Play", "main") { close() }) }
@@ -110,6 +121,7 @@ class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitma
     // ---------- the picture ----------
     private fun px(r: FloatArray, sw: Float, sh: Float) = floatArrayOf(r[0] / 100 * sw, r[1] / 100 * sh, r[2] / 100 * sw, r[3] / 100 * sh)
     private fun stageKids(stage: Box, sw: Float, sh: Float) {
+        if (visit != null) return
         fun tapBox(r: FloatArray, bid: String = "", tap: (Box) -> Unit) { val q = px(r, sw, sh); stage.add(Box { id = bid; width = q[2]; height = q[3]; absAt(l = q[0], t = q[1]); val me = this; onTap = { tap(me) } }) }
         if (view < 0) {
             tapBox(Farm.houseBox(f.optString("house"))) { houseSheet() }
@@ -134,7 +146,7 @@ class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitma
             val beds = f.getJSONArray("beds")
             Farm.BEDS.forEachIndexed { bi, bd -> val s = beds.getJSONObject(bi); for (i in bd.cells.indices) { val c = px(bd.cells[i], sw, sh); val p = if (s.optInt("open") == 1) Farm.plot(s, i) else null; drawPlant(ctx, c, p, Farm.plotState(p, nowMs), t, false) } }
             pets.draw(ctx, sw, sh, t, ground = true)
-            Farm.BEDS.forEachIndexed { bi, bd -> val s = beds.getJSONObject(bi); if (s.optInt("open") != 1) { val q = px(bedBoxes[bi]!!, sw, sh); lockLabel(ctx, q[0] + q[2] / 2, q[1] + q[3] / 2, "🔒 ${bd.n}", "Garden Level ${bd.lv} · $COIN${bd.coins}", 10.5f) } }
+            Farm.BEDS.forEachIndexed { bi, bd -> val s = beds.getJSONObject(bi); if (s.optInt("open") != 1 && visit == null) { val q = px(Farm.BEDS[bi].box.let { floatArrayOf(it[0] - 1, it[1] - 1, it[2] + 2, it[3] + 2) }, sw, sh); lockLabel(ctx, q[0] + q[2] / 2, q[1] + q[3] / 2, "🔒 ${bd.n}", "Garden Level ${bd.lv} · $COIN${bd.coins}", 10.5f) } }
             for ((k, a) in Farm.XAREAS) { val s = f.getJSONObject("areas").getJSONObject(k); val q = px(a.box, sw, sh)
                 if (s.optInt("open") == 1) { var rdy = 0
                     a.cells.forEachIndexed { i, cc -> val p = Farm.plot(s, i); val st = Farm.plotState(p, nowMs); if (st == "ready") rdy++
@@ -143,7 +155,7 @@ class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitma
                                 ctx.save(); ctx.shadowColor = "rgba(120,200,255,.9)"; ctx.shadowBlur = 4f * ctx.scaleNow; ctx.strokeStyle = "rgba(255,255,255,.95)"; ctx.lineWidth = 2.5f
                                 ctx.beginPath(); ctx.ellipse(dx + dw / 2, dy + dh * .5f, dw * .4f - 1.25f, dh * .2f - 1.25f, 0f, 0f, TAU); ctx.stroke(); ctx.restore() } } }
                     if (rdy > 0) Css.text(ctx, "🌸", q[0] + q[2] * .96f - 18f, q[1] + q[3] * .04f, 22f, Css.Font("system", 18f, 400), "#000", "left", "0 1px 2px rgba(0,0,0,.4)")
-                } else lockLabel(ctx, q[0] + q[2] / 2, q[1] + q[3] * (if (a.kind == "tree") .62f else .5f), "🔒 Lv ${a.lv}", null, 11f) }
+                } else if (visit == null) lockLabel(ctx, q[0] + q[2] / 2, q[1] + q[3] * (if (a.kind == "tree") .62f else .5f), "🔒 Lv ${a.lv}", null, 11f) }
         } else {
             val s = f.getJSONArray("beds").getJSONObject(view)
             Farm.BED_CELLS.forEachIndexed { i, cc -> val c = px(cc, sw, sh); val p = Farm.plot(s, i); val st = Farm.plotState(p, nowMs)
@@ -206,9 +218,30 @@ class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitma
             val k = min(1f, (t - sheetT0) / 250f); val e = 1 - (1 - k).pow(2); ctx.save(); ctx.globalAlpha = e; val s = .6f + .4f * e
             ctx.translate(c.frame.centerX(), c.frame.centerY()); ctx.scale(s, s); ctx.translate(-c.frame.centerX(), -c.frame.centerY()); c.draw(ctx, t); ctx.restore() }
         waterAt?.let { r -> if (t - waterT0 > 1700) waterAt = null else { ctx.save(); ctx.translate(r.left + r.width() / 2 + 3f, r.top - r.height() * .38f + 18f); ctx.rotate(Math.toRadians(-25.0).toFloat()); Css.text(ctx, "🚿", 0f, -18f, 36f, Css.Font("system", 30f, 400), "#000", "left"); ctx.restore() } }
+        drawDrops(ctx, t)
         tut?.draw(ctx, t)
     }
     private var waterAt: android.graphics.RectF? = null; private var waterT0 = 0L
+    private val drops = ArrayList<FloatArray>()   // x %, delay ms, start
+    private fun drawDrops(ctx: Ctx, t: Long) { drops.removeAll { t - it[2] - it[1] > 1500 }
+        for (d in drops) { val q = ((t - d[2] - d[1]) / 1500f); if (q < 0) continue; val e = q * q; val a = if (q < .15f) q / .15f else 1 - (q - .15f) / .85f
+            ctx.save(); ctx.globalAlpha = a.coerceIn(0f, 1f); Css.text(ctx, "💧", stageR.left + stageR.width() * d[0] / 100, stageR.top - stageR.height() * .06f + 26f * 5.6f * e * 1.25f, 32f, Css.Font("system", 26f, 400), "#000", "left"); ctx.restore() } }
+    private fun waterIt() { val v = visit ?: return; val so = social ?: return
+        so.scope.launch { val r = so.water(v.pid, v.name)
+            if (r.ok) { sound?.sfx("create"); sound?.haptic("swap"); render(); repeat(14) { drops.add(floatArrayOf(15 + Random.nextFloat() * 70, Random.nextFloat() * 600, now.toFloat())) }
+                sheetShow { h3("💧 Watered!"); p("${b(v.name)} gets 💧${b("+1")} next time they play."); if (r.got > 0) p("You get 💧${b("+1")} and ⭐${b("+${com.alxmobileapps.flowerfever.social.Social.WATER_XP}")} Garden XP!", big = true) else p("You've had today's ${com.alxmobileapps.flowerfever.social.Social.WATER_GIVE_MAX} water rewards. Come back tomorrow for more!"); btns { btn("Lovely!") { closeSheet() } } } }
+            else sheetShow { h3("💧 Not watered"); p(r.msg.ifEmpty { "Couldn't reach the garden. Check your internet and try again." }); btns { btn("OK") { closeSheet() } } } } }
+    private fun giftIt() { val v = visit ?: return; val so = social ?: return; val G = com.alxmobileapps.flowerfever.social.Social.COIN_GIFT
+        val mine = Farm.farm(save)
+        if (!so.gardenStarted()) { sheetShow { h3("🎁 Gift $COIN$G"); p(so.GIFT_LOCKED); btns { btn("OK", "alt") { closeSheet() } } }; return }
+        val have = mine.optInt("coins"); val can = have >= G
+        sheetShow { h3("🎁 Gift $COIN$G"); p(if (can) "Send ${b(G)} of your flower coins to ${b(v.name)}?" else "You need $COIN${b(G)} to send a gift.")
+            p("You have $COIN${b(have)}" + if (can) " · You get ⭐${b("+${com.alxmobileapps.flowerfever.social.Social.GIFT_XP}")} Garden XP" else "")
+            btns { if (can) btn("Send gift") { so.scope.launch { val r = so.gift(v.pid, v.name); render()
+                    if (r.ok) { sound?.sfx("create"); sound?.haptic("swap"); sheetShow { h3("🎁 Gift sent!"); p("${b(v.name)} gets $COIN${b(G)} next time they play."); btns { btn("Lovely!") { closeSheet() } } } }
+                    else sheetShow { h3("🎁 Gift $COIN$G"); p(r.msg); btns { btn("OK", "alt") { closeSheet() } } } } }
+                btn(if (can) "Not now" else "OK", "alt") { closeSheet() } } }
+    }
     private fun sig(): String { val sb = StringBuilder(); val nowMs = System.currentTimeMillis(); for (s in bedsAndAreas()) { for (i in 0 until Farm.plots(s).length()) sb.append(Farm.plotState(Farm.plot(s, i), nowMs)[0]); sb.append('|') }; return sb.toString() }
     private var dragBox: Box? = null
     fun down(x: Float, y: Float) { dragBox = sheet?.scroller(x, y) }

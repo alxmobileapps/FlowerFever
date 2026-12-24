@@ -1,0 +1,226 @@
+package com.alxmobileapps.flowerfever.social
+
+import com.alxmobileapps.flowerfever.game.Save
+import com.alxmobileapps.flowerfever.garden.Farm
+import kotlinx.coroutines.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.security.SecureRandom
+import java.util.Calendar
+
+/**
+ * Player ID, public profile, water and coin gifts, friends, blocked players and the level Top 3 — the same rules
+ * and documents as the current app (socEnsure, socPublish, socWater, socGift, socClaim*, lvTop*), so players on the
+ * old and the new app see each other.
+ */
+class Social(val save: Save, val levelsCount: Int) {
+    val scope = MainScope()
+    companion object {
+        const val FRIENDS_MAX = 60; const val WATER_GIVE_MAX = 5; const val WATER_GET_MAX = 10; const val COIN_GIFT = 100; const val COIN_GET_MAX = 300; const val GIFT_XP = 2; const val WATER_XP = 1
+        const val SYNC_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; const val FL_ASK_MS = 24 * 3600 * 1000L; const val TOP_MS = 600000L; const val TOP_MAX = 5e6
+        val NICK_BAD = listOf("fuck", "fuk", "fck", "shit", "bitch", "cunt", "asshole", "bastard", "whore", "slut", "nigg", "faggot", "retard", "rapist", "porn", "penis", "vagina", "boob", "puta", "putang", "tangina", "tanginamo", "gago", "ulol", "tarantado", "kantot", "kupal", "pakyu", "pakshet", "burat", "pokpok", "hindot", "punyeta", "pucha", "jakol", "bilat", "kingina", "inamo", "motherf", "dickhead", "pussy")
+        val NICK_BAD_WORD = listOf("sex", "dick", "cock", "tanga", "bobo", "titi", "puke", "suso", "tae", "leche", "shet", "inutil", "kiki", "nazi", "hitler", "kill", "die")
+        fun looksLikePhone(t: String) = Regex("[0-9OoIl|]{7,}").findAll(t.replace(Regex("[\\s\\-.+()]"), "")).any { it.value.any { c -> c.isDigit() } }
+        fun nickProblem(v: String): String {
+            val t = v.replace(Regex("\\s+"), " ").trim()
+            if (t.length < 2) return "Please use at least 2 letters."
+            if (t.length > 16) return "Please use 16 letters or fewer."
+            if (Regex("https?:|www\\.|\\.com|@", RegexOption.IGNORE_CASE).containsMatchIn(t)) return "Please don't use links or emails in your name."
+            if (looksLikePhone(t)) return "Please don't use your phone number. Type your name 🌷"
+            val leet = t.lowercase().replace(Regex("[4@]"), "a").replace("3", "e").replace(Regex("[1!|]"), "i").replace("0", "o").replace(Regex("[5$]"), "s").replace("7", "t")
+            val joined = leet.replace(Regex("[^a-z]"), ""); val words = leet.split(Regex("[^a-z]+")).filter { it.isNotEmpty() }
+            if (NICK_BAD.any { joined.contains(it) } || words.any { it in NICK_BAD_WORD }) return "Please choose a kinder name 🌷"
+            return ""
+        }
+        fun pidShow(p: String) = if (p.length > 2) p.take(2) + "-" + p.drop(2) else p
+        fun pidParse(v0: String): String { var v = v0.uppercase().replace(Regex("[^A-Z0-9]"), ""); if (v.length == 6) v = "FF$v"; return if (Regex("^FF[A-Z0-9]{6}$").matches(v)) v else "" }
+        fun firstName(s: String) = s.trim().split(Regex("\\s+")).firstOrNull() ?: ""
+        fun dayKey(): String { val d = Calendar.getInstance(); return "%d%02d%02d".format(d.get(Calendar.YEAR), d.get(Calendar.MONTH) + 1, d.get(Calendar.DAY_OF_MONTH)) }
+    }
+    private val s get() = save.s
+    val pid get() = s.optString("pid")
+    fun pidNew(): String { val r = SecureRandom(); return "FF" + (0 until 6).joinToString("") { SYNC_CHARS[r.nextInt(SYNC_CHARS.length)].toString() } }
+    fun ensure() { var ch = false; if (s.optString("pid").isEmpty()) { s.put("pid", pidNew()); ch = true }; if (s.optString("nick").isEmpty()) { s.put("nick", "Gardener " + pid.takeLast(4)); ch = true }; if (ch) save.persist() }
+    fun isBlocked(p: String) = s.optJSONArray("blocked")?.let { a -> (0 until a.length()).any { a.optString(it) == p } } ?: false
+    private fun dayMap(k: String) = s.optJSONObject(k)
+    fun wateredToday(p: String) = dayMap("watered")?.optString(p) == dayKey()
+    fun giftedToday(p: String) = dayMap("gifted")?.optString(p) == dayKey()
+    fun friends(): JSONArray = s.optJSONArray("friends") ?: JSONArray().also { s.put("friends", it) }
+    fun isFriend(p: String) = friends().let { a -> (0 until a.length()).any { a.optJSONObject(it)?.optString("p") == p } }
+    fun addFriend(x: JSONObject) {
+        val p = x.optString("p"); if (p.isEmpty() || p == pid) return
+        val a = friends(); var old = JSONObject(); val keep = JSONArray()
+        for (i in 0 until a.length()) { val y = a.optJSONObject(i) ?: continue; if (y.optString("p") == p) old = y else keep.put(y) }
+        for (k in x.keys()) old.put(k, x.get(k)); old.put("at", System.currentTimeMillis())
+        val out = JSONArray().put(old); for (i in 0 until keep.length()) if (out.length() < FRIENDS_MAX) out.put(keep.get(i)); s.put("friends", out)
+    }
+
+    // ---------- my public profile ----------
+    private fun gardenPublic(): String {
+        val f = Farm.farm(save)
+        fun pl(p: JSONObject?): Any = if (p != null && Farm.SEEDS.containsKey(p.optString("b"))) JSONArray().put(p.optString("b")).put(Math.round(p.optDouble("at"))).put(Math.round(p.optDouble("ms"))) else 0
+        fun arr(st: JSONObject) = JSONArray().put(if (st.optInt("open") == 1) 1 else 0).put(JSONArray().also { a -> val pls = st.optJSONArray("plots") ?: JSONArray(); for (i in 0 until pls.length()) a.put(pl(pls.optJSONObject(i))) })
+        val a = JSONObject(); val areas = f.optJSONObject("areas") ?: JSONObject(); for (k in areas.keys()) a.put(k, arr(areas.getJSONObject(k)))
+        val b = JSONArray(); val beds = f.getJSONArray("beds"); for (i in 0 until beds.length()) b.put(arr(beds.getJSONObject(i)))
+        return JSONObject().put("h", f.optString("house")).put("x", f.optInt("xp")).put("pt", f.optJSONObject("pets") ?: JSONObject()).put("b", b).put("a", a).toString()
+    }
+    private fun stars(): Int { val st = s.optJSONObject("stars") ?: return 0; return st.keys().asSequence().sumOf { st.optInt(it) } }
+    private fun profileData(uid: String): JSONObject {
+        val d = JSONObject().put("uid", uid).put("name", s.optString("nick")).put("av", s.optString("avatar", "0").toIntOrNull() ?: 0).put("lv", s.optInt("unlocked", 1)).put("stars", stars())
+            .put("glv", Farm.level(Farm.farm(save).optInt("xp")).lv).put("g", gardenPublic()).put("at", System.currentTimeMillis())
+        if (s.optBoolean("hideMe")) d.put("hide", true)
+        s.optJSONObject("flAsk")?.let { a -> val sd = Farm.SEEDS[a.optString("f")]; val at = a.optLong("at"); val now = System.currentTimeMillis()
+            if (sd != null && (sd.r == "Common" || sd.r == "Uncommon") && at > 0 && now - at < FL_ASK_MS && at < now + 3600000) d.put("ask", JSONObject().put("f", a.optString("f")).put("at", at)) }
+        return d
+    }
+    private var last = ""; private var lastAt = 0L; private var busy: Deferred<Boolean>? = null; var lastErr: Exception? = null
+    private fun isDenied(e: Exception?) = e != null && Regex("permission|denied|insufficient", RegexOption.IGNORE_CASE).containsMatchIn("${e.javaClass.simpleName} ${e.message}")
+    fun why(e: Exception?): String { val t = "${e?.javaClass?.simpleName} ${e?.message}"
+        if (Regex("not signed in|anonymous|operation-not-allowed|admin-restricted", RegexOption.IGNORE_CASE).containsMatchIn(t)) return "Friends' gardens can't sign in yet. (Firebase: turn on Anonymous sign-in.)"
+        if (isDenied(e)) return "Friends' gardens are switched off on the server. (Firebase: publish the Firestore rules.)"
+        return "Couldn't reach the garden. Check your internet and try again." }
+    suspend fun publish(force: Boolean = false): Boolean {
+        busy?.let { return it.await() }
+        val job = scope.async {
+            ensure()
+            val uid = Fb.uid() ?: run { lastErr = Exception("not signed in"); return@async false }
+            val d = profileData(uid); val sig = JSONObject(d.toString()).put("at", 0).toString()
+            if (!force && sig == last && System.currentTimeMillis() - lastAt < 270000) return@async true
+            try { Fb.set("profiles/$pid", d); last = sig; lastAt = System.currentTimeMillis(); lastErr = null; true }
+            catch (e: Exception) { lastErr = e
+                if (!isDenied(e)) return@async false
+                val other = try { Fb.get("profiles/$pid") } catch (e2: Exception) { return@async false }
+                if (other == null || other.optString("uid") == uid) return@async false
+                s.put("pid", pidNew()); if (Regex("^Gardener [A-Z0-9]{4}$").matches(s.optString("nick"))) s.put("nick", "Gardener " + pid.takeLast(4)); save.persist()
+                try { Fb.set("profiles/$pid", d.put("name", s.optString("nick"))); last = sig; lastAt = System.currentTimeMillis(); true } catch (e4: Exception) { false } }
+        }
+        busy = job; return try { job.await() } finally { busy = null }
+    }
+    private var soonJob: Job? = null
+    fun soon() { soonJob?.cancel(); soonJob = scope.launch { delay(if (System.currentTimeMillis() - lastAt > 120000) 8000 else 60000); publish() } }
+    suspend fun forget() { if (pid.isEmpty()) return; try { Fb.del("profiles/$pid") } catch (_: Exception) {}; last = "" }
+
+    // ---------- gifts ----------
+    class Result(val ok: Boolean = false, val msg: String = "", val got: Int = 0, val short: Boolean = false)
+    private fun putDay(k: String, p: String) { val today = dayKey(); val o = JSONObject(); dayMap(k)?.let { m -> for (x in m.keys()) if (m.optString(x) == today) o.put(x, today) }; o.put(p, today); s.put(k, o) }
+    suspend fun water(p: String, name: String): Result {
+        if (wateredToday(p)) return Result(msg = "You already watered this garden today.")
+        if (!publish()) return Result(msg = why(lastErr))
+        val today = dayKey()
+        try { Fb.set("profiles/$p/water/${pid}_$today", JSONObject().put("from", pid).put("name", s.optString("nick")).put("day", today).put("at", System.currentTimeMillis())) }
+        catch (e: Exception) { if (!isDenied(e)) return Result(msg = why(e)); putDay("watered", p); save.persist(); return Result(msg = "You already watered this garden today.") }
+        putDay("watered", p)
+        var g = s.optJSONObject("waterGave"); if (g == null || g.optString("d") != today) { g = JSONObject().put("d", today).put("n", 0); s.put("waterGave", g) }
+        var got = 0; if (g.optInt("n") < WATER_GIVE_MAX) { g.put("n", g.optInt("n") + 1); got = 1; val f = Farm.farm(save); f.put("water", f.optInt("water") + 1); f.put("xp", f.optInt("xp") + WATER_XP) }
+        addFriend(JSONObject().put("p", p).put("n", name)); save.persist(); return Result(ok = true, got = got)
+    }
+    fun gardenStarted(): Boolean { val f = s.optJSONObject("farm") ?: return false; if (f.optInt("tut") == 1 || f.optInt("xp") > 0) return true
+        return Farm.farm(save).let { ff -> val l = ArrayList<JSONObject>(); val b = ff.getJSONArray("beds"); for (i in 0 until b.length()) l.add(b.getJSONObject(i)); ff.optJSONObject("areas")?.let { a -> for (k in a.keys()) l.add(a.getJSONObject(k)) }
+            l.any { st -> val pl = st.optJSONArray("plots") ?: JSONArray(); (0 until pl.length()).any { pl.optJSONObject(it) != null } } } }
+    val GIFT_LOCKED = "Plant your first flower in My Garden first. Then you can send coin gifts to friends."
+    suspend fun gift(p: String, name: String): Result {
+        if (!gardenStarted()) return Result(msg = GIFT_LOCKED)
+        if (giftedToday(p)) return Result(msg = "You already sent a gift to this friend today.")
+        val f = Farm.farm(save); if (f.optInt("coins") < COIN_GIFT) return Result(msg = "You need $COIN_GIFT flower coins to send a gift.", short = true)
+        if (!publish()) return Result(msg = why(lastErr))
+        val today = dayKey()
+        try { Fb.set("profiles/$p/coins/${pid}_$today", JSONObject().put("from", pid).put("name", s.optString("nick")).put("day", today).put("n", COIN_GIFT).put("at", System.currentTimeMillis())) }
+        catch (e: Exception) { if (!isDenied(e)) return Result(msg = why(e)); putDay("gifted", p); save.persist(); return Result(msg = "You already sent a gift to this friend today.") }
+        f.put("coins", f.optInt("coins") - COIN_GIFT); f.put("xp", f.optInt("xp") + GIFT_XP); putDay("gifted", p)
+        addFriend(JSONObject().put("p", p).put("n", name)); save.persist(); return Result(ok = true)
+    }
+    /** what friends sent since last time, for the "Gifts from friends" window */
+    class News(val names: MutableList<String> = ArrayList(), var gain: Int = 0, val cnames: MutableList<String> = ArrayList(), var coins: Int = 0)
+    var news: News? = null
+    suspend fun claimCoins() {
+        if (pid.isEmpty()) return
+        val docs = try { Fb.list("profiles/$pid/coins") } catch (e: Exception) { return }; if (docs.isEmpty()) return
+        val today = dayKey(); var cg = s.optJSONObject("coinGot"); if (cg == null || cg.optString("d") != today) { cg = JSONObject().put("d", today).put("n", 0); s.put("coinGot", cg) }
+        val names = ArrayList<String>(); var gain = 0
+        for ((id, d) in docs.sortedBy { it.second.optLong("at") }) {
+            if (cg.optInt("n") + COIN_GIFT > COIN_GET_MAX) break
+            try { Fb.del("profiles/$pid/coins/$id") } catch (e: Exception) { continue }
+            val from = d.optString("from"); if (from.isNotEmpty() && isBlocked(from)) continue
+            val nm = d.optString("name").take(16); if (nm.isNotEmpty() && nm !in names) names.add(nm)
+            if (from.isNotEmpty()) addFriend(JSONObject().put("p", from).put("n", nm).put("gb", today))
+            cg.put("n", cg.optInt("n") + COIN_GIFT); gain += COIN_GIFT }
+        if (gain > 0) { val f = Farm.farm(save); f.put("coins", f.optInt("coins") + gain); save.persist() }
+        if (names.isNotEmpty()) { val n = news ?: News().also { news = it }; n.cnames.addAll(names); n.coins += gain }
+    }
+    suspend fun claimWater() {
+        if (pid.isEmpty()) return
+        val docs = try { Fb.list("profiles/$pid/water") } catch (e: Exception) { return }; if (docs.isEmpty()) return
+        val today = dayKey(); var wg = s.optJSONObject("waterGot"); if (wg == null || wg.optString("d") != today) { wg = JSONObject().put("d", today).put("n", 0); s.put("waterGot", wg) }
+        val names = ArrayList<String>(); var gain = 0
+        for ((id, d) in docs) {
+            try { Fb.del("profiles/$pid/water/$id") } catch (e: Exception) { continue }
+            val from = d.optString("from"); if (from.isNotEmpty() && isBlocked(from)) continue
+            val nm = d.optString("name").take(16); if (nm.isNotEmpty() && nm !in names) names.add(nm)
+            if (from.isNotEmpty()) addFriend(JSONObject().put("p", from).put("n", nm).put("wb", today))
+            if (wg.optInt("n") < WATER_GET_MAX) { wg.put("n", wg.optInt("n") + 1); gain++ } }
+        if (gain > 0) { val f = Farm.farm(save); f.put("water", f.optInt("water") + gain) }
+        save.persist()
+        if (names.isNotEmpty()) { val n = news ?: News().also { news = it }; n.names.addAll(names); n.gain += gain }
+    }
+    suspend fun block(p: String, name: String) {
+        val b = s.optJSONArray("blocked") ?: JSONArray(); val set = LinkedHashSet<String>(); for (i in 0 until b.length()) set.add(b.optString(i)); set.add(p)
+        s.put("blocked", JSONArray(set.toList().takeLast(200)))
+        val fr = friends(); val keep = JSONArray(); for (i in 0 until fr.length()) fr.optJSONObject(i)?.let { if (it.optString("p") != p) keep.put(it) }; s.put("friends", keep); save.persist()
+        if (pid.isEmpty()) return
+        try { Fb.set("reports/${pid}_$p", JSONObject().put("pid", p).put("name", name.take(16)).put("by", pid).put("why", "blocked").put("at", System.currentTimeMillis())) } catch (_: Exception) {}
+    }
+
+    // ---------- level Top 3 ----------
+    class Top(val p: String, val n: String, val sc: Long)
+    private val topCache: JSONObject by lazy { try { JSONObject(save.getKv("ff.top") ?: "{}") } catch (e: Exception) { JSONObject() } }
+    private fun topKeep() = save.setKv("ff.top", topCache.toString())
+    private fun topName(n0: String): String { val n = n0.trim().take(16); return if (n.isEmpty() || looksLikePhone(n) || Regex("https?:|www\\.|\\.com|@", RegexOption.IGNORE_CASE).containsMatchIn(n)) "Player" else n }
+    fun topClean(a: Any?): List<Top> { val arr = a as? JSONArray ?: return emptyList(); val out = ArrayList<Top>()
+        for (i in 0 until arr.length()) { val x = arr.optJSONObject(i) ?: continue; val p = x.opt("p") as? String ?: continue; val sc = x.opt("s") as? Number ?: continue
+            if (!Regex("^FF[A-Z0-9]{6}$").matches(p) || sc.toDouble() <= 0 || sc.toDouble() > TOP_MAX) continue; out.add(Top(p, topName(x.optString("n")), Math.round(sc.toDouble()))) }
+        return out.take(3) }
+    suspend fun topChapter(ch: Int, fresh: Boolean = false): JSONObject {
+        val c = topCache.optJSONObject(ch.toString())
+        if (!fresh && c != null && System.currentTimeMillis() - c.optLong("t") < TOP_MS) return c.getJSONObject("d")
+        val d = Fb.get("lvtop/c$ch") ?: JSONObject(); topCache.put(ch.toString(), JSONObject().put("t", System.currentTimeMillis()).put("d", d)); topKeep(); return d
+    }
+    private fun topMerge(list: Any?, sc: Long): JSONArray? {
+        val cur = topClean(list); val me = pid; val old = cur.find { it.p == me }
+        if (old != null && old.sc >= sc) return null
+        val out = (cur.filter { it.p != me } + Top(me, s.optString("nick", "Player").take(16), sc)).sortedByDescending { it.sc }.take(3)
+        if (out.none { it.p == me }) return null
+        return JSONArray().also { a -> out.forEach { a.put(JSONObject().put("p", it.p).put("n", it.n).put("s", it.sc)) } }
+    }
+    fun topSubmit(i: Int, score: Long) { scope.launch {
+        if (pid.isEmpty() || s.optBoolean("hideMe") || score <= 0 || score > TOP_MAX) return@launch
+        val ch = i / 25; val k = "a${i % 25}"; val c = topCache.optJSONObject(ch.toString())
+        if (c != null && System.currentTimeMillis() - c.optLong("t") < TOP_MS) { val l = topClean(c.getJSONObject("d").opt(k)); if (l.size >= 3 && l[2].sc >= score && l.none { it.p == pid }) return@launch }
+        try { val d = topChapter(ch, true); val out = topMerge(d.opt(k), score) ?: return@launch; Fb.merge("lvtop/c$ch", JSONObject().put(k, out)); d.put(k, out); topKeep() } catch (_: Exception) {}
+    } }
+    /** once: the best scores already on this phone */
+    fun topBackfill() { scope.launch {
+        delay(20000 + (Math.random() * 60000).toLong())
+        if (s.optInt("topUp") == 1 || pid.isEmpty() || s.optBoolean("hideMe")) return@launch
+        val best = s.optJSONObject("best") ?: JSONObject(); val byCh = HashMap<Int, MutableList<Int>>()
+        for (k in best.keys()) { val i = k.toIntOrNull() ?: continue; if (best.optDouble(k) > 0 && i < levelsCount) byCh.getOrPut(i / 25) { ArrayList() }.add(i) }
+        for ((ch, list) in byCh) {
+            try { val d = topChapter(ch, true); val upd = JSONObject()
+                for (i in list) { val k = "a${i % 25}"; val out = topMerge(d.opt(k), minOf(TOP_MAX, best.optDouble(i.toString())).let { Math.round(it) }); if (out != null) { upd.put(k, out); d.put(k, out) } }
+                if (upd.length() > 0) Fb.merge("lvtop/c$ch", upd); topKeep()
+            } catch (e: Exception) { return@launch }
+            delay(1500) }
+        s.put("topUp", 1); save.persist()
+    } }
+    /** a friend's public garden, as a farm the garden screen can draw (farmFromPublic) */
+    fun farmFromPublic(o: JSONObject): JSONObject {
+        fun pl(a: Any?): Any = (a as? JSONArray)?.takeIf { Farm.SEEDS.containsKey(it.optString(0)) }?.let { JSONObject().put("b", it.optString(0)).put("at", it.optDouble(1, 0.0).toLong()).put("ms", it.optDouble(2, 1.0).takeIf { v -> v != 0.0 } ?: 1.0) } ?: JSONObject.NULL
+        val f = JSONObject().put("coins", 0).put("water", 0).put("xp", o.optInt("x")).put("house", if (Farm.HOUSES.any { it.k == o.optString("h") }) o.optString("h") else "h1").put("seen", 1).put("lvSeen", 1e9.toInt()).put("houses", JSONArray().put("h1"))
+        val pets = JSONObject(); val pt = o.optJSONObject("pt") ?: JSONObject(); for (p in Farm.PETS) { val n = minOf(p.max, maxOf(0, pt.optDouble(p.k, 0.0).toInt())); if (n > 0) pets.put(p.k, n) }; f.put("pets", pets)
+        val beds = JSONArray(); val ob = o.optJSONArray("b") ?: JSONArray()
+        for (i in Farm.BEDS.indices) { val st = ob.optJSONArray(i); beds.put(JSONObject().put("open", if (st != null && st.optInt(0) != 0) 1 else 0).put("plots", JSONArray().also { a -> repeat(9) { j -> a.put(st?.optJSONArray(1)?.let { pl(it.opt(j)) } ?: JSONObject.NULL) } })) }
+        f.put("beds", beds)
+        val areas = JSONObject(); val oa = o.optJSONObject("a") ?: JSONObject()
+        for ((k, a) in Farm.XAREAS) { val st = oa.optJSONArray(k); areas.put(k, JSONObject().put("open", if (st != null && st.optInt(0) != 0) 1 else 0).put("plots", JSONArray().also { x -> repeat(a.cells.size) { j -> x.put(st?.optJSONArray(1)?.let { pl(it.opt(j)) } ?: JSONObject.NULL) } })) }
+        f.put("areas", areas); return f
+    }
+}

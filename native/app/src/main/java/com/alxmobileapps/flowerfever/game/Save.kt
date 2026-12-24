@@ -48,8 +48,10 @@ class Save(private val ctx: Context) {
     }
     private val main = Handler(Looper.getMainLooper())
     private var pending = false
+    /** told after every change (the public profile is refreshed a little later) */
+    var onPersist: (() -> Unit)? = null
     fun persist() {
-        s.put("savedAt", System.currentTimeMillis())
+        s.put("savedAt", System.currentTimeMillis()); onPersist?.invoke()
         if (pending) return; pending = true
         main.postDelayed({ pending = false; writeNow() }, 300)
     }
