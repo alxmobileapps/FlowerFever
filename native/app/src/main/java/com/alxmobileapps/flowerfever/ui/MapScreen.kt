@@ -287,7 +287,7 @@ class MapScreen(val save: Save, val levelsCount: Int, val sprites: Map<String, B
         for (k in 0 until 3) { val inAt = wa.starAt[k]; if (e < inAt) continue; val on = k < wa.stars; val fs = if (k == 1) 78f else 62f; val (cx, cy) = wa.starC(k)
             ctx.save(); ctx.translate(cx, cy)
             if (on) { val q = bez(.3f, 1.7f, .5f, 1f, ((e - inAt) / 500f).coerceIn(0f, 1f)); val s = 3.2f - 2.2f * q; ctx.scale(s, s); ctx.rotate(Math.toRadians((if (k == 1) 50.0 else -50.0) * (1 - q)).toFloat()); ctx.globalAlpha = alpha * ((e - inAt) / 500f).coerceIn(0f, 1f).let { min(1f, it * 3f) } }
-            star3d(ctx, fs * .5f, on)
+            star3d(ctx, fs * .58f, on)
             ctx.restore() }
         // the title
         if (wa.titleAt > 0 && e >= wa.titleAt) { val lbl = listOf("", "Amazing", "Magnificent", "Phenomenal")[wa.title] + "!"; val (cx, cy) = wa.titleC(); val q = e - wa.titleAt
