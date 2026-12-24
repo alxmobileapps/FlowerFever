@@ -36,7 +36,7 @@ class MainActivity : Activity() {
         view = GameView(this, Levels.all.map { it.raw }, sound)
         view.setOnApplyWindowInsetsListener { v, ins ->
             val ot = view.insetTop; val ob = view.insetBottom
-            if (Build.VERSION.SDK_INT >= 30) { val b = ins.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()); view.insetTop = b.top; view.insetBottom = b.bottom }
+            if (Build.VERSION.SDK_INT >= 30) { val b = ins.getInsets(WindowInsets.Type.systemBars());   /* like the current app: the screen goes right up to the top, camera hole included */ view.insetTop = b.top; view.insetBottom = b.bottom }
             else @Suppress("DEPRECATION") { view.insetTop = ins.systemWindowInsetTop; view.insetBottom = ins.systemWindowInsetBottom }
             if (ot != view.insetTop || ob != view.insetBottom) view.insetsChanged()
             v.requestLayout(); ins

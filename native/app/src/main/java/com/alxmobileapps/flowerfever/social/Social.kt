@@ -264,6 +264,17 @@ class Social(val save: Save, val levelsCount: Int) {
         if (!fresh && c != null && System.currentTimeMillis() - c.optLong("t") < TOP_MS) return c.getJSONObject("d")
         val d = Fb.get("lvtop/c$ch") ?: JSONObject(); topCache.put(ch.toString(), JSONObject().put("t", System.currentTimeMillis()).put("d", d)); topKeep(); return d
     }
+    /** after a name change: the player's entries in every level's Top 3 show the new name (only chapters the player has reached) */
+    fun topRename() { scope.launch {
+        if (pid.isEmpty()) return@launch; val nick = s.optString("nick", "Player").take(16)
+        for (ch in 0..((s.optInt("unlocked", 1) - 1) / 25).coerceAtMost(39)) {
+            val d = try { topChapter(ch, true) } catch (_: Exception) { continue }; val changed = JSONObject()
+            for (k in d.keys()) { val a = d.optJSONArray(k) ?: continue; var hit = false
+                for (i in 0 until a.length()) { val e = a.optJSONObject(i) ?: continue; if (e.optString("p") == pid && e.optString("n") != nick) { e.put("n", nick); hit = true } }
+                if (hit) changed.put(k, a) }
+            if (changed.length() > 0) try { Fb.merge("lvtop/c$ch", changed); topKeep() } catch (_: Exception) {}
+        }
+    } }
     private fun topMerge(list: Any?, sc: Long): JSONArray? {
         val cur = topClean(list); val me = pid; val old = cur.find { it.p == me }
         if (old != null && old.sc >= sc) return null

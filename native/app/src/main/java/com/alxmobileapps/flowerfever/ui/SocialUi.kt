@@ -56,7 +56,7 @@ class SocialUi(val v: GameView, val save: Save, val so: Social, val host: Host) 
                     box { width = 22f; height = 22f; radius = 4f; bg = if (on) "#e0457b" else "#fff"; border = if (on) 0f else 2f; borderColor = "#c9a3b5"
                         if (on) paintExtra = { ctx, r, _ -> Css.icon(ctx, listOf(Css.Shape("M5 12.5l4.5 4.5L19 7.5", stroke = "#fff", width = 3f, cap = "round", join = "round")), r.left, r.top, 22f, 22f, 24f, 24f) } }
                     txt("Show me to other players") { font = Css.Font(Css.NUNITO, 14.4f, 800); color = "#6b3a4e"; lineH = 18f }
-                    onTap = { s.put("hideMe", !s.optBoolean("hideMe")); save.persist(); so.scope.launch { so.publish(true) }; again() } }
+                    onTap = { s.put("hideMe", !s.optBoolean("hideMe")); save.persist(); so.scope.launch { so.publish(true) }; so.topRename(); again() } }
                 box { row = true; gap = 8f; m(6f, 0f, 0f, 0f); self = "stretch"
                     add(Cards.btn("Copy ID", "alt") { host.copy(pidShow(so.pid)) }.also { it.grow = 1f; it.font = Css.Font(Css.BALOO, 16f, 800); it.lineH = 16f; it.p(11f, 8f, 9f, 8f) })
                     add(Cards.btn("📤 Share my garden", "alt") { host.shareText("Visit my garden in Flower Fever! 🌷 My Player ID: ${pidShow(so.pid)}") }.also { it.grow = 1f; it.font = Css.Font(Css.BALOO, 16f, 800); it.lineH = 16f; it.p(11f, 8f, 9f, 8f) }) } })
@@ -142,7 +142,7 @@ class SocialUi(val v: GameView, val save: Save, val so: Social, val host: Host) 
     fun nick(back: () -> Unit) {
         var typed = s.optString("nick"); lateinit var input: Box; lateinit var msg: Box
         fun ok() { val t = typed.replace(Regex("[<>&\"]"), "").replace(Regex("\\s+"), " ").trim(); val bad = Social.nickProblem(t); if (bad.isNotEmpty()) { msg.text = bad; v.overlay.place(); return }
-            s.put("nick", t); s.put("nickOk", 1); save.persist(); so.scope.launch { so.publish(true) }; back() }
+            s.put("nick", t); s.put("nickOk", 1); save.persist(); so.scope.launch { so.publish(true) }; so.topRename(); back() }
         show(Cards.card { add(Cards.ribbon("Your name")); add(Cards.h2("What should friends call you?")); add(Cards.p("Friends see this name when they visit your garden."))
             input = add(inputBox(50f).also { it.m(8f, 0f, 2f, 0f) }); msg = add(Box { text = ""; font = Css.Font(Css.NUNITO, 13.8f, 700); color = "rgb(138, 94, 110)"; lineH = 20f; textAlign = "center"; opacity = .85f })
             add(Cards.btns { add(Cards.btn("Save") { ok() }); add(Cards.btn("Cancel", "alt") { back() }) }) })
@@ -154,13 +154,13 @@ class SocialUi(val v: GameView, val save: Save, val so: Social, val host: Host) 
     private fun autoName(): Boolean { if (s.optInt("nickOk") == 1) return true
         val fn = firstName(Fb.user?.name ?: "").replace(Regex("[<>&\"]"), "").take(16)
         if (fn.isEmpty() || Social.nickProblem(fn).isNotEmpty() || defaultNick.matches(fn)) return false
-        s.put("nick", fn); s.put("nickOk", 1); save.persist(); so.scope.launch { so.publish(true) }; return true }
+        s.put("nick", fn); s.put("nickOk", 1); save.persist(); so.scope.launch { so.publish(true) }; so.topRename(); return true }
     fun nameWindow(then: () -> Unit) {
         so.ensure(); val fn = firstName(Fb.user?.name ?: "").replace(Regex("[<>&\"]"), "").take(16); val mine = if (defaultNick.matches(s.optString("nick"))) "" else s.optString("nick")
         var typed = fn.ifEmpty { mine }; lateinit var input: Box; lateinit var msg: Box
         fun ok() { val t = typed.replace(Regex("[<>&\"]"), "").replace(Regex("\\s+"), " ").trim(); val bad = Social.nickProblem(t)
             if (bad.isNotEmpty()) { msg.text = bad; v.overlay.place(); return }; if (defaultNick.matches(t)) { msg.text = "Please type your own name 🌷"; v.overlay.place(); return }
-            s.put("nick", t); s.put("nickOk", 1); save.persist(); so.scope.launch { so.publish(true) }; host.hideField(); v.hide(); then() }
+            s.put("nick", t); s.put("nickOk", 1); save.persist(); so.scope.launch { so.publish(true) }; so.topRename(); host.hideField(); v.hide(); then() }
         show(Cards.card { add(Cards.ribbon("Your name")); add(Cards.h2("What's your name?")); add(Cards.p("Friends and other players will see this name."))
             input = add(inputBox(50f).also { it.m(8f, 0f, 2f, 0f) }); msg = add(Box { text = ""; font = Css.Font(Css.NUNITO, 13.8f, 700); color = "rgb(138, 94, 110)"; lineH = 20f; textAlign = "center"; opacity = .85f })
             add(Cards.btns { add(Cards.btn("OK") { ok() }) })
