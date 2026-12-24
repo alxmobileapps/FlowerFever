@@ -150,6 +150,10 @@ class MapRenderTest {
         val bmp = Bitmap.createBitmap(786, 1702, Bitmap.Config.ARGB_8888); val g = Ctx(Canvas(bmp)); g.setTransform(2f, 0f, 0f, 2f, 0f, 0f)
         m.draw(g, 1000L)
         File("build/screens").mkdirs(); File("build/screens/map.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        // where page 1 meets page 0 (levels 25/26)
+        save.unlocked = 24; val m2 = MapScreen(save, 2000, Art(ctx).sprites, gardens, 2f); m2.open(393f, 851f, 0); m2.scrollTo(25)
+        val b2 = Bitmap.createBitmap(786, 1702, Bitmap.Config.ARGB_8888); val g2 = Ctx(Canvas(b2)); g2.setTransform(2f, 0f, 0f, 2f, 0f, 0f); m2.draw(g2, 1000L)
+        File("build/screens/map_seam.png").outputStream().use { b2.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
     @Test fun mapNight() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>(); Css.init(ctx.assets)
