@@ -35,8 +35,10 @@ class MainActivity : Activity() {
         sound = Sound(this).also { it.soundOn = save.getKv("petalpop.sound") != "0"; it.musicOn = save.getKv("petalpop.music") != "0"; it.hapticsOn = save.getKv("petalpop.haptics") != "0"; save.getKv("petalpop.voice")?.let { v -> if (v in listOf("calm", "emotion", "female", "male")) it.voiceStyle = v } }
         view = GameView(this, Levels.all.map { it.raw }, sound)
         view.setOnApplyWindowInsetsListener { v, ins ->
+            val ot = view.insetTop; val ob = view.insetBottom
             if (Build.VERSION.SDK_INT >= 30) { val b = ins.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()); view.insetTop = b.top; view.insetBottom = b.bottom }
             else @Suppress("DEPRECATION") { view.insetTop = ins.systemWindowInsetTop; view.insetBottom = ins.systemWindowInsetBottom }
+            if (ot != view.insetTop || ob != view.insetBottom) view.insetsChanged()
             v.requestLayout(); ins
         }
         this.save = save
@@ -296,8 +298,15 @@ class MainActivity : Activity() {
         if (film != null) return; view.hide(); view.closeHome(); view.closeMap()
         film = NightFilm(this, frame, sound) { film = null; save.s.put("nightSeen", 1); save.unlocked = maxOf(save.unlocked, 1001); save.persist(); revealNext = true; showHome() }.also { it.start() }
     }
+    /** full screen like the current app: the status bar and the phone's buttons are hidden, and a swipe from the edge shows them for a moment */
+    private fun hideBars() {
+        if (Build.VERSION.SDK_INT >= 30) { window.setDecorFitsSystemWindows(false); window.insetsController?.let { c -> c.hide(WindowInsets.Type.systemBars()); c.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE } }
+        else @Suppress("DEPRECATION") { window.decorView.systemUiVisibility = (android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+            or android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION) }
+    }
+    override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) hideBars() }
     override fun onPause() { super.onPause(); sound?.pause(); film?.pause(); view.removeCallbacks(pubTick) }
-    override fun onResume() { super.onResume(); shareBack(); sound?.resume(); film?.resume(); view.removeCallbacks(pubTick); view.postDelayed(pubTick, 300000) }
+    override fun onResume() { super.onResume(); hideBars(); shareBack(); sound?.resume(); film?.resume(); view.removeCallbacks(pubTick); view.postDelayed(pubTick, 300000) }
     /** keep "playing now" right while the game is open: publish every 5 minutes */
     private val pubTick: Runnable = object : Runnable { override fun run() { if (servicesOn && social.pid.isNotEmpty()) social.scope.launch { social.publish() }; view.postDelayed(this, 300000) } }
     /** test copy only: if the app closed by itself last time, show why (with Share) so it can be sent to Claude */

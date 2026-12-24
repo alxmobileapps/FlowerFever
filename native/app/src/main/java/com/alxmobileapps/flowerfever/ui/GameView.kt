@@ -111,6 +111,8 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
     fun show(card: Box) { overlay.W = screen.W; overlay.H = screen.H; overlay.show(card, scene.now()); invalidate() }
     fun hide() { overlay.hide() }
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) = relayout()
+    /** the system bars were hidden or shown: lay the open screen out again */
+    fun insetsChanged() { relayout(); val hm = home; if (homeOpen && hm != null && width > 0) { val d = resources.displayMetrics.density; hm.build(width / d, (height - insetTop - insetBottom) / d); overlay.W = width / d; overlay.H = (height - insetTop - insetBottom) / d; overlay.place() }; invalidate() }
 
     override fun onDraw(canvas: Canvas) {
         garden?.let { gd ->
