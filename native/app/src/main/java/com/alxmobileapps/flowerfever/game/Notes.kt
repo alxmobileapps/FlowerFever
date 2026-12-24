@@ -29,14 +29,17 @@ object Notes {
         for ((id, tb, at) in list) am.set(AlarmManager.RTC_WAKEUP, at, pi(act, id, tb.first, tb.second))
         valentine(act, save)
     }
-    /** Feb 14, 9:07 in the morning: a free bouquet to send (once a year, skipped when it was already picked) */
+    /** February: every morning at 9:07, a free Valentine bouquet to send, until the player picks it (once a year) */
     fun valentine(c: Context, save: Save) {
-        val t = Calendar.getInstance(); t.set(Calendar.MONTH, Calendar.FEBRUARY); t.set(Calendar.DAY_OF_MONTH, 14); t.set(Calendar.HOUR_OF_DAY, 9); t.set(Calendar.MINUTE, 7); t.set(Calendar.SECOND, 0); t.set(Calendar.MILLISECOND, 0)
-        if (t.timeInMillis < System.currentTimeMillis()) t.add(Calendar.YEAR, 1)
-        val am = c.getSystemService(AlarmManager::class.java); val p = pi(c, 4, "Happy Valentine's Day 💝", "A free bouquet is waiting in your garden. Pick one and send it to someone you care about.", "valentine")
+        val am = c.getSystemService(AlarmManager::class.java)
+        val p = pi(c, 4, "A free Valentine bouquet 💝", "A free bouquet is waiting in your garden. Pick one and send it to someone you care about.", "valentine")
         am.cancel(p)
-        // test copy only: the first time the app is closed, the Valentine notification comes a minute later so it can be tried now
+        // test copy only: the first time the app is closed, the notification comes a minute later so it can be tried now
         if (com.alxmobileapps.flowerfever.BuildConfig.DEBUG && save.getKv("ff.valTest") == null) { save.setKv("ff.valTest", "1"); am.set(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 60000L, p); return }
+        val now = System.currentTimeMillis(); val t = Calendar.getInstance(); t.set(Calendar.HOUR_OF_DAY, 9); t.set(Calendar.MINUTE, 7); t.set(Calendar.SECOND, 0); t.set(Calendar.MILLISECOND, 0)
+        if (t.get(Calendar.MONTH) == Calendar.FEBRUARY) { if (t.timeInMillis <= now) t.add(Calendar.DAY_OF_MONTH, 1) }   // next morning
+        if (t.get(Calendar.MONTH) != Calendar.FEBRUARY) {   // next February 1
+            if (t.get(Calendar.MONTH) > Calendar.FEBRUARY) t.add(Calendar.YEAR, 1); t.set(Calendar.MONTH, Calendar.FEBRUARY); t.set(Calendar.DAY_OF_MONTH, 1) }
         if (save.farm().optInt("valYear") != t.get(Calendar.YEAR)) am.set(AlarmManager.RTC_WAKEUP, t.timeInMillis, p)
     }
     private fun pi(c: Context, id: Int, title: String, body: String, go: String = "") = PendingIntent.getBroadcast(c, id, Intent(c, NoteReceiver::class.java).putExtra("id", id).putExtra("t", title).putExtra("b", body).putExtra("go", go), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -52,5 +55,6 @@ object Notes {
 class NoteReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         if (i.action == Intent.ACTION_BOOT_COMPLETED) { try { Notes.valentine(c, Save(c)) } catch (_: Exception) {}; return }   // alarms are lost when the phone restarts
-        val t = i.getStringExtra("t") ?: return; Notes.post(c, i.getIntExtra("id", 1), t, i.getStringExtra("b") ?: "", i.getStringExtra("go") ?: "") }
+        val t = i.getStringExtra("t") ?: return; Notes.post(c, i.getIntExtra("id", 1), t, i.getStringExtra("b") ?: "", i.getStringExtra("go") ?: "")
+        if (i.getIntExtra("id", 1) == 4) try { Notes.valentine(c, Save(c)) } catch (_: Exception) {} }   // and again tomorrow until the bouquet is picked
 }

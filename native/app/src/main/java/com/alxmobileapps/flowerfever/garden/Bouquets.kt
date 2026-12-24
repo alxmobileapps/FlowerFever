@@ -174,9 +174,9 @@ class Bouquets(val g: GardenScreen) {
             btns { btn("Lovely!") { if (full) albumGift(bq.album) else albumSheet(bq.album) } } } }
         g.gainXP(5)
     }
-    // ---------- Valentine's Day: one free bouquet a year, picked from the whole album (Feb 14, open until Feb 16) ----------
+    // ---------- Valentine month: one free bouquet a year, picked from the whole album (all of February) ----------
     private fun year() = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
-    fun valOpen(): Boolean { val c = java.util.Calendar.getInstance(); return com.alxmobileapps.flowerfever.BuildConfig.DEBUG || (c.get(java.util.Calendar.MONTH) == java.util.Calendar.FEBRUARY && c.get(java.util.Calendar.DAY_OF_MONTH) >= 14) }   // Feb 14 to the end of February   // the test copy can try it any day
+    fun valOpen(): Boolean { val c = java.util.Calendar.getInstance(); return com.alxmobileapps.flowerfever.BuildConfig.DEBUG || c.get(java.util.Calendar.MONTH) == java.util.Calendar.FEBRUARY }   // all of February   // the test copy can try it any day
     /** the Valentine bouquet's message is free all February (test copy: any day) */
     fun valMsgFree(bq: Bq): Boolean { val c = java.util.Calendar.getInstance()
         return f.optInt("valYear") == year() && f.optInt("valNo") == bq.no && (com.alxmobileapps.flowerfever.BuildConfig.DEBUG || c.get(java.util.Calendar.MONTH) == java.util.Calendar.FEBRUARY) }
@@ -185,7 +185,7 @@ class Bouquets(val g: GardenScreen) {
         if (f.optInt("valYear") == year()) { val mine = BQ.firstOrNull { it.no == f.optInt("valNo") }
             g.sheetShow { with(g) { h3("💝 Happy Valentine's Day"); p("You already picked your free bouquet this year.")
                 btns(col = true) { if (mine != null) btn("💐 See my bouquet") { bouquetCard(mine) }; btn("Close", "alt") { closeSheet() } } } }; return }
-        if (!valOpen()) { g.sheetShow { with(g) { h3("💝 Valentine's gift"); p("The free bouquet was a gift for Valentine's Day."); btns { btn("Close", "alt") { closeSheet() } } } }; return }
+        if (!valOpen()) { g.sheetShow { with(g) { h3("💝 Valentine's gift"); p("The free bouquet is a Valentine gift for February."); btns { btn("Close", "alt") { closeSheet() } } } }; return }
         val page = pg.coerceIn(0, BQA.size - 1); val list = BQ.filter { it.album == page }
         g.sheetShow { with(g) {
             h3("💝 A free bouquet for you"); sub("Pick any bouquet you like, then send it to someone you care about. You can pick only one.")
