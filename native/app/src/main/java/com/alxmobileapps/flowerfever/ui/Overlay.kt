@@ -18,7 +18,7 @@ class Overlay {
     /** called when a card is shown, so the screen behind can be captured for the blur */
     var onOpen: (() -> Unit)? = null
 
-    fun show(c: Box, t: Long) { val first = card == null; card = c; t0 = t; if (first) { backdrop = null; onOpen?.invoke() }; place() }
+    fun show(c: Box, t: Long) { val first = card == null; card = c; t0 = 0L; if (first) { backdrop = null; onOpen?.invoke() }; place() }
     fun hide() { card = null; backdrop = null; top = null }
     /** a second card over the first one (the garden promo over the win card), with its own veil */
     var top: Box? = null; private var topT0 = 0L
@@ -32,7 +32,8 @@ class Overlay {
         val c = card ?: return
         backdrop?.let { ctx.drawImage(it, 0, 0, W, H) }
         ctx.fillStyle = "rgba(20,52,50,.6)"; ctx.fillRect(0, 0, W, H)
-        val k = min(1f, (t - t0) / 400f); val e = ease(k)
+        if (t0 == 0L) { ctx.save(); ctx.globalAlpha = 0f; c.draw(ctx, t); ctx.restore(); t0 = t }   // first frame: prepare the card's pictures, then the pop-in starts from here
+        val k = max(0f, min(1f, (t - t0) / 400f)); val e = ease(k)
         ctx.save(); ctx.globalAlpha = e
         val s = .6f + .4f * e; val cx = c.frame.centerX(); val cy = c.frame.centerY(); ctx.translate(cx, cy); ctx.scale(s, s); ctx.translate(-cx, -cy)
         c.draw(ctx, t); ctx.restore()

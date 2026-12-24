@@ -141,8 +141,10 @@ object Css {
     private fun clipOut(ctx: Ctx, p: Path) { if (Build.VERSION.SDK_INT >= 26) ctx.canvas.clipOutPath(p) else @Suppress("DEPRECATION") ctx.canvas.clipPath(p, Region.Op.DIFFERENCE) }
     /** draws a shape (painted in a w x h area from 0,0) blurred like Chrome (sigma = 0.289 * blur + 0.5), at screen resolution, cached */
     fun drawBlurred(ctx: Ctx, key: String, x: Float, y: Float, w: Float, h: Float, blur: Float, paint: (Canvas, Float, Float) -> Unit) {
-        val k = scaleOf(ctx); val sigma = (.288675f * blur + .5f) * k; val m = ceil(sigma * 3).toInt() + 2
-        val (bmp, o) = bmpCache.getOrPut("$key|$w|$h|$k") {
+        val k0 = scaleOf(ctx); val sigma0 = (.288675f * blur + .5f) * k0
+        // a wide blur looks the same worked out on a smaller picture and stretched back up, and is many times faster
+        val ds = if (sigma0 > 6f) 6f / sigma0 else 1f; val k = k0 * ds; val sigma = sigma0 * ds; val m = ceil(sigma * 3).toInt() + 2
+        val (bmp, o) = bmpCache.getOrPut("$key|$w|$h|$k0") {
             val b = Bitmap.createBitmap(max(1, ceil(w * k).toInt() + 2 * m), max(1, ceil(h * k).toInt() + 2 * m), Bitmap.Config.ARGB_8888)
             val c = Canvas(b); c.translate(m.toFloat(), m.toFloat()); c.scale(k, k); paint(c, 0f, 0f); Blur.gauss(b, sigma)
             b to PointF(m.toFloat(), m.toFloat())
