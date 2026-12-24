@@ -74,7 +74,7 @@ class MainActivity : Activity() {
         flow.nameCheck = { then -> if (socialUi.nameDue()) { socialUi.nameWindow(then); true } else false }
         menus.acct = { again -> socialUi.acctBox(again) }
         val benchLv = if (com.alxmobileapps.flowerfever.BuildConfig.DEBUG) intent.getIntExtra("bench", -1) else -1
-        view.post { save.migrate { startServices(); if (benchLv >= 0) bench(benchLv) else showHome() }; sound?.music(true) }
+        view.post { save.migrate { startServices(); if (benchLv >= 0) bench(benchLv) else if (intent.getStringExtra("go") == "valentine") { intent.removeExtra("go"); showHome(); openValentine() } else showHome() }; sound?.music(true) }
     }
     private lateinit var save: Save
     /** everything that reads or writes the save from outside (purchases, friends, cloud) starts only after the old app's progress has been brought over */
@@ -155,7 +155,7 @@ class MainActivity : Activity() {
         if (!only) { social.addFriend(org.json.JSONObject().put("p", pid).put("n", name).put("lv", d.opt("lv")).put("glv", d.opt("glv")).put("av", d.opt("av"))); save.persist() }
         openGarden(back, com.alxmobileapps.flowerfever.garden.GardenScreen.Visit(pid, name, d.optInt("lv", 1), social.farmFromPublic(g), only))
     } }
-    private fun openGarden(back: () -> Unit, visit: com.alxmobileapps.flowerfever.garden.GardenScreen.Visit? = null) {
+    private fun openGarden(back: () -> Unit, visit: com.alxmobileapps.flowerfever.garden.GardenScreen.Visit? = null): com.alxmobileapps.flowerfever.garden.GardenScreen {
         com.alxmobileapps.flowerfever.garden.Farm.load(assets); com.alxmobileapps.flowerfever.garden.Bouquets.load(assets)
         val g = com.alxmobileapps.flowerfever.garden.GardenScreen(save, sound, { n -> bmps.getOrPut(n) { try { assets.open(n).use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } } }, (Levels.all.size + 24) / 25,
             object : com.alxmobileapps.flowerfever.garden.GardenScreen.Host {
@@ -167,8 +167,11 @@ class MainActivity : Activity() {
                 override fun share(png: android.graphics.Bitmap, file: String, text: String, done: (Boolean) -> Unit) = sharePic(png, file, text, done)
                 override fun savePic(png: android.graphics.Bitmap, file: String, done: (Boolean) -> Unit) = savePicture(png, file, done)
             }, visit, social)
-        view.closeHome(); view.openGarden(g)
+        view.closeHome(); view.openGarden(g); return g
     }
+    /** from the Feb 14 notification: straight to the free bouquet picker in My Garden */
+    private fun openValentine() { view.hide(); view.closeMap(); view.closeGarden(); val g = openGarden({ showHome() }); g.tut?.stop(); g.bq.valentineSheet() }
+    override fun onNewIntent(i: android.content.Intent) { super.onNewIntent(i); setIntent(i); if (i.getStringExtra("go") == "valentine" && servicesOn) { i.removeExtra("go"); openValentine() } }
     private lateinit var frame: android.widget.FrameLayout
     private lateinit var waitView: com.alxmobileapps.flowerfever.ui.WaitView
     private lateinit var ads: Ads; private lateinit var billing: Billing

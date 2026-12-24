@@ -27,17 +27,30 @@ object Notes {
         val am = act.getSystemService(AlarmManager::class.java)
         for (id in 1..3) am.cancel(pi(act, id, "", ""))
         for ((id, tb, at) in list) am.set(AlarmManager.RTC_WAKEUP, at, pi(act, id, tb.first, tb.second))
+        valentine(act, save)
     }
-    private fun pi(c: Context, id: Int, title: String, body: String) = PendingIntent.getBroadcast(c, id, Intent(c, NoteReceiver::class.java).putExtra("id", id).putExtra("t", title).putExtra("b", body), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-    fun post(c: Context, id: Int, title: String, body: String) {
+    /** Feb 14, 9:07 in the morning: a free bouquet to send (once a year, skipped when it was already picked) */
+    fun valentine(c: Context, save: Save) {
+        val t = Calendar.getInstance(); t.set(Calendar.MONTH, Calendar.FEBRUARY); t.set(Calendar.DAY_OF_MONTH, 14); t.set(Calendar.HOUR_OF_DAY, 9); t.set(Calendar.MINUTE, 7); t.set(Calendar.SECOND, 0); t.set(Calendar.MILLISECOND, 0)
+        if (t.timeInMillis < System.currentTimeMillis()) t.add(Calendar.YEAR, 1)
+        val am = c.getSystemService(AlarmManager::class.java); val p = pi(c, 4, "Happy Valentine's Day 💝", "A free bouquet is waiting in your garden. Pick one and send it to someone you care about.", "valentine")
+        am.cancel(p)
+        // test copy only: the first time the app is closed, the Valentine notification comes a minute later so it can be tried now
+        if (com.alxmobileapps.flowerfever.BuildConfig.DEBUG && save.getKv("ff.valTest") == null) { save.setKv("ff.valTest", "1"); am.set(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 60000L, p); return }
+        if (save.farm().optInt("valYear") != t.get(Calendar.YEAR)) am.set(AlarmManager.RTC_WAKEUP, t.timeInMillis, p)
+    }
+    private fun pi(c: Context, id: Int, title: String, body: String, go: String = "") = PendingIntent.getBroadcast(c, id, Intent(c, NoteReceiver::class.java).putExtra("id", id).putExtra("t", title).putExtra("b", body).putExtra("go", go), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    fun post(c: Context, id: Int, title: String, body: String, go: String = "") {
         val nm = c.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(CH, "Reminders", NotificationManager.IMPORTANCE_DEFAULT))
-        val open = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE)
+        val open = PendingIntent.getActivity(c, id, Intent(c, MainActivity::class.java).putExtra("go", go).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val b = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, CH) else @Suppress("DEPRECATION") Notification.Builder(c))
             .setSmallIcon(c.resources.getIdentifier("ic_stat_flower", "drawable", c.packageName).takeIf { it != 0 } ?: c.applicationInfo.icon).setContentTitle(title).setContentText(body).setContentIntent(open).setAutoCancel(true)
         try { nm.notify(id, b.build()) } catch (_: Exception) {}
     }
 }
 class NoteReceiver : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) { val t = i.getStringExtra("t") ?: return; Notes.post(c, i.getIntExtra("id", 1), t, i.getStringExtra("b") ?: "") }
+    override fun onReceive(c: Context, i: Intent) {
+        if (i.action == Intent.ACTION_BOOT_COMPLETED) { try { Notes.valentine(c, Save(c)) } catch (_: Exception) {}; return }   // alarms are lost when the phone restarts
+        val t = i.getStringExtra("t") ?: return; Notes.post(c, i.getIntExtra("id", 1), t, i.getStringExtra("b") ?: "", i.getStringExtra("go") ?: "") }
 }

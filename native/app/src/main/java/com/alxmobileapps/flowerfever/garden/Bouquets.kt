@@ -174,6 +174,38 @@ class Bouquets(val g: GardenScreen) {
             btns { btn("Lovely!") { if (full) albumGift(bq.album) else albumSheet(bq.album) } } } }
         g.gainXP(5)
     }
+    // ---------- Valentine's Day: one free bouquet a year, picked from the whole album (Feb 14, open until Feb 16) ----------
+    private fun year() = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+    fun valOpen(): Boolean { val c = java.util.Calendar.getInstance(); return com.alxmobileapps.flowerfever.BuildConfig.DEBUG || (c.get(java.util.Calendar.MONTH) == java.util.Calendar.FEBRUARY && c.get(java.util.Calendar.DAY_OF_MONTH) in 14..16) }   // the test copy can try it any day
+    fun valentineSheet(pg: Int = 0) {
+        g.area = null
+        if (f.optInt("valYear") == year()) { val mine = BQ.firstOrNull { it.no == f.optInt("valNo") }
+            g.sheetShow { with(g) { h3("💝 Happy Valentine's Day"); p("You already picked your free bouquet this year.")
+                btns(col = true) { if (mine != null) btn("💐 See my bouquet") { bouquetCard(mine) }; btn("Close", "alt") { closeSheet() } } } }; return }
+        if (!valOpen()) { g.sheetShow { with(g) { h3("💝 Valentine's gift"); p("The free bouquet was a gift for Valentine's Day."); btns { btn("Close", "alt") { closeSheet() } } } }; return }
+        val page = pg.coerceIn(0, BQA.size - 1); val list = BQ.filter { it.album == page }
+        g.sheetShow { with(g) {
+            h3("💝 A free bouquet for you"); sub("Pick any bouquet you like, then send it to someone you care about. You can pick only one.")
+            box { row = true; align = "center"; justify = "between"; gap = 8f; m(6f, 0f, 0f, 0f)
+                fun pgBtn(s: String, on: Boolean, tap: () -> Unit) = Box { width = 44f; height = 44f; radius = 22f; bg = "#fde3ee"; text = s; font = Css.Font("system", 18f, 400); color = "#e8467e"; lineH = 44f; textAlign = "center"; if (on) onTap = tap else opacity = .35f }
+                add(pgBtn("◀", page > 0) { valentineSheet(page - 1) })
+                box { grow = 1f; align = "center"; txt(BQA.getOrElse(page) { "" }) { font = Css.Font(Css.BALOO, 20f, 800); color = "#5a2e44"; lineH = 24f; textAlign = "center" } }
+                add(pgBtn("▶", page < BQA.size - 1) { valentineSheet(page + 1) }) }
+            grid(3, list.map { bq -> Box { align = "center"; gap = 3f; p(6f, 4f, 6f, 4f); radius = 16f; bg = "#fff"; shadow = "0 0 0 2px #ffc2d6"
+                add(Box { img = g.img(bq.img); imgFit = "contain"; aspect = 1f })
+                txt(bq.n) { font = Css.Font(Css.NUNITO, 11f, 800); color = "#6b2147"; lineH = 13f; textAlign = "center" }
+                onTap = { valentinePick(bq, page) } } }, 8f, g.H * .5f).also { it.p(3f) }
+            btns { btn("Later", "alt") { closeSheet() } } } }
+    }
+    private fun valentinePick(bq: Bq, page: Int) {
+        g.sheetShow { with(g) { add(Box { width = 170f; height = 170f; self = "center"; img = g.img(bq.img); imgFit = "contain" }); h3(bq.n); sub(bq.occ)
+            p("This is your free Valentine bouquet. You can pick only one.")
+            btns(col = true) {
+                btn("💝 Pick this one") { if (f.optInt("valYear") == year()) { valentineSheet(); return@btn }
+                    f.put("valYear", year()); f.put("valNo", bq.no); if (stk.optInt(bq.no.toString()) == 0) stk.put(bq.no.toString(), 1)
+                    g.persist(); g.sound?.sfx("win"); g.render(); bouquetCard(bq) }
+                btn("Back", "alt") { valentineSheet(page) } } } }
+    }
     fun albumGift(a: Int) {
         val gift = ALBUM_GIFT.getOrElse(a) { intArrayOf(0, 0, 0) }; albDone.put(a.toString(), 1); val w = g.save.addWater(gift[1]); g.addCoins(gift[2]); g.persist(); if (gift[0] > 0) g.save.addGems(gift[0]); g.sound?.sfx("win"); g.render()
         g.sheetShow { with(g) { h3("🎉 ${BQA.getOrElse(a) { "" }}"); p("Album complete!"); p("$GEM${b("+${gift[0]}")} · " + (if (w > 0) "💧${b("+$w")} · " else "") + "$COIN${b("+${gift[2]}")}", big = true); btns { btn("Thank you!") { closeSheet() } } } }
