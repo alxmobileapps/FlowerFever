@@ -27,7 +27,7 @@ class Overlay {
         val c = card ?: return
         val cw = min(c.maxW, W - 32f); c.width = cw; val (_, h) = c.measure(cw)
         c.place((W - cw) / 2, max(30f, (H - h) / 2), cw, h)
-        maxScroll = max(0f, h + 30f + 16f - H); scroll = scroll.coerceIn(0f, maxScroll)
+        maxScroll = max(0f, h + 30f + 70f - H); scroll = scroll.coerceIn(0f, maxScroll)   // room for the card's bottom edge and shadow
     }
     /** a card taller than the screen scrolls (the page scroll of the current game) */
     var scroll = 0f; private var maxScroll = 0f
