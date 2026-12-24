@@ -55,9 +55,15 @@ class MainActivity : Activity() {
         bannerTick()
         social = com.alxmobileapps.flowerfever.social.Social(save, Levels.all.size)
         flow.social = social; flow.visitTop = { pid, back -> visitFriend(pid, back, true) }
-        save.onPersist = { social.soon() }
         social.scope.launch { social.ensure(); social.publish(); social.claimWater(); social.claimCoins() }
         social.topBackfill()
+        save.onPersist = { social.soon(); socialUi.soon() }
+        socialUi.onRestored = { if (view.homeOpen && !view.overlay.open) showHome() }
+        social.scope.launch { kotlinx.coroutines.delay(2500); if (com.alxmobileapps.flowerfever.social.Fb.user != null) socialUi.sync() }
+        com.alxmobileapps.flowerfever.social.Fb.onChange { u -> if (u != null) social.scope.launch { socialUi.sync() } }
+        newsTick()
+        flow.nameCheck = { then -> if (socialUi.nameDue()) { socialUi.nameWindow(then); true } else false }
+        menus.acct = { again -> socialUi.acctBox(again) }
         view.post { save.migrate { showHome() }; sound?.music(true) }
     }
     private lateinit var save: Save
@@ -70,10 +76,10 @@ class MainActivity : Activity() {
             override fun weekly(level: Int) { view.closeHome(); flow.startLevel(level, true) }
             override fun map() = openMap(null, { showHome() })
             override fun garden() = openGarden({ showHome() })
-            override fun friends() = soon("Friends' Gardens")
+            override fun friends() = socialUi.friends { view.hide(); showHome() }
             override fun gems() = menus.gems({ _ -> view.hide() })
             override fun settings() = menus.settings { view.hide() }
-            override fun profile() = soon("Profile")
+            override fun profile() = socialUi.profile { view.hide(); showHome() }
             override fun collect(): Boolean { val ok = menus.dailyGift() > 0; if (ok) sound?.sfx("create"); showHome(); return ok }
             override fun adGems() { if (save.adLeft("gems") <= 0) return; ads.showRewarded { ok -> if (ok) { save.adUsed("gems"); save.addGems(1); sound?.sfx("create") }; showHome() } }
             override fun shop() = menus.gems({ _ -> view.hide() })
@@ -96,9 +102,13 @@ class MainActivity : Activity() {
         if (won != null) m.playWin(won)
     }
     /** a friend's (or a Top 3 player's) garden */
-    private fun visitFriend(pid: String, back: () -> Unit, only: Boolean) { social.scope.launch {
-        val d = try { com.alxmobileapps.flowerfever.social.Fb.get("profiles/$pid") } catch (e: Exception) { null }
-        if (d == null) { back(); return@launch }
+    private fun visitFriend(pid: String, back: () -> Unit, only: Boolean, fail: ((String) -> Unit)? = null) { social.scope.launch {
+        if (social.isBlocked(pid)) { view.show(com.alxmobileapps.flowerfever.ui.Cards.card { add(com.alxmobileapps.flowerfever.ui.Cards.ribbon("Friends")); add(com.alxmobileapps.flowerfever.ui.Cards.h2("You blocked this player")); add(com.alxmobileapps.flowerfever.ui.Cards.p("Unblock ${com.alxmobileapps.flowerfever.social.Social.pidShow(pid)} to visit their garden again?"))
+            add(com.alxmobileapps.flowerfever.ui.Cards.btns { add(com.alxmobileapps.flowerfever.ui.Cards.btn("Unblock") { val a = save.s.optJSONArray("blocked") ?: org.json.JSONArray(); val k = org.json.JSONArray(); for (i in 0 until a.length()) if (a.optString(i) != pid) k.put(a.optString(i)); save.s.put("blocked", k); save.persist(); visitFriend(pid, back, only, fail) }); add(com.alxmobileapps.flowerfever.ui.Cards.btn("Cancel", "alt") { back() }) }) }); return@launch }
+        var err: Exception? = null
+        val d = try { com.alxmobileapps.flowerfever.social.Fb.get("profiles/$pid") } catch (e: Exception) { err = e; null }
+        if (d == null) { if (only || fail == null) back() else fail(if (err != null) social.why(err) else "No garden found for ${com.alxmobileapps.flowerfever.social.Social.pidShow(pid)}. Check the letters and try again."); return@launch }
+        view.hide()
         val g = try { org.json.JSONObject(d.optString("g", "{}")) } catch (e: Exception) { org.json.JSONObject() }
         val name = d.optString("name", "Gardener").take(16)
         if (!only) { social.addFriend(org.json.JSONObject().put("p", pid).put("n", name).put("lv", d.opt("lv")).put("glv", d.opt("glv")).put("av", d.opt("av"))); save.persist() }
@@ -122,6 +132,15 @@ class MainActivity : Activity() {
     private lateinit var waitView: com.alxmobileapps.flowerfever.ui.WaitView
     private lateinit var ads: Ads; private lateinit var billing: Billing
     lateinit var social: com.alxmobileapps.flowerfever.social.Social
+    val socialUi by lazy { com.alxmobileapps.flowerfever.ui.SocialUi(view, save, social, object : com.alxmobileapps.flowerfever.ui.SocialUi.Host {
+        override fun field(r: android.graphics.RectF, text: String, max: Int, hint: String, style: String, onChange: (String) -> Unit, onEnter: () -> Unit) = showField(r, text, max, hint, onChange, style, onEnter)
+        override fun hideField() = this@MainActivity.hideField()
+        override fun copy(text: String) { (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("Player ID", text)); waitView.toast("✓ Copied") }
+        override fun shareText(text: String) { startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, text) }, null)) }
+        override fun visit(pid: String, back: () -> Unit, only: Boolean, fail: (String) -> Unit) { hideField(); visitFriend(pid, back, only, fail) }
+        override fun signIn(done: (Exception?) -> Unit) { social.scope.launch { try { com.alxmobileapps.flowerfever.social.Fb.signIn(this@MainActivity, getString(R.string.default_web_client_id)); done(null) } catch (e: Exception) { done(e) } } }
+        override fun img(path: String) = bmps.getOrPut(path) { try { assets.open(path).use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } }
+    }) }
     /** the banner is wanted only while a level is being played (from level 11, not on the win card), like syncBanner() */
     private fun bannerTick() {
         val want = !save.s.optBoolean("noAds") && view.garden == null && view.map == null && !view.homeOpen && flow.playing && !flow.winOpen && flow.levelIdx >= 10
@@ -130,13 +149,22 @@ class MainActivity : Activity() {
     }
     private var field: EditText? = null
     /** a real text box (for typing) laid over the drawn screen; [r] is in css px of the screen area */
-    fun showField(r: android.graphics.RectF, text: String, max: Int, hint: String, onChange: (String) -> Unit) {
-        hideField(); val d = resources.displayMetrics.density
+    fun showField(r: android.graphics.RectF, text: String, max: Int, hint: String, onChange: (String) -> Unit, style: String = "msg", onEnter: (() -> Unit)? = null) {
+        hideField(); val d = resources.displayMetrics.density; val Cs = com.alxmobileapps.flowerfever.ui.Css
         val e = EditText(this).apply {
-            background = null; setPadding((12 * d).toInt(), (10 * d).toInt(), (12 * d).toInt(), (10 * d).toInt())
-            typeface = com.alxmobileapps.flowerfever.ui.Css.face(com.alxmobileapps.flowerfever.ui.Css.NUNITO, 700); textSize = 18f; setTextColor(0xFF5A2E44.toInt()); setHintTextColor(0x995A2E44.toInt())
-            setText(text); setSelection(text.length); this.hint = hint; filters = arrayOf(android.text.InputFilter.LengthFilter(max)); maxLines = 2; setLineSpacing(0f, 1.35f)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            background = null; setPadding((12 * d).toInt(), (if (style == "msg") 10 else 4) * d.toInt(), (12 * d).toInt(), (if (style == "msg") 10 else 4) * d.toInt())
+            setTextColor(if (style == "msg") 0xFF5A2E44.toInt() else 0xFF7A3A55.toInt()); setHintTextColor(0x667A3A55)
+            setText(text); setSelection(text.length); this.hint = hint
+            when (style) {
+                "code" -> { typeface = Cs.face("mono", 800); textSize = 22f; letterSpacing = .2f; gravity = android.view.Gravity.CENTER; isSingleLine = true
+                    filters = arrayOf(android.text.InputFilter.LengthFilter(max), android.text.InputFilter.AllCaps()); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS }
+                "name" -> { typeface = Cs.face(Cs.BALOO, 800); textSize = 22f; gravity = android.view.Gravity.CENTER; isSingleLine = true
+                    filters = arrayOf(android.text.InputFilter.LengthFilter(max)); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_VARIATION_PERSON_NAME }
+                else -> { typeface = Cs.face(Cs.NUNITO, 700); textSize = 18f; filters = arrayOf(android.text.InputFilter.LengthFilter(max)); maxLines = 2; setLineSpacing(0f, 1.35f)
+                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES }
+            }
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+            setOnEditorActionListener { _, _, _ -> onEnter?.invoke(); onEnter != null }
             addTextChangedListener(object : android.text.TextWatcher { override fun beforeTextChanged(a: CharSequence?, b: Int, c: Int, e: Int) {}; override fun onTextChanged(a: CharSequence?, b: Int, c: Int, e: Int) {}
                 override fun afterTextChanged(x: android.text.Editable?) { onChange(x?.toString() ?: "") } })
         }
@@ -155,6 +183,11 @@ class MainActivity : Activity() {
         val v = android.content.ContentValues().apply { put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, file); put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png"); if (android.os.Build.VERSION.SDK_INT >= 29) put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Flower Fever") }
         contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)?.also { u -> contentResolver.openOutputStream(u)?.use { png.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
     } catch (e: Exception) { null }
+    /** "Gifts from friends" appears on Home when friends sent water or coins */
+    private fun newsTick() { if (social.news != null && view.homeOpen && !view.overlay.open && view.garden == null && view.map == null) socialUi.waterNews({ view.hide(); showHome() }) { socialUi.friends { view.hide(); showHome() } }
+        view.postDelayed({ newsTick() }, 2500) }
+    override fun onStop() { super.onStop(); social.scope.launch { social.publish(); socialUi.saveNow() } }
+    override fun onRestart() { super.onRestart(); social.scope.launch { kotlinx.coroutines.delay(1500); social.claimWater(); social.claimCoins() } }
     private fun soon(what: String) { AlertDialog.Builder(this).setTitle(what).setMessage("This screen is being moved to the native app next.").setPositiveButton("OK", null).show() }
     private fun pickLevel() {
         val e = EditText(this).apply { inputType = InputType.TYPE_CLASS_NUMBER; setText((flow.levelIdx + 1).toString()) }

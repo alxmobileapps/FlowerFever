@@ -28,6 +28,8 @@ class Save(private val ctx: Context) {
     private val file = File(ctx.filesDir, "petalpop.v1.json")
     private val kvFile = File(ctx.filesDir, "petalpop.local.json")
     var s: JSONObject = JSONObject(); private set
+    /** takes a whole save (a cloud copy merged with this one) */
+    fun replaceAll(o: JSONObject) { s = o; persist() }
     /** other localStorage keys of the old app (petalpop.sound, petalpop.music, petalpop.quality, …) */
     var kv: JSONObject = JSONObject(); private set
     val migrated get() = kv.optBoolean("__migrated")

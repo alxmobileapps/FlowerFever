@@ -76,7 +76,10 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
     }
 
     // ---------- starting ----------
+    /** asks for the player's name once after Level 10 (nameDue / nameWindow); true when it took over */
+    var nameCheck: ((() -> Unit) -> Boolean)? = null
     fun startLevel(i: Int, asChallenge: Boolean = false) {
+        if (nameCheck?.invoke { startLevel(i, asChallenge) } == true) return
         playing = true; winOpen = false
         levelIdx = i; challenge = asChallenge; lifeHeld = false; continued = 0; roundCounted = false; lifePaidUses = 0; adLifeUsed = false; switchUsed = false
         v.startLevel(i, asChallenge); v.sound?.pick(i)

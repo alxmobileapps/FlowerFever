@@ -10,6 +10,8 @@ class Menus(val show: (Box) -> Unit, val hide: () -> Unit, val save: Save, val s
     var restore: ((done: (List<String>?) -> Unit) -> Unit)? = null
     var watchAd: ((kind: String, done: (Boolean) -> Unit) -> Unit)? = null
     var privacy: (() -> Unit)? = null
+    /** the Google account box (acctBox) */
+    var acct: ((() -> Unit) -> Box)? = null
     var pricesOf: () -> Map<String, String> = { emptyMap() }
     /** gives a pack paid earlier but never delivered (FlowerFeverGrant) */
     fun grant(id: String): Boolean { val p = PACKS.find { it.id == id } ?: return false; save.addGems(p.n); if (p.lives > 0) save.s.put("freeLife", save.freeLives() + p.lives); if (p.starter) save.s.put("starterBought", true); if (p.noAds) save.s.put("noAds", true); save.persist(); return true }
@@ -42,6 +44,7 @@ class Menus(val show: (Box) -> Unit, val hide: () -> Unit, val save: Save, val s
                         onTap = { snd?.let { it.voiceStyle = v; save.setKv("petalpop.voice", v); if (it.soundOn) it.say("Let's bloom!") }; settings(back) } } }
                 txt(if (snd?.soundOn != false) "▶ Preview voice" else "Turn sound on to preview") { font = Css.Font(Css.BALOO, 15f, 800); color = PINK; lineH = 20f; textAlign = "center"; p(8f); onTap = { sound?.say("Amazing!") } }
             }
+            acct?.let { add(it { settings(back) }) }
             add(Cards.btns {
                 add(Cards.btn("Done") { back() })
                 add(Cards.btn("Restore purchases", "alt") { val r = restore; if (r == null) result("Restoring works in the app from Google Play.", back) else r { ids ->

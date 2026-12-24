@@ -18,6 +18,7 @@ object Css {
     fun init(am: AssetManager) { assets = am }
     /** "Baloo 2" (600, 800) and Nunito (700, 900) are the game's fonts; other weights use the nearest file, as the browser does */
     fun face(family: String, weight: Int): Typeface {
+        if (family == "mono") return faces.getOrPut("mono") { Typeface.create(Typeface.MONOSPACE, Typeface.BOLD) }
         if (family.contains("Pacifico", true)) return faces.getOrPut("pacifico") { try { Typeface.createFromAsset(assets, "fonts/pacifico.ttf") } catch (e: Exception) { Typeface.DEFAULT } }
         val f = if (family.contains("Baloo", true)) (if (weight >= 700) "baloo-2-latin-800-normal" else "baloo-2-latin-600-normal") else (if (weight >= 800) "nunito-latin-900-normal" else "nunito-latin-700-normal")
         return faces.getOrPut(f) { try { Typeface.createFromAsset(assets, "fonts/$f.ttf") } catch (e: Exception) { Typeface.DEFAULT_BOLD } }
