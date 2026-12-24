@@ -286,8 +286,7 @@ class MapScreen(val save: Save, val levelsCount: Int, val sprites: Map<String, B
         for (k in 0 until 3) { val inAt = wa.starAt[k]; if (e < inAt) continue; val on = k < wa.stars; val fs = if (k == 1) 78f else 62f; val (cx, cy) = wa.starC(k)
             ctx.save(); ctx.translate(cx, cy)
             if (on) { val q = bez(.3f, 1.7f, .5f, 1f, ((e - inAt) / 500f).coerceIn(0f, 1f)); val s = 3.2f - 2.2f * q; ctx.scale(s, s); ctx.rotate(Math.toRadians((if (k == 1) 50.0 else -50.0) * (1 - q)).toFloat()); ctx.globalAlpha = alpha * ((e - inAt) / 500f).coerceIn(0f, 1f).let { min(1f, it * 3f) } }
-            if (on) Css.text(ctx, "★", 0f, -fs / 2, fs, Css.Font(Css.NUNITO, fs, 900), "#ffc928", "center", "0 0 18px rgba(255,210,58,.95),0 4px 0 #c98a00", 2f, "#b57d00")
-            else Css.text(ctx, "★", 0f, -fs / 2, fs, Css.Font(Css.NUNITO, fs, 900), "#eadfe5", "center", null, 2f, "#cdb8c3")
+            star3d(ctx, fs * .5f, on)
             ctx.restore() }
         // the title
         if (wa.titleAt > 0 && e >= wa.titleAt) { val lbl = listOf("", "Amazing", "Magnificent", "Phenomenal")[wa.title] + "!"; val (cx, cy) = wa.titleC(); val q = e - wa.titleAt
@@ -343,4 +342,27 @@ class MapScreen(val save: Save, val levelsCount: Int, val sprites: Map<String, B
     }
 
     fun release() { pics.values.forEach { it.recycle() }; pics.clear() }
+    /** a faceted, raised star (3D look): a darker extruded edge below, facets lit from the top-left, a dark rim and a shine */
+    private fun star3d(ctx: Ctx, R: Float, gold: Boolean) {
+        val r = R * .5f
+        fun pt(k: Int, rad: Float): Pair<Float, Float> { val a = Math.toRadians(-90.0 + 36.0 * k); return (rad * cos(a)).toFloat() to (rad * sin(a)).toFloat() }
+        fun starPath(dy: Float) { ctx.beginPath(); for (k in 0 until 10) { val (x, y) = pt(k, if (k % 2 == 0) R else r); if (k == 0) ctx.moveTo(x, y + dy) else ctx.lineTo(x, y + dy) }; ctx.closePath() }
+        val light = if (gold) "#fff3a0" else "#fbf6f8"; val dark = if (gold) "#e08a00" else "#c9b3bf"; val edge = if (gold) "#a85f00" else "#a58c99"
+        // glow + extruded side
+        ctx.save(); if (gold) { ctx.shadowColor = "rgba(255,210,58,.9)"; ctx.shadowBlur = R * .5f }
+        ctx.fillStyle = edge; starPath(R * .13f); ctx.fill(); ctx.restore()
+        // facets: each point has a lit and a shaded half, shaded by which way it faces
+        val lx = -.7071f; val ly = -.7071f
+        for (o in 0 until 5) for (side in listOf(-1, 1)) {
+            val (ox, oy) = pt(2 * o, R); val (ix, iy) = pt((2 * o + side + 10) % 10, r)
+            val mx = (ox + ix) / 3f; val my = (oy + iy) / 3f; val len = max(.001f, hypot(mx, my))
+            val b = ((mx / len * lx + my / len * ly) + 1f) / 2f + (if (side < 0) .12f else -.12f)
+            ctx.fillStyle = MapArt.mix(dark, light, b.coerceIn(0f, 1f))
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(ox, oy); ctx.lineTo(ix, iy); ctx.closePath(); ctx.fill()
+        }
+        // rim
+        ctx.strokeStyle = edge; ctx.lineWidth = R * .07f; ctx.lineJoin = "round"; starPath(0f); ctx.stroke()
+        // shine on the top-left
+        ctx.save(); ctx.globalAlpha = ctx.globalAlpha * .75f; ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.ellipse(-R * .18f, -R * .38f, R * .09f, R * .2f, -0.5f, 0f, (2 * PI).toFloat()); ctx.fill(); ctx.restore()
+    }
 }

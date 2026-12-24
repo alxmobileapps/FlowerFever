@@ -191,8 +191,11 @@ class Board(val rows: Int = 10, val cols: Int = 9, val rng: Random = Random.Defa
                         write--
                     }
                     val k = top * cols + c
-                    val spawnHere = forceFill || top == 0 || mask[top - 1][c] == 0 ||
-                        (mask[top - 1][c] == 2 && listOf(c - 1, c + 1).none { x -> x in 0 until cols && !blockedCell(top - 1, x) })
+                    // a hole inside the board (board cells above it in this column) works like a garden stone: the cells under it
+                    // fill by diagonal slides from the next columns, and new flowers drop out of it only when nothing can slide in
+                    val innerHole = mask[top - 1][c] == 0 && (0 until top - 1).any { mask[it][c] != 0 }
+                    val spawnHere = forceFill || top == 0 || (mask[top - 1][c] == 0 && !innerHole) ||
+                        ((mask[top - 1][c] == 2 || innerHole) && listOf(c - 1, c + 1).none { x -> x in 0 until cols && !blockedCell(top - 1, x) })
                     if (k !in entryAt && k !in noSpawn && spawnHere) {
                         for (y in write downTo top) { if (staysInShower(grid[y][c])) continue
                             val p = Piece(refillColor(y, c)); grid[y][c] = p; p.r = y; p.c = c; p.px = c.toFloat(); p.py = top - 1 - spawnK[c]++ * 1.15f; p.falling = true; moved = true; ch = true }

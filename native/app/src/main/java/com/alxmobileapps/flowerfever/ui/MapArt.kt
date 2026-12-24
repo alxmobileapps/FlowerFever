@@ -68,6 +68,7 @@ object MapArt {
         if (chapter % 2 == 0) return nodes to path
         return nodes.map { floatArrayOf(100 - it[0], it[1]) } to path.map { floatArrayOf(100 - it[0], it[1]) }
     }
+    fun mix(a: String, b: String, t: Float) = mixHex(a, b, t)
     private fun mixHex(a: String, b: String, t: Float): String {
         val A = intArrayOf(a.substring(1, 3).toInt(16), a.substring(3, 5).toInt(16), a.substring(5, 7).toInt(16))
         val B = intArrayOf(b.substring(1, 3).toInt(16), b.substring(3, 5).toInt(16), b.substring(5, 7).toInt(16))
