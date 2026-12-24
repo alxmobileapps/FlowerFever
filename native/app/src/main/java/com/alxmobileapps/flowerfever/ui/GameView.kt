@@ -150,13 +150,14 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
     }
     // test copy only: every 2 s, how long a frame took to draw (ms) and where the time went
     private var pfN = 0; private var pfTot = 0L; private var pfUpd = 0L; private var pfMax = 0L; private var pfSlow = 0; private var pfLast = 0L; private var pfGap = 0; private var pfAt = 0L
+    private fun perfLog(line: String) { android.util.Log.i("FFPERF", line); try { java.io.File(context.filesDir, "perf.txt").appendText(line + "\n") } catch (_: Exception) {} }
     private fun perfFrame(tot: Long, upd: Long) {
         val now = System.nanoTime(); if (pfLast != 0L && now - pfLast > 25_000_000L) pfGap++; pfLast = now
         pfN++; pfTot += tot; pfUpd += upd; pfMax = max(pfMax, tot); if (tot > 8_000_000L) pfSlow++
         if (pfAt == 0L) pfAt = now
         if (now - pfAt > 2_000_000_000L) {
             val p = screen.perf; val n = pfN.toDouble(); fun ms(v: Long) = "%.2f".format(v / 1e6 / n)
-            android.util.Log.i("FFPERF", "frames=$pfN gaps>25ms=$pfGap draw>8ms=$pfSlow avg=${ms(pfTot)} max=${"%.1f".format(pfMax / 1e6)} update=${ms(pfUpd)} cover=${ms(p[0])} rays=${ms(p[1])} glow=${ms(p[2])} board=${ms(p[3])} praise=${ms(p[4])} hud=${ms(p[5])} party=${ms(p[6])} flies=${ms(p[7])} btns=${ms(p[8])} pops=${screen.pops.size} busy=${scene.busy}")
+            perfLog("frames=$pfN gaps>25ms=$pfGap draw>8ms=$pfSlow avg=${ms(pfTot)} max=${"%.1f".format(pfMax / 1e6)} update=${ms(pfUpd)} cover=${ms(p[0])} rays=${ms(p[1])} glow=${ms(p[2])} board=${ms(p[3])} praise=${ms(p[4])} hud=${ms(p[5])} party=${ms(p[6])} flies=${ms(p[7])} btns=${ms(p[8])} pops=${screen.pops.size} busy=${scene.busy}")
             pfN = 0; pfTot = 0; pfUpd = 0; pfMax = 0; pfSlow = 0; pfGap = 0; pfAt = now; p.fill(0)
         }
     }

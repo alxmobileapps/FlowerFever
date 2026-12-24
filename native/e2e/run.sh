@@ -19,10 +19,10 @@ shot 04_later 6
 adb shell pidof com.alxmobileapps.flowerfever.nativedev > $OUT/alive.txt || echo DEAD > $OUT/alive.txt
 # speed test: Level 3 plays by itself for 70 s, the app logs drawing times every 2 s
 adb shell am force-stop $PKG; adb logcat -c
+adb shell run-as $PKG rm -f files/perf.txt
 adb shell am start -n $PKG/com.alxmobileapps.flowerfever.game.MainActivity --ei bench 2
 sleep 35; adb exec-out screencap -p > $OUT/05_bench.png; sleep 35
-adb logcat -d -s FFPERF:I > $OUT/perf.txt
-adb shell dumpsys gfxinfo $PKG | head -40 > $OUT/gfxinfo.txt
+adb shell run-as $PKG cat files/perf.txt > $OUT/perf.txt
 adb logcat -d > $OUT/logcat_all.txt
 adb logcat -d -s AndroidRuntime:E System.err:W FlowerFever:* > $OUT/logcat_errors.txt
 grep -n "FATAL\|Exception" $OUT/logcat_all.txt | head -60 > $OUT/exceptions.txt
