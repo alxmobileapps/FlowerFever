@@ -23,11 +23,7 @@ jobs:
           gradle -p native :app:assembleDebug --no-daemon
           # Robolectric downloads Android from Maven Central, which sometimes says "too many requests": try again
           for i in 1 2 3; do gradle -p native :app:testDebugUnitTest --no-daemon && break; [ $i = 3 ] && exit 1; sleep 60; done
-      - uses: actions/upload-artifact@v4
-        with: { name: flower-fever-native-debug, path: native/app/build/outputs/apk/debug/*.apk }
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: screens, path: native/app/build/screens/ }
+      # no uploads to Actions storage: the APK and pictures go to the native-apk / native-screens branches
       - name: Publish the test pictures to the native-screens branch (for side-by-side checks)
         if: always()
         run: |

@@ -1,0 +1,55 @@
+package com.alxmobileapps.flowerfever.ui
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.test.core.app.ApplicationProvider
+import com.alxmobileapps.flowerfever.game.Game
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import kotlin.random.Random
+
+/** Speed check: how long one frame takes to draw with each big effect (software drawing, so only the relative numbers matter). */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34])
+class PerfTest {
+    @Test fun effects() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>(); Css.init(ctx.assets)
+        val levels = Game.fromJson(File("src/main/assets/levels.json").readText())
+        val art = Art(ctx); art.DPR = 2.8f
+        val game = Game(levels, rng = Random(5)); val scene = BoardScene(art, game); game.fx = scene
+        val screen = GameScreen(art, scene) { n -> try { ctx.assets.open(n).use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } }
+        game.start(2); scene.reset(); game.board.eachPiece { p, r, c -> p.falling = false; p.px = c.toFloat(); p.py = r.toFloat() }
+        screen.background(2); screen.layout(386f, 836f); screen.hudChanged(0)
+        val bmp = Bitmap.createBitmap(1080, 2340, Bitmap.Config.ARGB_8888); val g = Ctx(Canvas(bmp))
+        val out = StringBuilder(); screen.perfOn = true
+        val names = listOf("cover", "rays", "glow", "board", "praise", "hud", "party", "flies", "btns")
+        fun run(name: String, frames: Int = 50, setup: () -> Unit) {
+            setup(); screen.perf.fill(0); var tot = 0L; var upd = 0L; var mx = 0L
+            repeat(frames) { i ->
+                val t = scene.now(); val a = System.nanoTime(); scene.update(t, 16f); val b = System.nanoTime()
+                g.setTransform(2.8f, 0f, 0f, 2.8f, 0f, 0f); screen.draw(g, t); val c = System.nanoTime()
+                tot += c - a; upd += b - a; mx = maxOf(mx, c - a)
+                if (i == frames / 3) File("build/screens/perf_$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                Thread.sleep(16)
+            }
+            fun ms(v: Long) = "%.1f".format(v / 1e6 / frames)
+            out.append("%-10s avg=%sms max=%.1f update=%s ".format(name, ms(tot), mx / 1e6, ms(upd)) + names.indices.joinToString(" ") { "${names[it]}=${ms(screen.perf[it])}" } + "\n")
+        }
+        File("build/screens").mkdirs()
+        run("idle") {}
+        run("praise") { screen.showPraise("Gorgeous!", false, scene.now()) }
+        run("bigpraise") { screen.showPraise("Magnificent!", true, scene.now()) }
+        run("tornado") { scene.tornado(4.5f, 4.5f, 6.0, 2500) }
+        run("beams") { for (i in 0 until 9) { scene.beam('h', i, 1, 1); scene.beam('v', i, 0, 1) }; for (i in 0 until 12) scene.popup(i % 9f, i % 7f, 144, 1) }
+        run("bursts") { for (i in 0 until 30) scene.burst(i % 9f, i % 7f, i % 4, 7, 1f); scene.boardPetals(4f, 4f, 40) }
+        run("celebrate") { screen.celebrate(6, scene.now()); screen.popBurst(190f, 300f, 12, .25f, .2f, .12f, 16f, 12f, 1300f) }
+        run("shower") { scene.showerStart(); scene.showerEffect() }
+        File("build/screens/perf.txt").writeText(out.toString())
+        println(out)
+    }
+}
