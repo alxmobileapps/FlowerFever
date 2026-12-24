@@ -72,9 +72,9 @@ class MapScreen(val save: Save, val levelsCount: Int, val sprites: Map<String, B
         Css.box(ctx, scene.left, scene.top, scene.width(), scene.height(), 20f, null, "0 0 0 3px #fff,0 8px 20px rgba(60,40,20,.18)")
         ctx.save(); Css.roundRect(ctx, scene.left, scene.top, scene.width(), scene.height(), 20f); ctx.clip()
         ctx.translate(scene.left, scene.top - scroll)
-        // pages from the bottom (page 0) up, so a page's fade strip lies over the page above
+        // the top page first, then down to page 0: each page's 56 dp fade strip is painted over the page above it (like the page order of the current game)
         val visTop = scroll - pageH; val visBot = scroll + scene.height() + pageH
-        for (pg in 0..top) { val y = pageTop(pg); if (y + pageH < visTop || y > visBot) { pics.remove(pg)?.recycle(); continue }
+        for (pg in top downTo 0) { val y = pageTop(pg); if (y + pageH < visTop || y > visBot) { pics.remove(pg)?.recycle(); continue }
             val pad = if (pg < top) SEAM else 0f; pic(pg)?.let { ctx.drawImage(it, 0, y - pad, scene.width(), pageH + pad) } }
         ctx.fillStyle = MapArt.THEMES[0].lawn[1]; ctx.fillRect(0, (top + 1) * pageH, scene.width(), 104f)
         // garden gates and level buttons
