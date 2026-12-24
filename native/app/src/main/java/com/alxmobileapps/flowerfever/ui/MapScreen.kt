@@ -204,11 +204,12 @@ class MapScreen(val save: Save, val levelsCount: Int, val sprites: Map<String, B
     }
     fun tap(px: Float, py: Float) {
         card?.let { c -> if (!c.frame.contains(px, py)) { if (scene.contains(px, py)) card = null; return }; c.hit(px, py)?.onTap?.invoke(); return }
-        if (win == null || win?.ready == true) for ((r, pl) in badgeR.reversed()) if (r.contains(px, py)) { playerCard(pl); return }
+        // buttons drawn on top win over the player badges under them
         win?.let { wa -> if (!wa.ready) { if (skipR.contains(px, py)) wa.finish(); return }
             if (!playR.isEmpty && playR.contains(px, py)) { val nx = wa.won + 1; win = null; onPick?.invoke(nx); return } }
         if (closeR.contains(px, py)) { onClose?.invoke(); return }
         if (!jump.isEmpty && jump.contains(px, py)) { scrollTo(cur); return }
+        if (win == null || win?.ready == true) for ((r, pl) in badgeR.reversed()) if (r.contains(px, py)) { playerCard(pl); return }
         if (!scene.contains(px, py)) return
         val cx = px - scene.left; val cy = py - scene.top + scroll; val s = NODE_SIZE
         for (i in (0..min(levelsCount - 1, (top + 1) * 25 - 1)).reversed()) { val (x, y) = nodeAt(i); if (hypot(cx - x, cy - (y - s * .06f)) < s * .6f) { if (i < save.unlocked) onPick?.invoke(i); return } }
