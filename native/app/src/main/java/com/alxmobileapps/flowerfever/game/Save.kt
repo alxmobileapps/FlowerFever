@@ -28,6 +28,9 @@ class Save(private val ctx: Context) {
     private val file = File(ctx.filesDir, "petalpop.v1.json")
     private val kvFile = File(ctx.filesDir, "petalpop.local.json")
     var s: JSONObject = JSONObject(); private set
+    /** Level 1000 is won and the night film hasn't been watched yet / the night gardens are open (nightDue, nightOpen) */
+    fun nightDue() = stars(999) > 0 && s.optInt("nightSeen") == 0
+    fun nightOpen() = s.optInt("nightSeen") == 1 || (unlocked > 1000 && !nightDue())
     /** takes a whole save (a cloud copy merged with this one) */
     fun replaceAll(o: JSONObject) { s = o; persist() }
     /** other localStorage keys of the old app (petalpop.sound, petalpop.music, petalpop.quality, …) */

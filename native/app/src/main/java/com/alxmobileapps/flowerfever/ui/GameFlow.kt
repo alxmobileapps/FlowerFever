@@ -26,6 +26,7 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
         fun share(level: Int, stars: Int, score: Int) {}
         fun track(name: String, params: Map<String, Any?>) {}
         fun openStore() {}
+        fun nightIntro() {}
     }
     val game get() = v.game
     var levelIdx = 0; var challenge = false
@@ -80,6 +81,7 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
     /** asks for the player's name once after Level 10 (nameDue / nameWindow); true when it took over */
     var nameCheck: ((() -> Unit) -> Boolean)? = null
     fun startLevel(i: Int, asChallenge: Boolean = false) {
+        if (i >= 1000 && !asChallenge && save.nightDue()) { host.nightIntro(); return }
         if (nameCheck?.invoke { startLevel(i, asChallenge) } == true) return
         playing = true; winOpen = false
         levelIdx = i; challenge = asChallenge; lifeHeld = false; continued = 0; roundCounted = false; lifePaidUses = 0; adLifeUsed = false; switchUsed = false
@@ -397,7 +399,7 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
         render()
         if (!wasCh) gardenPromo { host.garden { startLevel(min(game.levels.size - 1, levelIdx + 1)) } }
     }
-    private fun next() { val won = levelIdx; if (challenge) startLevel(min(game.levels.size - 1, levelIdx + 1)) else afterRated { host.mapWin(won) { startLevel(min(game.levels.size - 1, won + 1)) } } }
+    private fun next() { val won = levelIdx; if (!challenge && save.nightDue()) { host.nightIntro(); return }; if (challenge) startLevel(min(game.levels.size - 1, levelIdx + 1)) else afterRated { host.mapWin(won) { startLevel(min(game.levels.size - 1, won + 1)) } } }
     private var ratingSeen = false
     /** "Leave a review" after Level 16; "Not now" asks again ~30 levels later, 3 times at most; "Rate" never again (afterRatedMilestone) */
     private fun afterRated(next: () -> Unit) {

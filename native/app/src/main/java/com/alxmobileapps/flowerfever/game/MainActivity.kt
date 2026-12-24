@@ -43,6 +43,7 @@ class MainActivity : Activity() {
             override fun mapWin(won: Int, play: () -> Unit) { openMap(won / 25, { showHome() }, won) }
             override fun watchAd(kind: String, done: (Boolean) -> Unit) = ads.showRewarded { ok -> if (ok) analytics.track("ad_reward", mapOf("kind" to kind)); done(ok) }
             override fun track(name: String, params: Map<String, Any?>) = analytics.track(name, params)
+            override fun nightIntro() = this@MainActivity.nightIntro()
             override fun openStore() { try { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(com.alxmobileapps.flowerfever.social.SharePics.PLAY_URL))) } catch (_: Exception) {} }
             override fun share(level: Int, stars: Int, score: Int) { social.scope.launch { social.ensure(); social.publish() }
                 val st = "⭐".repeat(stars); sharePic(pics.win(level, stars, score), "flower-fever-level-$level.png", "I finished Level $level in Flower Fever! $st${pics.idText()} 🌷 ${com.alxmobileapps.flowerfever.social.SharePics.PLAY_URL}") { ok -> if (ok) shareReward() } }
@@ -74,8 +75,11 @@ class MainActivity : Activity() {
     private lateinit var save: Save
     private val gardens by lazy { JSONArray(assets.open("gardens.json").bufferedReader().readText()) }
     private val bmps = HashMap<String, android.graphics.Bitmap?>()
+    private var revealNext = false
     private fun showHome() {
+        if (save.nightDue()) { nightIntro(); return }
         val h = HomeScreen(save, Levels.all.size, { n -> bmps.getOrPut(n) { try { assets.open(n).use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } } }, gardens)
+        if (revealNext) { revealNext = false; h.reveal = true; h.onRevealDone = { sound?.pick(1000); sound?.music(sound?.soundOn != false) } }
         h.actions = object : HomeScreen.Actions {
             override fun play(level: Int) { view.closeHome(); flow.startLevel(level) }
             override fun weekly(level: Int) { view.closeHome(); flow.startLevel(level, true) }
@@ -235,11 +239,17 @@ class MainActivity : Activity() {
         m.appUpdateInfo.addOnSuccessListener { i -> if (i.isUpdateTypeAllowed(com.google.android.play.core.install.model.AppUpdateType.IMMEDIATE)) try { m.startUpdateFlow(i, this, com.google.android.play.core.appupdate.AppUpdateOptions.defaultOptions(com.google.android.play.core.install.model.AppUpdateType.IMMEDIATE)); return@addOnSuccessListener } catch (_: Exception) {}
             try { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=com.alxmobileapps.flowerfever"))) } catch (e: Exception) { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(com.alxmobileapps.flowerfever.social.SharePics.PLAY_URL))) } }
     }
+    private var film: NightFilm? = null
+    /** "The night gardens open" film, once, after Level 1000 is won */
+    private fun nightIntro() {
+        if (film != null) return; view.hide(); view.closeHome(); view.closeMap()
+        film = NightFilm(this, frame, sound) { film = null; save.s.put("nightSeen", 1); save.unlocked = maxOf(save.unlocked, 1001); save.persist(); revealNext = true; showHome() }.also { it.start() }
+    }
     private fun soon(what: String) { AlertDialog.Builder(this).setTitle(what).setMessage("This screen is being moved to the native app next.").setPositiveButton("OK", null).show() }
     private fun pickLevel() {
         val e = EditText(this).apply { inputType = InputType.TYPE_CLASS_NUMBER; setText((flow.levelIdx + 1).toString()) }
         AlertDialog.Builder(this).setTitle("Play level (1–2000) — test build").setView(e).setPositiveButton("Play") { _, _ -> e.text.toString().toIntOrNull()?.let { view.closeHome(); flow.startLevel((it - 1).coerceIn(0, Levels.all.size - 1)) } }.setNegativeButton("Back", null).show()
     }
-    override fun onPause() { super.onPause(); sound?.pause() }
-    override fun onResume() { super.onResume(); sound?.resume() }
+    override fun onPause() { super.onPause(); sound?.pause(); film?.pause() }
+    override fun onResume() { super.onResume(); sound?.resume(); film?.resume() }
 }

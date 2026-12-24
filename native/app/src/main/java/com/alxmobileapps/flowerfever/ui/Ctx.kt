@@ -77,6 +77,8 @@ class Ctx(var canvas: Canvas) {
     fun restore() { if (stack.isEmpty()) return; st = stack.removeAt(stack.size - 1); canvas.restore(); canvas.setMatrix(st.m) }
     fun translate(x: Float, y: Float) { st.m.preTranslate(x, y); canvas.setMatrix(st.m) }
     fun scale(x: Float, y: Float) { st.m.preScale(x, y); canvas.setMatrix(st.m) }
+    fun translate(x: Double, y: Double) = translate(x.toFloat(), y.toFloat())
+    fun rotate(a: Double) = rotate(a.toFloat())
     fun rotate(a: Float) { st.m.preRotate(Math.toDegrees(a.toDouble()).toFloat()); canvas.setMatrix(st.m) }
     fun setTransform(a: Float, b: Float, c: Float, d: Float, e: Float, f: Float) { st.m.setValues(floatArrayOf(a, c, e, b, d, f, 0f, 0f, 1f)); canvas.setMatrix(st.m) }
     fun transform(a: Float, b: Float, c: Float, d: Float, e: Float, f: Float) { val t = Matrix(); t.setValues(floatArrayOf(a, c, e, b, d, f, 0f, 0f, 1f)); st.m.preConcat(t); canvas.setMatrix(st.m) }

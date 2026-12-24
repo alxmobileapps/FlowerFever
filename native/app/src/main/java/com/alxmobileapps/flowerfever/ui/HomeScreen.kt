@@ -19,7 +19,10 @@ class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String)
     private val map = RectF()
     private var scroll = 0f; private var scrollMax = 0f; private var center = 0f; private var artW = 0f; private var leftPad = 0f
     private var introT0 = -1L; private var stopped = false
-    private val NP = 4; private val KX = 17124f / 8580f; private val PANEL_STEP = 12.47372f
+    private var NP = 4; private var KX = 17124f / 8580f; private val PANEL_STEP = 12.47372f
+    /** just back from the night film: the intro runs across to the night gardens (revealNight) */
+    var reveal = false; var onRevealDone: (() -> Unit)? = null
+    private var fromX = 0f; private var dayEnd = 0f
     private val alive = HomeAlive()
 
     fun weeklyLevel(): Int {
@@ -44,6 +47,7 @@ class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String)
     fun build(w: Float, h: Float, navb: Float = 0f) {
         W = w; H = h; u = min(min(W / 911f, (H - navb) / 1940f), .56f)
         val next = min(save.unlocked - 1, levelsCount - 1); val gi = next / 50
+        val full = save.nightOpen(); NP = if (full) 8 else 4; KX = if (full) 1f else 17124f / 8580f
         val b0 = next / 5 * 5; val left = b0 + 5 - next; val finale = (b0 + 5) % 25 == 0
         val daily = save.s.optString("daily") != save.todayKey(); val wk = weeklyLevel()
         val U = u
@@ -174,27 +178,30 @@ class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String)
         artW = vw * 14.380378f / KX
         val pin = PANO_X[gi] * KX / 100f * artW
         leftPad = max(0f, vw / 2 - pin); val rightPad = max(0f, vw / 2 - (artW - pin))
-        center = leftPad + pin - vw / 2; scrollMax = max(0f, leftPad + artW + rightPad - vw)
-        if (introT0 < 0 && !stopped) scroll = 0f else scroll = scroll.coerceIn(0f, scrollMax)
+        center = leftPad + pin - vw / 2; scrollMax = max(0f, leftPad + artW + rightPad - vw); fromX = 0f
+        if (gi >= 20) { fromX = min(scrollMax, leftPad + artW * 8590f / 17124f); center = max(center, fromX); dayEnd = leftPad + PANO_X[19] / 100f * artW - vw / 2 }   // night players rest on the night side
+        if (introT0 < 0 && !stopped) scroll = if (reveal) dayEnd else fromX else scroll = scroll.coerceIn(0f, scrollMax)
         alive.size(vw, base)
     }
-    fun stopIntro() { stopped = true }
+    private fun rightEdgePad(): Float { val vw = map.width(); val gi = min(save.unlocked - 1, levelsCount - 1) / 50; val pin = PANO_X[gi] * KX / 100f * artW; return max(0f, vw / 2 - (artW - pin)) }
+    fun stopIntro() { if (!stopped && reveal) { reveal = false; onRevealDone?.invoke() }; stopped = true }
     fun drag(dx: Float) { stopped = true; scroll = (scroll - dx).coerceIn(0f, scrollMax) }
     fun arrow(dir: Int) { stopped = true; scroll = (scroll + dir * map.width() * .8f).coerceIn(0f, scrollMax) }
-    val PANO_X = floatArrayOf(1.2684f, 3.80519f, 6.34198f, 8.87877f, 11.41556f, 13.74212f, 16.27891f, 18.8157f, 21.35249f, 23.88928f, 26.21584f, 28.75263f, 31.28942f, 33.82621f, 36.363f, 38.68956f, 41.22635f, 43.76314f, 46.29993f, 48.83672f)
+    val PANO_X = floatArrayOf(1.2684f,3.80519f,6.34198f,8.87877f,11.41556f,13.74212f,16.27891f,18.8157f,21.35249f,23.88928f,26.21584f,28.75263f,31.28942f,33.82621f,36.363f,38.68956f,41.22635f,43.76314f,46.29993f,48.83672f,51.16328f,53.70007f,56.23686f,58.77365f,61.31044f,63.637f,66.17379f,68.71058f,71.24737f,73.78416f,76.11072f,78.64751f,81.1843f,83.72109f,86.25788f,88.58444f,91.12123f,93.65802f,96.19481f,98.7316f)
     private fun drawMap(ctx: Ctx, r: RectF, t: Long, gi: Int) {
         // the intro: across the gardens and back to "You are here"
-        val outbound = 9000f / (.75f * .75f * .5f); val pause = 250f; val inbound = 6500f / (.75f * .75f * .5f)
-        if (!stopped) { if (introT0 < 0) introT0 = t; val e = (t - introT0).toFloat()
-            scroll = if (e < outbound) scrollMax * (e / outbound) else { val k = ((e - outbound - pause) / inbound).coerceIn(0f, 1f); scrollMax + (center - scrollMax) * (k * k * (3 - 2 * k)) }
-            if (e > outbound + pause + inbound) { stopped = true; scroll = center } }
+        val lead = if (reveal) 4600f else 0f; val outbound = if (reveal) 20000f else 9000f / (.75f * .75f * .5f); val pause = if (reveal) 700f else 250f; val inbound = if (reveal) 7500f else 6500f / (.75f * .75f * .5f)
+        fun ease(k0: Float): Float { val k = k0.coerceIn(0f, 1f); return k * k * (3 - 2 * k) }
+        if (!stopped) { if (introT0 < 0) introT0 = t; val e = (t - introT0).toFloat() - lead
+            scroll = if (e < 0) dayEnd + (fromX - dayEnd) * ease((e + lead - 900) / 2900) else if (e < outbound) fromX + (scrollMax - fromX) * (if (reveal) ease(e / outbound) else e / outbound) else { val k = ((e - outbound - pause) / inbound).coerceIn(0f, 1f); scrollMax + (center - scrollMax) * (k * k * (3 - 2 * k)) }
+            if (e > outbound + pause + inbound) { stopped = true; scroll = center; if (reveal) { reveal = false; onRevealDone?.invoke() } } }
         ctx.save(); Css.roundRect(ctx, r.left, r.top, r.width(), r.height(), 46 * u); ctx.clip()
         val sx = r.left - scroll + leftPad
         // mirrored edge on the left if the first pin needs more artwork
         val panelW = artW * .12683952f * KX
         if (leftPad > 0) bmp("art/home_panels_0.webp")?.let { b -> ctx.save(); ctx.translate(sx, r.top); ctx.scale(-1f, 1f); ctx.drawImage(b, 0, 0, panelW, r.height()); ctx.restore() }
         for (i in 0 until NP) {
-            val b = bmp("art/home_panels_$i.webp") ?: continue
+            val b = bmp(if (i < 4) "art/home_panels_$i.webp" else "map/map${i + 1}.webp") ?: continue
             val x = sx + artW * i * PANEL_STEP * KX / 100f
             if (i == 0) ctx.drawImage(b, x, r.top, panelW, r.height())
             else { // mask: the first 1.657% fades in over the previous panel
@@ -204,7 +211,8 @@ class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String)
             }
         }
         // labels + pin
-        for (g2 in 0 until min(20, gardens.length())) {
+        if (rightEdgePad() > 0) bmp(if (NP <= 4) "art/home_panels_${NP - 1}.webp" else "map/map$NP.webp")?.let { b -> val ex = sx + artW; ctx.save(); ctx.translate(ex + panelW, r.top); ctx.scale(-1f, 1f); ctx.drawImage(b, 0, 0, panelW, r.height()); ctx.restore() }
+        for (g2 in 0 until min(if (save.nightOpen()) 40 else 20, gardens.length())) {
             val name = (if (g2 < gi) "✓ " else "") + gardens.getJSONArray(g2).getString(0)
             val lx = sx + PANO_X[g2] * KX / 100f * artW; val ly = r.top + .9f * r.height()
             val f = Css.Font(Css.BALOO, 32 * u, 800, .32f * u); val maxw = 270 * u

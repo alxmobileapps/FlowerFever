@@ -26,7 +26,7 @@ class MapScreen(val save: Save, val levelsCount: Int, val sprites: Map<String, B
     fun open(w: Float, h: Float, page0: Int? = null, focus: Int? = null) {
         W = w; H = h
         cur = min(save.unlocked - 1, levelsCount - 1)
-        val last = min(80, (levelsCount + 24) / 25) - 1   // gardensShown()*2-1
+        val last = (if (save.nightOpen()) 40 else 20) * 2 - 1   // gardensShown()*2-1
         top = min(last, cur / 25 + 1)
         // header ~ 58.7 + padding 8; legend ~ 33
         scene.set(10f, 8f + 58.7f, W - 10f, H - 8f - 36f)

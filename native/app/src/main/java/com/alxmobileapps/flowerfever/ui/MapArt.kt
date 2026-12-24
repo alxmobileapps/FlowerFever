@@ -8,11 +8,13 @@ import kotlin.math.*
  * drawMapFlower). The same seeded random numbers are drawn in the same order, so every page looks the same.
  */
 object MapArt {
-    class F(val t: String, val ci: Int = 0, val col: String = "", val mid: String = "", val n: Int = 6, val sh: String = "round")
+    class F(val t: String, val ci: Int = 0, val col: String = "", val mid: String = "", val n: Int = 6, val sh: String = "round", val k: String = "")
     private fun SPR(ci: Int) = F("sprite", ci)
     private fun BLOOM(col: String, mid: String, n: Int = 6, sh: String = "round") = F("bloom", col = col, mid = mid, n = n, sh = sh)
     private fun T(t: String, col: String = "") = F(t, col = col)
-    class Theme(val lawn: List<String>, val road: List<F>, val beds: List<F>, val extra: String? = null, val arch: String? = null, val tree: String? = null, val shade: Float = 0f, val path: List<String>? = null, val night: Boolean = false, val water: Boolean = false, val mosaic: Boolean = false, val sky: String? = null)
+    private fun PROP(k: String) = F("prop", k = k)
+    class Theme(val lawn: List<String>, val road: List<F>, val beds: List<F>, val extra: String? = null, val arch: String? = null, val tree: String? = null, val shade: Float = 0f, val path: List<String>? = null, val night: Boolean = false, val water: Boolean = false, val mosaic: Boolean = false, val sky: String? = null,
+        val props: List<String>? = null, val pk: Double = .42, val big: String? = null, val bigN: Int = 3, val sky2: String? = null, val bush: List<String>? = null, val edge: String? = null)
     val THEMES = listOf(
         Theme(listOf("#a3d36a", "#73b84c"), listOf(SPR(1), SPR(2), T("pot")), listOf(SPR(1), SPR(2), SPR(0)), sky = "#ffe7b0"),
         Theme(listOf("#8fd08a", "#5aa96a"), listOf(SPR(3), SPR(4)), listOf(SPR(3), SPR(4), SPR(1)), extra = "dew"),
@@ -34,6 +36,26 @@ object MapArt {
         Theme(listOf("#5f9e62", "#3a7246"), listOf(BLOOM("#c9a6ff", "#fff3a6", 6, "round"), T("mush")), listOf(SPR(5), T("mush")), tree = "round", extra = "fireflies", shade = .15f),
         Theme(listOf("#7cbc5a", "#4f9440"), listOf(SPR(0), SPR(0)), listOf(SPR(0)), tree = "topiary", path = listOf("#c99a3a", "#f5e2b0", "#fff3d1")),
         Theme(listOf("#8fcf9a", "#5aa478"), listOf(SPR(5), SPR(0), BLOOM("#f4e1ff", "#a64dff", 5, "orchid")), listOf(SPR(5), SPR(4), SPR(0)), path = listOf("#a8b6b8", "#eef3f4", "#ffffff"), extra = "glass"),
+        Theme(listOf("#54508f", "#3c6a58"), listOf(T("spike", "#a274e8"), BLOOM("#8f63e6", "#ffcf5a", 6, "star")), listOf(BLOOM("#b79bf5", "#7c5bd0", 6, "round"), T("spike", "#a274e8")), night = true, big = "gate", sky2 = "stars", path = listOf("#8d93b8", "#c3c7e2", "#dcdff2"), props = listOf("lamp", "wisteria")),
+        Theme(listOf("#2f6b4c", "#1f4f45"), listOf(BLOOM("#ffe05a", "#f0a000", 6, "round"), BLOOM("#ffffff", "#ffc531", 8, "daisy")), listOf(BLOOM("#ffe05a", "#f0a000", 6, "round")), night = true, tree = "round", pk = .3, big = "jar", sky2 = "fireflies", path = listOf("#8a7a5c", "#c9b78e", "#e2d4b0"), props = listOf("jar", "fern")),
+        Theme(listOf("#2c6f66", "#1d5552"), listOf(T("lotus"), PROP("reeds")), listOf(T("lotus"), T("spike", "#e070c8")), night = true, extra = "pond", big = "frogpad", path = listOf("#6d5a3f", "#b59870", "#d1b78f"), props = listOf("frogpad", "reeds")),
+        Theme(listOf("#3b7150", "#28574a"), listOf(BLOOM("#ffe14d", "#f5a300", 5, "round"), BLOOM("#fff08a", "#f5a300", 5, "round")), listOf(BLOOM("#ffe14d", "#f5a300", 5, "round"), BLOOM("#ff9fc8", "#ffe14d", 5, "round")), night = true, pk = .34, big = "lamp", bigN = 4, path = listOf("#a9825a", "#e0bd8c", "#f2d9ae"), props = listOf("lamp")),
+        Theme(listOf("#3f6e45", "#2a5440"), listOf(BLOOM("#ff5a4d", "#ffd23a", 7, "round"), PROP("lantern")), listOf(BLOOM("#ff5a4d", "#ffd23a", 7, "round"), BLOOM("#fff2e0", "#ffd23a", 5, "round")), night = true, pk = .6, big = "lanterntree", path = listOf("#9a7048", "#d4a878", "#eacb9c"), props = listOf("lanterntree", "lantern")),
+        Theme(listOf("#2f4f86", "#2c6260"), listOf(BLOOM("#ffffff", "#ffc531", 9, "daisy"), SPR(4)), listOf(BLOOM("#4f8dff", "#1c3fa8", 9, "dahlia"), BLOOM("#ffffff", "#ffc531", 9, "daisy"), T("spike", "#9b7cf0")), night = true, big = "bigstar", sky2 = "milkyway", path = listOf("#8d93b8", "#c3c7e2", "#dcdff2")),
+        Theme(listOf("#3d4a86", "#2a4a66"), listOf(PROP("iris"), PROP("iris"), PROP("reeds")), listOf(PROP("iris"), T("lotus")), night = true, extra = "pond", big = "reeds", sky2 = "mist", path = listOf("#6f6a8c", "#aaa6c6", "#c9c6de"), props = listOf("reeds")),
+        Theme(listOf("#3f7a64", "#2a5a58"), listOf(T("bell", "#f4f8ff"), BLOOM("#ffffff", "#ffe48a", 5, "round")), listOf(T("bell", "#f4f8ff"), PROP("fern")), night = true, pk = .62, big = "birch", sky2 = "beams", path = listOf("#8d98a8", "#cdd6e0", "#e6ecf2"), props = listOf("birch")),
+        Theme(listOf("#356449", "#234a41"), listOf(BLOOM("#ff86ad", "#c93a72", 10, "peony"), BLOOM("#fffaf0", "#ffd23a", 5, "round")), listOf(BLOOM("#ff86ad", "#c93a72", 10, "peony")), night = true, arch = "#ffffff", tree = "round", pk = .16, big = "owl", path = listOf("#846447", "#bd9871", "#d9ba94"), props = listOf("owl")),
+        Theme(listOf("#27506a", "#1c3f52"), listOf(PROP("glowcap"), BLOOM("#a97bff", "#ffe48a", 5, "star")), listOf(PROP("glowcap"), T("bell", "#7fb8ff")), night = true, pk = .72, big = "glowcap", sky2 = "fireflies", path = listOf("#5a5f86", "#8f96bf", "#b4bada"), props = listOf("glowcap", "glowcap", "fern")),
+        Theme(listOf("#24608c", "#1b4a74"), listOf(T("lotus"), SPR(4)), listOf(T("lotus"), BLOOM("#8fb4ff", "#5f7fe8", 8, "pom")), night = true, pk = .2, big = "moonpool", water = true, path = listOf("#6d4a30", "#b08258", "#cda078"), props = listOf("reeds")),
+        Theme(listOf("#3a6a58", "#2b5050"), listOf(BLOOM("#ffffff", "#ffe48a", 5, "star")), listOf(BLOOM("#ffffff", "#ffe48a", 5, "star")), night = true, pk = .3, big = "fountain", path = listOf("#9b93b0", "#d8d2e4", "#efebf6"), props = listOf("urn")),
+        Theme(listOf("#4a2f52", "#2f4a3c"), listOf(BLOOM("#d3122f", "#7a0018", 10, "peony"), SPR(0)), listOf(BLOOM("#d3122f", "#7a0018", 10, "peony")), night = true, arch = "#c8102e", pk = .34, big = "candle", path = listOf("#a3843f", "#dcc07c", "#f0dca4"), props = listOf("candle")),
+        Theme(listOf("#47357a", "#33305f"), listOf(PROP("crystal"), PROP("crystal2")), listOf(BLOOM("#c79bff", "#fff", 5, "star")), night = true, pk = .8, big = "crystal", edge = "#4b3f80", path = listOf("#5d5488", "#9288bd", "#b5add8"), props = listOf("crystal", "crystal2"), bush = listOf("#6f64a0", "#3d3566")),
+        Theme(listOf("#335f86", "#2f6a4c"), listOf(BLOOM("#ff7ab8", "#ffd23a", 8, "daisy"), BLOOM("#ffd3e8", "#ffd23a", 8, "daisy")), listOf(BLOOM("#ff7ab8", "#ffd23a", 8, "daisy"), SPR(4)), night = true, extra = "hills", big = "comet", sky2 = "stars", path = listOf("#8f7a5f", "#cbb491", "#e4d2b3")),
+        Theme(listOf("#a9c4ea", "#7fa3d4"), listOf(BLOOM("#9fe0ff", "#f4fbff", 6, "star"), BLOOM("#d9f3ff", "#7cc4f5", 6, "round")), listOf(BLOOM("#9fe0ff", "#fff6c0", 6, "star")), night = true, pk = .5, big = "snowpine", sky2 = "snow", edge = "#dcebff", path = listOf("#6f8cb8", "#b9cfee", "#e2edfb"), props = listOf("snowpine"), bush = listOf("#ffffff", "#a8c4e8")),
+        Theme(listOf("#2c5a78", "#25604f"), listOf(T("spike", "#c56bf0"), T("spike", "#6f8dff")), listOf(T("spike", "#c56bf0"), T("spike", "#6f8dff"), T("spike", "#ff8ad0")), night = true, sky2 = "aurora", path = listOf("#6f7f9c", "#aebcd4", "#cfdaea")),
+        Theme(listOf("#4c3163", "#37303f"), listOf(BLOOM("#7d1232", "#2e0714", 14, "dahlia"), BLOOM("#a3173f", "#3d0a1b", 14, "dahlia")), listOf(BLOOM("#7d1232", "#2e0714", 14, "dahlia")), night = true, pk = .22, big = "manor", path = listOf("#77688a", "#b3a5c4", "#cfc4dc"), props = listOf("lamp")),
+        Theme(listOf("#24604f", "#1b4a48"), listOf(PROP("queen")), listOf(PROP("queen"), BLOOM("#fff9e6", "#ffd23a", 10, "daisy")), night = true, pk = .4, big = "queen", sky2 = "stars", path = listOf("#84907c", "#c0cbb5", "#dbe4d0"), props = listOf("queen", "fern")),
+        Theme(listOf("#3a56a0", "#2c4c80"), listOf(BLOOM("#8ea6ff", "#5a6fe0", 9, "pom"), BLOOM("#ffffff", "#ffd23a", 6, "star")), listOf(BLOOM("#8ea6ff", "#5a6fe0", 9, "pom"), BLOOM("#ffffff", "#ffd23a", 6, "star")), night = true, pk = .3, big = "palace", sky2 = "stars", path = listOf("#b9963f", "#f0dda2", "#fff1c9"), props = listOf("urn", "lamp")),
     )
     /** 25 node spots (in % of the scene) + the path's turning points, bottom to top; odd chapters are mirrored */
     fun mapPoints(chapter: Int): Pair<List<FloatArray>, List<FloatArray>> {
@@ -54,6 +76,7 @@ object MapArt {
     private fun ra(h: String, a: Float) = "rgba(${h.substring(1, 3).toInt(16)},${h.substring(3, 5).toInt(16)},${h.substring(5, 7).toInt(16)},$a)"
 
     fun drawMapFlower(g: Ctx, f: F, x: Float, y: Float, s: Float, rnd: () -> Double, sprites: Map<String, Bitmap>) {
+        if (f.t == "prop") { NightArt.prop(g, f.k, x.toDouble(), (y + s * .4f).toDouble(), (s * .52f).toDouble()); return }
         if (f.t == "sprite") { sprites[f.ci.toString()]?.let { g.drawImage(it, x - s / 2, y - s / 2, s, s) }; return }
         g.save(); g.translate(x, y)
         when (f.t) {
@@ -121,16 +144,24 @@ object MapArt {
                 g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = 2f; g.stroke()
                 if (th.night) { g.fillStyle = "rgba(255,250,210,.8)"; g.beginPath(); g.arc(x - r * .3, y - r * .1, r * .18, 0, TAU); g.fill() } } }
         if (th.extra == "falls") for (k in 0 until 2) { val x = W * (.3f + k * .4f); g.fillStyle = "rgba(170,225,250,.55)"; g.fillRect(x - 6, 0, 12, H * .12f); for (j in 0 until 6) { g.fillStyle = "rgba(255,255,255,.7)"; g.fillRect(x - 5 + rnd() * 8, rnd() * H * .12, 2, 8) } }
+        th.sky2?.let { NightArt.sky(g, it, W, H, rnd) }
         class D(val x: Double, val y: Double, val r: Double, val kind: String)
         val deco = ArrayList<D>()
         run { var i = 0; while (i < 500 && deco.size < 60) { i++
             val x = rnd() * W; val y = rnd() * H * 1.02 - H * .01; val r = PW * (.32 + rnd() * .36)
             if (nearPath(x, y, PW * .5 + r + PW * .55)) continue
-            deco.add(D(x, y, r, if (rnd() < (if (th.tree != null) .3 else .16)) (th.tree ?: "tree") else "bed")) } }
+            deco.add(D(x, y, r, if (th.props != null && rnd() < th.pk) "*" + th.props[floor(rnd() * th.props.size).toInt()] else if (rnd() < (if (th.tree != null) .3 else .16)) (th.tree ?: "tree") else "bed")) } }
+        val lands = ArrayList<DoubleArray>()
+        if (th.big != null) { val spots = ArrayList<DoubleArray>(); for (i in 0 until 260) { val x = W * (.1 + rnd() * .8); val y = H * (.06 + rnd() * .9); var d = 1e9; for (q in curve) d = min(d, hypot(q[0] - x, q[1] - y)); spots.add(doubleArrayOf(d, x, y)) }
+            spots.sortByDescending { it[0] }; val got = ArrayList<DoubleArray>()
+            for (sp in spots) { val d = sp[0]; val x = sp[1]; val y = sp[2]; if (got.size >= th.bigN) break; if (d < PW * .9 || got.any { hypot(it[0] - x, it[1] - y) < H * .2 }) continue; got.add(doubleArrayOf(x, y)); val gap = d - PW * .5; val r2 = min(PW * .85, gap * .84)
+                for (j in deco.indices.reversed()) if (hypot(deco[j].x - x, deco[j].y - y) < r2 + deco[j].r) deco.removeAt(j)
+                lands.add(doubleArrayOf(x, y + gap * .92, r2)) } }
         deco.sortBy { it.y }
-        fun bush(x: Double, y: Double, r: Double, dark: Boolean) { val bg = g.createRadialGradient(x - r * .3, y - r * .4, 1, x, y, r); bg.addColorStop(0, if (dark) "#4f9a45" else "#5fb04f"); bg.addColorStop(1, if (dark) "#1f5a27" else "#2a6e2c"); g.fillStyle = bg; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill() }
+        fun bush(x: Double, y: Double, r: Double, dark: Boolean) { val bg = g.createRadialGradient(x - r * .3, y - r * .4, 1, x, y, r); bg.addColorStop(0, th.bush?.get(0) ?: if (dark) "#4f9a45" else "#5fb04f"); bg.addColorStop(1, th.bush?.get(1) ?: if (dark) "#1f5a27" else "#2a6e2c"); g.fillStyle = bg; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill() }
         for (d in deco) {
             g.fillStyle = "rgba(20,50,15,.25)"; g.beginPath(); g.ellipse(d.x + 2, d.y + d.r * .55, d.r * 1.1, d.r * .42, 0, 0, TAU); g.fill()
+            if (d.kind.startsWith("*")) { NightArt.prop(g, d.kind.substring(1), d.x, d.y + d.r * .4, d.r); continue }
             when (d.kind) {
                 "tree" -> { val h = d.r * 2.6; val w = d.r * .9; val tg = g.createLinearGradient(d.x - w, 0, d.x + w, 0); tg.addColorStop(0, "#2f7a35"); tg.addColorStop(.45, "#4fa04a"); tg.addColorStop(1, "#1f5a27")
                     g.fillStyle = tg; g.beginPath(); g.moveTo(d.x, d.y - h); g.quadraticCurveTo(d.x + w * 1.25, d.y - h * .35, d.x, d.y); g.quadraticCurveTo(d.x - w * 1.25, d.y - h * .35, d.x, d.y - h); g.fill(); continue }
@@ -145,7 +176,7 @@ object MapArt {
         val pc = th.path ?: listOf("#e8a7b3", "#f7cfd5", "#f3bcc5")
         g.lineCap = "round"; g.lineJoin = "round"
         trace(); g.strokeStyle = "rgba(25,60,20,.35)"; g.lineWidth = PW + 16; g.save(); g.translate(0f, 3f); g.stroke(); g.restore()
-        trace(); g.strokeStyle = if (th.water) "#5a3d22" else "#3f8a3a"; g.lineWidth = PW + 12; g.stroke()
+        trace(); g.strokeStyle = if (th.water) "#5a3d22" else th.edge ?: "#3f8a3a"; g.lineWidth = PW + 12; g.stroke()
         trace(); g.strokeStyle = pc[0]; g.lineWidth = PW + 2; g.stroke()
         trace(); g.strokeStyle = pc[1]; g.lineWidth = PW - 3; g.stroke()
         if (th.water) { trace(); g.strokeStyle = "rgba(90,55,25,.45)"; g.lineWidth = PW - 3; g.setLineDash(floatArrayOf(2f, PW * .28f)); g.stroke() }
@@ -164,9 +195,11 @@ object MapArt {
                 var ok = true; for (q in curve) if ((q[0] - x).pow(2) + (q[1] - y).pow(2) < (PW / 2 + 5.0).pow(2)) { ok = false; break }
                 if (ok) side.add(floatArrayOf(x.toFloat(), y.toFloat())) }
         }
+        for (j in side.indices.reversed()) if (lands.any { abs(side[j][0] - it[0]) < it[2] * 1.5 && side[j][1] > it[1] - it[2] * 2.6 && side[j][1] < it[1] + it[2] * .5 }) side.removeAt(j)
         side.sortBy { it[1] }
         for (p in side) bush(p[0].toDouble(), p[1] + 3.0, PW * .2, true)
         for (p in side) { val fl = pick(th.road); val fx = p[0] + (rnd() - .5) * 4; val fs = PW * (.42 + rnd() * .14); drawMapFlower(g, fl, fx.toFloat(), p[1] - 2, fs.toFloat(), rnd, sprites) }
+        for (l in lands.sortedBy { it[1] }) { val x = l[0]; val y = l[1]; val q = l[2]; g.fillStyle = "rgba(8,14,40,.28)"; g.beginPath(); g.ellipse(x, y, q * 1.2, q * .28, 0, 0, TAU); g.fill(); NightArt.prop(g, th.big!!, x, y, q) }
         th.arch?.let { arch -> for (k in 0 until 3) { val c = curve[floor((k + .5) / 3 * curve.size).toInt()]; val x = c[0]; val y = c[1]
             g.strokeStyle = "#fff"; g.lineWidth = 4f; g.beginPath(); g.arc(x, y + PW * .2f, PW * .62f, PI.toFloat() * 1.05f, PI.toFloat() * 1.95f); g.stroke()
             for (j in 0 until 9) { val a = PI * (1.05 + j * .1); drawMapFlower(g, if (th.road[0].t == "sprite") th.road[0] else BLOOM(arch, "#fff3", 7), (x + cos(a) * PW * .62).toFloat(), (y + PW * .2 + sin(a) * PW * .62).toFloat(), PW * .26f, rnd, sprites) } } }
