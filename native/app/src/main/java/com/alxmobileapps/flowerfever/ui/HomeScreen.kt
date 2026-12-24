@@ -231,7 +231,7 @@ class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String)
             val ph = 66 * u; val top = py - ph - 6 * u - eh + bob
             Css.box(ctx, px - ew / 2, top, ew, eh, 30 * u, "#fff", "0 ${3 * u}px ${8 * u}px rgba(0,0,0,.18)"); Css.text(ctx, "You are here", px, top + 4 * u, eh - 8 * u, ef, "rgb(20, 48, 28)", "center")
             Css.icon(ctx, listOf(Css.Shape("M12 31C6 22 2 17 2 11a10 10 0 0 1 20 0c0 6-4 11-10 20Z", fill = "#c4164c", stroke = "#fff", width = 2f), Css.Shape("M16 11A4 4 0 1 1 8 11A4 4 0 1 1 16 11", fill = "#fff")), px - 25 * u, py - ph + bob, 50 * u, ph, 24f, 32f) }
-        alive.draw(ctx, r, t, scroll)
+        alive.draw(ctx, r, t, scroll, if (save.nightOpen()) leftPad + artW / 2 else Float.MAX_VALUE)
         // inner side shadows
         ctx.save(); val g1 = ctx.createLinearGradient(r.left, 0, r.left + 18, 0); g1.addColorStop(0, "rgba(0,0,0,.18)"); g1.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = g1; ctx.fillRect(r.left, r.top, 18, r.height())
         val g2 = ctx.createLinearGradient(r.right, 0, r.right - 18, 0); g2.addColorStop(0, "rgba(0,0,0,.18)"); g2.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = g2; ctx.fillRect(r.right - 18, r.top, 18, r.height()); ctx.restore()
@@ -254,22 +254,25 @@ class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String)
     class HomeAlive {
         private var W = 0f; private var H = 0f; private var t = 0f; private var last = 0L
         private class It(val k: String, var wx: Float, var y: Float, var vx: Float, var vy: Float, val p: Float, val c: List<String>?, var life: Float, val max: Float, val s: Float, var rot: Float = 0f, val vr: Float = 0f, val col: String = "")
-        private val items = ArrayList<It>(); private val clouds = ArrayList<FloatArray>()
+        private val items = ArrayList<It>(); private val clouds = ArrayList<FloatArray>(); private val stars = ArrayList<FloatArray>(); private var nx = Float.MAX_VALUE
         private val R = { kotlin.random.Random.nextFloat() }
         private val BF = listOf(listOf("#ff7eb6", "#ffc1dc"), listOf("#ffd23a", "#fff0a8"), listOf("#6fb8ff", "#c8e6ff"), listOf("#ff9a4a", "#ffd2a8"), listOf("#b98cff", "#e2d2ff"))
         private var spawnAcc = 0f
-        fun size(w: Float, h: Float) { if (W == w && H == h) return; W = w; H = h; clouds.clear(); repeat(4) { clouds.add(floatArrayOf(R() * W * 1.4f - W * .2f, H * (.05f + R() * .14f), .7f + R() * .6f, 4 + R() * 5)) } }
+        fun size(w: Float, h: Float) { if (W == w && H == h) return; W = w; H = h; clouds.clear(); repeat(4) { clouds.add(floatArrayOf(R() * W * 1.4f - W * .2f, H * (.05f + R() * .14f), .7f + R() * .6f, 4 + R() * 5)) }; stars.clear(); repeat(40) { stars.add(floatArrayOf(R(), H * (.03f + R() * .22f), R() * 6.3f, .6f + R() * .9f)) } }
         private fun spawn(x0: Float) {
-            val wx = x0 + R() * W; val r = R(); fun n(k: String) = items.count { it.k == k }
+            val wx = x0 + R() * W; fun n(k: String) = items.count { it.k == k }
+            if (wx >= nx) { if (n("fly") < 12) items.add(It("fly", wx, H * (.35f + R() * .55f), (R() - .5f) * 10, (R() - .5f) * 8, R() * 6.3f, null, 0f, 5 + R() * 5, 1f)); return }
+            val r = R()
             if (r < .38f && n("bf") < 3) { val left = R() < .5f; items.add(It("bf", x0 + (if (left) -12f else W + 12), H * (.35f + R() * .45f), (if (left) 1 else -1) * (14 + R() * 14), 0f, R() * 6.3f, BF[(R() * BF.size).toInt().coerceAtMost(4)], 0f, 14f, .8f + R() * .5f)) }
             else if (r < .7f && n("sp") < 6) items.add(It("sp", wx, H * (.08f + R() * .6f), 0f, 0f, 0f, null, 0f, 1.1f + R() * .6f, 3 + R() * 4))
             else if (n("pe") < 4) items.add(It("pe", wx, -6f, 6 + R() * 8, 10 + R() * 8, 0f, null, 0f, 30f, 1f, R() * 6.3f, (R() - .5f) * 3, if (R() < .5f) "#ffb3cf" else "#fff3f7"))
         }
-        fun draw(ctx: Ctx, r: RectF, now: Long, x0: Float) {
-            val dt = if (last == 0L) .016f else min(.1f, (now - last) / 1000f); last = now; t += dt
+        fun draw(ctx: Ctx, r: RectF, now: Long, x0: Float, nightX: Float = Float.MAX_VALUE) {
+            val dt = if (last == 0L) .016f else min(.1f, (now - last) / 1000f); last = now; t += dt; nx = nightX
             spawnAcc += dt; if (spawnAcc > .7f) { spawnAcc = 0f; spawn(x0) }
             ctx.save(); ctx.translate(r.left, r.top)
-            for (c in clouds) { c[0] += c[3] * dt; var x = c[0] - x0 * .5f; if (x > W + 60) { c[0] -= W + 120 }; x = c[0] - x0 * .5f
+            if (nx - x0 < W) for (st in stars) { val x = st[0] * W; if (x0 + x < nx) continue; ctx.save(); ctx.globalAlpha = .35f + .65f * abs(sin(t * 1.4f + st[2])); ctx.fillStyle = "#fffbe0"; ctx.beginPath(); ctx.arc(x, st[1], st[3], 0, 6.3f); ctx.fill(); ctx.restore() }
+            for (c in clouds) { if (c[0] - x0 * .5f + x0 > nx - 30) continue c[0] += c[3] * dt; var x = c[0] - x0 * .5f; if (x > W + 60) { c[0] -= W + 120 }; x = c[0] - x0 * .5f
                 ctx.fillStyle = "rgba(255,255,255,.55)"; for ((dx, dy, rr) in listOf(Triple(0f, 0f, 13f), Triple(14f, -6f, 12f), Triple(27f, 0f, 11f), Triple(12f, 5f, 12f), Triple(-12f, 3f, 9f))) { ctx.beginPath(); ctx.arc(x + dx * c[2], c[1] + dy * c[2], rr * c[2], 0, 6.3f); ctx.fill() } }
             val it = items.iterator()
             while (it.hasNext()) { val i = it.next(); i.life += dt; if (i.life > i.max) { it.remove(); continue }
@@ -280,6 +283,9 @@ class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String)
                         for (side in listOf(-1f, 1f)) { ctx.save(); ctx.scale(1f, side); ctx.scale(1f, flap); ctx.fillStyle = i.c!![0]; ctx.beginPath(); ctx.ellipse(-s * .2f, -s * .85f, s * .75f, s * .95f, -.5, 0, 6.3f); ctx.fill(); ctx.fillStyle = i.c[1]; ctx.beginPath(); ctx.ellipse(-s * .55f, -s * .45f, s * .5f, s * .55f, -.9, 0, 6.3f); ctx.fill(); ctx.restore() }
                         ctx.fillStyle = "#4a2a3a"; ctx.beginPath(); ctx.ellipse(0, 0, s * .95f, s * .2f, 0, 0, 6.3f); ctx.fill(); ctx.restore() }
                     "sp" -> { val k = i.life / i.max; val a = sin(k * PI.toFloat()); ctx.save(); ctx.globalAlpha = a; ctx.translate(x, i.y); ctx.rotate(t); ctx.fillStyle = "#fff"; ctx.beginPath(); for (q in 0 until 8) { val l = if (q % 2 == 1) i.s * .25f else i.s; val w = q / 8f * TAU; ctx.lineTo(cos(w) * l, sin(w) * l) }; ctx.closePath(); ctx.fill(); ctx.restore() }
+                    "fly" -> { i.vx += (R() - .5f) * 30 * dt; i.vy += (R() - .5f) * 30 * dt; i.vx *= .98f; i.vy *= .98f; val fade = min(1f, min(i.life / .6f, (i.max - i.life) / .6f))
+                        val glow = fade * (.45f + .55f * max(0f, sin(t * 2.2f + i.p))); ctx.save(); ctx.globalAlpha = glow.coerceIn(0f, 1f)
+                        val gr = ctx.createRadialGradient(x, i.y, 0, x, i.y, 9); gr.addColorStop(0, "rgba(240,255,150,1)"); gr.addColorStop(.3, "rgba(200,255,90,.55)"); gr.addColorStop(1, "rgba(200,255,90,0)"); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, i.y, 9, 0, 6.3f); ctx.fill(); ctx.restore() }
                     "pe" -> { i.rot += i.vr * dt; if (i.y > H + 10) { it.remove(); continue }; ctx.save(); ctx.translate(x, i.y); ctx.rotate(i.rot); ctx.fillStyle = i.col; ctx.beginPath(); ctx.ellipse(0, 0, 5, 2.5, 0, 0, 6.3f); ctx.fill(); ctx.restore() }
                 }
             }
