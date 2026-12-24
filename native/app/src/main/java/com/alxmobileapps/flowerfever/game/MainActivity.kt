@@ -43,7 +43,7 @@ class MainActivity : Activity() {
         flow = GameFlow(view, save, object : GameFlow.Host {
             override fun home() = showHome()
             override fun map(back: () -> Unit) = openMap(null, back)
-            override fun garden(back: () -> Unit) = openGarden(back)
+            override fun garden(back: () -> Unit) { openGarden(back) }
             override fun gemShop(need: Int, done: (Boolean) -> Unit) = menus.gems(done, need)
             override fun mapWin(won: Int, play: () -> Unit) { openMap(won / 25, { showHome() }, won) }
             override fun watchAd(kind: String, done: (Boolean) -> Unit) = ads.showRewarded { ok -> if (ok) analytics.track("ad_reward", mapOf("kind" to kind)); done(ok) }
@@ -101,7 +101,7 @@ class MainActivity : Activity() {
             override fun play(level: Int) { view.closeHome(); flow.startLevel(level) }
             override fun weekly(level: Int) { view.closeHome(); flow.startLevel(level, true) }
             override fun map() = openMap(null, { showHome() })
-            override fun garden() = openGarden({ showHome() })
+            override fun garden() { openGarden({ showHome() }) }
             override fun friends() = socialUi.friends { view.hide(); showHome() }
             override fun gems() = menus.gems({ _ -> view.hide() })
             override fun settings() = menus.settings { view.hide() }

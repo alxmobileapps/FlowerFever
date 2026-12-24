@@ -11,6 +11,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
+import kotlin.math.max
 import kotlin.random.Random
 
 /**
@@ -57,10 +58,10 @@ class Sound(private val ctx: Context) {
         if (!hapticsOn || vib == null) return
         val t = SystemClock.uptimeMillis(); if (kind != "big" && t - lastBuzz < 60) return; lastBuzz = t
         val pattern: LongArray = when (kind) { "tap" -> longArrayOf(8); "swap" -> longArrayOf(14); "bad" -> longArrayOf(20, 40, 20); "pop" -> longArrayOf(10); "beam" -> longArrayOf(28); "boom" -> longArrayOf(40); "big" -> longArrayOf(40, 30, 60); else -> longArrayOf(10) }
-        try {
-            if (Build.VERSION.SDK_INT >= 26) { if (pattern.size == 1) vib.vibrate(VibrationEffect.createOneShot(pattern[0], VibrationEffect.DEFAULT_AMPLITUDE)) else vib.vibrate(VibrationEffect.createWaveform(longArrayOf(0) + pattern, -1)) }
-            else @Suppress("DEPRECATION") vib.vibrate(if (pattern.size == 1) pattern[0] else pattern.sum())
-        } catch (_: Exception) {}
+        // like the current app: phones barely feel pulses under ~20 ms, so each pulse is at least 20 ms; a pattern is buzz, pause, buzz
+        fun buzz(ms: Long) { try { val d = max(20L, ms)
+            if (Build.VERSION.SDK_INT >= 26) vib.vibrate(VibrationEffect.createOneShot(d, VibrationEffect.DEFAULT_AMPLITUDE)) else @Suppress("DEPRECATION") vib.vibrate(d) } catch (_: Exception) {} }
+        var at = 0L; pattern.forEachIndexed { i, d -> if (i % 2 == 0) { if (at == 0L) buzz(d) else main.postDelayed({ buzz(d) }, at) }; at += d }
     }
 
     // ---- voices (say / playClip) ----
