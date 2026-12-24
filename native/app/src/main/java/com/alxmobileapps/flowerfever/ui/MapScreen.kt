@@ -40,7 +40,7 @@ class MapScreen(val save: Save, val levelsCount: Int, val sprites: Map<String, B
         // header ~ 58.7 + padding 8; legend ~ 33
         scene.set(10f, 8f + 58.7f, W - 10f, H - 8f - 36f)
         pageH = scene.height() * MAP_K
-        maxScroll = max(0f, (top + 1) * pageH + 104f - scene.height())
+        maxScroll = max(0f, (top + 1) * pageH - scene.height())   // the map ends with the first page (no strip under Level 1)
         val want = focus ?: if (page0 != null) (if (page0 == cur / 25) cur else page0 * 25 + 12) else cur
         scrollTo(min(want, cur))
     }
@@ -76,11 +76,6 @@ class MapScreen(val save: Save, val levelsCount: Int, val sprites: Map<String, B
         val visTop = scroll - pageH; val visBot = scroll + scene.height() + pageH
         for (pg in top downTo 0) { val y = pageTop(pg); if (y + pageH < visTop || y > visBot) { pics.remove(pg)?.recycle(); continue }
             val pad = if (pg < top) SEAM else 0f; pic(pg)?.let { ctx.drawImage(it, 0, y - pad, scene.width(), pageH + pad) } }
-        // below Level 1: the bottom of the first page carries on (mirrored) instead of a plain lawn strip
-        val bEnd = (top + 1) * pageH
-        ctx.fillStyle = MapArt.THEMES[0].lawn[1]; ctx.fillRect(0, bEnd, scene.width(), 104f)
-        if (bEnd < scroll + scene.height()) pic(0)?.let { p0 -> ctx.save(); ctx.beginPath(); ctx.rect(0, bEnd, scene.width(), 104f); ctx.clip()
-            ctx.translate(0f, 2 * bEnd); ctx.scale(1f, -1f); ctx.drawImage(p0, 0, pageTop(0), scene.width(), pageH); ctx.restore() }
         // garden gates and level buttons
         for (pg in 0..top) { val y = pageTop(pg); if (y + pageH < scroll - 60 || y > scroll + scene.height() + 60) continue
             if (pg % 2 == 0 && pg > 0) drawGate(ctx, scene.width() / 2, y + pageH + 17f - 17f, gardens.getJSONArray(pg / 2).getString(0))

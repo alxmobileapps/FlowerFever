@@ -131,7 +131,7 @@ class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String)
             add(navRow("ui/friends.webp", "Friends' Gardens", friendsBadge.ifEmpty { null }, "#8a5ad8", true, playingNow.ifEmpty { null }) { actions?.friends() }.also { r -> if (friendsBadge.isNotEmpty()) r.kids.lastOrNull { it.text == friendsBadge }?.let { it.bg = "#d8eefc"; it.color = "#1d5f8a" } })
         }
         val (_, rh) = root.measure(911 * U)
-        root.place((W - 911 * U) / 2, 0f, 911 * U, rh)
+        root.place((W - 911 * U) / 2, max(0f, (H - rh) / 2), 911 * U, rh)   // in the middle when the screen is taller than Home
         root.find("map")?.let { map.set(it.frame) }
         layoutMap(gi)
     }
