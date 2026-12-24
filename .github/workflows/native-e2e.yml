@@ -4,6 +4,8 @@ on:
   push:
     branches: [native]
     paths: ['native/e2e/**', '.github/workflows/native-e2e.yml']
+permissions:
+  contents: write
 jobs:
   e2e:
     runs-on: ubuntu-latest
