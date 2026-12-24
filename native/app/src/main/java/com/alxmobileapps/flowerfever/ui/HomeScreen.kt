@@ -12,7 +12,7 @@ import kotlin.math.*
  * units u = min(width/911, (height - nav bar)/1940, .56px) like the original, so it scales the same way on every phone.
  */
 class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String) -> Bitmap?, private val gardens: JSONArray) {
-    interface Actions { fun play(level: Int); fun weekly(level: Int); fun map(); fun garden(); fun friends(); fun gems(); fun settings(); fun profile(); fun collect(): Boolean; fun adGems(); fun shop() }
+    interface Actions { fun play(level: Int); fun weekly(level: Int); fun map(); fun garden(); fun friends(); fun gems(); fun settings(); fun profile(); fun collect(from: RectF): Boolean; fun adGems(); fun shop() }
     var actions: Actions? = null
     var W = 393f; var H = 851f; var u = .43f
     var root = Box(); private set
@@ -61,7 +61,7 @@ class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String)
             box { row = true; gap = 25 * U; m(8 * U, 0f, 0f, 0f)
                 add(pill(274 * U, "start") { box { width = 100 * U; height = 100 * U; radius = 50 * U; bg = "rgb(253, 232, 238)"; shadow = "rgb(255, 255, 255) 0px 0px 0px ${5 * U}px"; p(11 * U); img = bmp("art/sprite_src_${save.s.optInt("avatar", 0)}.webp"); imgFit = "contain" }
                     txt(profName()) { font = Css.Font(Css.BALOO, 36 * U, 800); color = PINK_INK; lineH = 58 * U; maxW = 6.5f * 36 * U } }.also { it.onTap = { actions?.profile() } })
-                add(pill(235 * U, "center") { add(Cards.iconBox(Cards.GEM, 60 * U)); txt(save.gems.toString()) { font = Css.Font(Css.BALOO, 46 * U, 800); color = PINK_INK; lineH = 72 * U }
+                add(pill(235 * U, "center") { id = "hGems"; add(Cards.iconBox(Cards.GEM, 60 * U)); txt(save.gems.toString()) { font = Css.Font(Css.BALOO, 46 * U, 800); color = PINK_INK; lineH = 72 * U }
                     box { width = 56 * U; height = 56 * U; radius = 28 * U; bg = "#e8467e"; paintExtra = { ctx, r, _ -> Css.text(ctx, "+", r.centerX(), r.top, r.height(), Css.Font(Css.NUNITO, 46 * U, 800), "#fff", "center") } } }.also { it.onTap = { actions?.gems() } })
                 add(pill(274 * U, "center") { add(Cards.iconBox(Cards.icon(SETTINGS, PINK_INK), 64 * U)); txt("Settings") { font = Css.Font(Css.BALOO, 36 * U, 800); color = PINK_INK; lineH = 58 * U } }.also { it.onTap = { actions?.settings() } })
             }
@@ -108,7 +108,7 @@ class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String)
                     box { row = true; gap = 14 * U; align = "center"; grow = 1f; box { width = 92 * U; img = bmp("art/home_img_gift.webp") }
                         box { grow = 1f; txt("Daily Gift") { font = Css.Font(Css.BALOO, 40 * U, 800); color = PINK_INK; lineH = 42 * U }
                             val (d, n) = dailyAmount(); txt(if (daily) "Day ${d + 1}: +$n 💎" else "Next in ${fmtWait(msToTomorrow())}") { font = Css.Font(Css.BALOO, 35 * U, 600); color = "#8a5e6e"; lineH = 38.5f * U } } }
-                    add(gold(if (daily) "Collect" else if (save.adLeft("gems") > 0) "▶ +1 💎" else "Shop") { if (daily) actions?.collect() else if (save.adLeft("gems") > 0) actions?.adGems() else actions?.shop() })
+                    add(gold(if (daily) "Collect" else if (save.adLeft("gems") > 0) "▶ +1 💎" else "Shop") { if (daily) collectTap() else if (save.adLeft("gems") > 0) actions?.adGems() else actions?.shop() })
                 })
                 val done = save.s.optString("weekly") == save.weekKey()
                 add(half(false, done) {
@@ -122,7 +122,7 @@ class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String)
                 box { width = 158 * U; img = bmp("art/home_img_gift.webp") }; box { width = 3 * U; height = 90 * U; bg = "#f3c6d6"; m(0f, 22 * U, 0f, 22 * U) }
                 box { grow = 1f; txt("Daily Gift") { font = Css.Font(Css.BALOO, 46 * U, 800); color = PINK_INK; lineH = 50 * U }
                     val (d, n) = dailyAmount(); txt(if (daily) "Day ${d + 1}: $n free diamond${if (n > 1) "s" else ""}" else "Next gift in ${fmtWait(msToTomorrow())}") { font = Css.Font(Css.BALOO, 35 * U, 600); color = "#8a5e6e"; lineH = 38.5f * U } }
-                add(gold(if (daily) "Collect" else if (save.adLeft("gems") > 0) "▶ +1 💎" else "Shop") { if (daily) actions?.collect() else if (save.adLeft("gems") > 0) actions?.adGems() else actions?.shop() }.also { it.width = null; it.minW = 236 * U; it.height = 76 * U })
+                add(gold(if (daily) "Collect" else if (save.adLeft("gems") > 0) "▶ +1 💎" else "Shop") { if (daily) collectTap() else if (save.adLeft("gems") > 0) actions?.adGems() else actions?.shop() }.also { it.width = null; it.minW = 236 * U; it.height = 76 * U })
             }
             add(navRow("art/home_img_mapicon.webp", "Choose a Level", null, "#3a8be0") { actions?.map() })
             add(navRow("art/home_img_sproutpot.webp", "View My Garden", "Lv ${farmLevel(save.farm().optInt("xp"))}", "#35a64a") { actions?.garden() })
@@ -246,8 +246,19 @@ class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String)
     fun draw(ctx: Ctx, t: Long) {
         ctx.fillStyle = "#fdf6eb"; ctx.fillRect(0, -200, W, H + 400)
         root.draw(ctx, t)
+        fly?.let { (a, b, t0) -> if (t0 == 0L) fly = Triple(a, b, t) else { val q = ((t - t0) / 650f).coerceIn(0f, 1f); val e = q * q
+            val p0x = a.centerX() - 16; val p0y = a.top; val p1x = (a.left + b.left) / 2; val p1y = min(a.top, b.top) - 60; val p2x = b.left + 4; val p2y = b.top + 4
+            val (x, y, sc) = if (e < .5f) { val k = e * 2; Triple(p0x + (p1x - p0x) * k, p0y + (p1y - p0y) * k, 1.4f + (1.2f - 1.4f) * k) } else { val k = (e - .5f) * 2; Triple(p1x + (p2x - p1x) * k, p1y + (p2y - p1y) * k, 1.2f + (.7f - 1.2f) * k) }
+            ctx.save(); ctx.translate(x + 16, y + 16); ctx.scale(sc, sc); Css.icon(ctx, Cards.GEM, -16f, -16f, 32f, 32f, 24f, 24f); ctx.restore()
+            if (q >= 1f) { fly = null; flyDone?.invoke(); flyDone = null } } }
     }
+    private var fly: Triple<RectF, RectF, Long>? = null; private var flyDone: (() -> Unit)? = null
+    /** a diamond flies from the button into the balance pill (flyGem) */
+    fun flyGem(from: RectF, then: () -> Unit) { val pill = root.find("hGems")?.frame ?: run { then(); return }; fly = Triple(RectF(from), RectF(pill), 0L); flyDone = then }
+    private var tapX = 0f; private var tapY = 0f
+    private fun collectTap() { actions?.collect(RectF(tapX - 40f, tapY - 20f, tapX + 40f, tapY + 20f)) }
     fun tap(x: Float, y: Float): Boolean {
+        tapX = x; tapY = y
         if (map.contains(x, y)) { val s = 78 * u; if (x < map.left + 14 * u + s && abs(y - map.centerY()) < s / 2) { arrow(-1); return true }; if (x > map.right - 14 * u - s && abs(y - map.centerY()) < s / 2) { arrow(1); return true }; stopIntro(); return true }
         root.hit(x, y)?.onTap?.invoke(); return true
     }

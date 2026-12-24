@@ -99,7 +99,7 @@ class MainActivity : Activity() {
             override fun gems() = menus.gems({ _ -> view.hide() })
             override fun settings() = menus.settings { view.hide() }
             override fun profile() = socialUi.profile { view.hide(); showHome() }
-            override fun collect(): Boolean { val ok = menus.dailyGift() > 0; if (ok) sound?.sfx("create"); showHome(); return ok }
+            override fun collect(from: android.graphics.RectF): Boolean { val ok = menus.dailyGift() > 0; if (ok) { analytics.track("daily_gift", emptyMap()); sound?.sfx("star", 2); h.flyGem(from) { view.postDelayed({ showHome() }, 50) } } else showHome(); return ok }
             override fun adGems() { if (save.adLeft("gems") <= 0) return; ads.showRewarded { ok -> if (ok) { save.adUsed("gems"); save.addGems(1); sound?.sfx("create") }; showHome() } }
             override fun shop() = menus.gems({ _ -> view.hide() })
         }
