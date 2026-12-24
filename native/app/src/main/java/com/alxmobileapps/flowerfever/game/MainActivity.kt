@@ -270,11 +270,6 @@ class MainActivity : Activity() {
         if (film != null) return; view.hide(); view.closeHome(); view.closeMap()
         film = NightFilm(this, frame, sound) { film = null; save.s.put("nightSeen", 1); save.unlocked = maxOf(save.unlocked, 1001); save.persist(); revealNext = true; showHome() }.also { it.start() }
     }
-    private fun soon(what: String) { AlertDialog.Builder(this).setTitle(what).setMessage("This screen is being moved to the native app next.").setPositiveButton("OK", null).show() }
-    private fun pickLevel() {
-        val e = EditText(this).apply { inputType = InputType.TYPE_CLASS_NUMBER; setText((flow.levelIdx + 1).toString()) }
-        AlertDialog.Builder(this).setTitle("Play level (1–2000) — test build").setView(e).setPositiveButton("Play") { _, _ -> e.text.toString().toIntOrNull()?.let { view.closeHome(); flow.startLevel((it - 1).coerceIn(0, Levels.all.size - 1)) } }.setNegativeButton("Back", null).show()
-    }
     override fun onPause() { super.onPause(); sound?.pause(); film?.pause() }
     override fun onResume() { super.onResume(); sound?.resume(); film?.resume() }
 }

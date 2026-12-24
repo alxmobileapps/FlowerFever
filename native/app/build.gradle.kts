@@ -12,7 +12,7 @@ android {
         minSdk = 24
         targetSdk = 35
         versionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
-        versionName = "2.0.0-native"
+        versionName = "2.0." + (System.getenv("VERSION_CODE") ?: "1")
     }
     signingConfigs {
         create("release") {
