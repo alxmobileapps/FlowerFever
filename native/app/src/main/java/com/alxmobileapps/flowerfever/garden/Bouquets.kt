@@ -188,7 +188,7 @@ class Bouquets(val g: GardenScreen) {
         if (!valOpen()) { g.sheetShow { with(g) { h3("💝 Valentine's gift"); p("The free bouquet is a Valentine gift for February."); btns { btn("Close", "alt") { closeSheet() } } } }; return }
         val page = pg.coerceIn(0, BQA.size - 1); val list = BQ.filter { it.album == page }
         g.sheetShow { with(g) {
-            h3("💝 A free bouquet for you"); sub("Pick any bouquet you like, then send it to someone you care about. You can pick only one.")
+            h3("💝 A free bouquet for you"); sub("Pick one, add a sweet message, and send it to someone you care about. You can pick only one.")
             box { row = true; align = "center"; justify = "between"; gap = 8f; m(6f, 0f, 0f, 0f)
                 fun pgBtn(s: String, on: Boolean, tap: () -> Unit) = Box { width = 44f; height = 44f; radius = 22f; bg = "#fde3ee"; text = s; font = Css.Font("system", 18f, 400); color = "#e8467e"; lineH = 44f; textAlign = "center"; if (on) onTap = tap else opacity = .35f }
                 add(pgBtn("◀", page > 0) { valentineSheet(page - 1) })
