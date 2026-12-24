@@ -65,6 +65,7 @@ class MainActivity : Activity() {
         social.scope.launch { kotlinx.coroutines.delay(2500); if (com.alxmobileapps.flowerfever.social.Fb.user != null) socialUi.sync() }
         com.alxmobileapps.flowerfever.social.Fb.onChange { u -> if (u != null) social.scope.launch { socialUi.sync() } }
         newsTick()
+        view.postDelayed({ checkUpdate() }, 1500)
         flow.nameCheck = { then -> if (socialUi.nameDue()) { socialUi.nameWindow(then); true } else false }
         menus.acct = { again -> socialUi.acctBox(again) }
         view.post { save.migrate { showHome() }; sound?.music(true) }
@@ -191,12 +192,48 @@ class MainActivity : Activity() {
     private fun newsTick() { if (social.news != null && view.homeOpen && !view.overlay.open && view.garden == null && view.map == null) socialUi.waterNews({ view.hide(); showHome() }) { socialUi.friends { view.hide(); showHome() } }
         view.postDelayed({ newsTick() }, 2500) }
     override fun onStop() { super.onStop(); try { Notes.schedule(this, save) } catch (_: Exception) {}; social.scope.launch { social.publish(); socialUi.saveNow() } }
-    override fun onRestart() { super.onRestart(); social.scope.launch { kotlinx.coroutines.delay(1500); social.claimWater(); social.claimCoins() } }
+    override fun onRestart() { super.onRestart(); if (!updShown) checkUpdate(); social.scope.launch { kotlinx.coroutines.delay(1500); social.claimWater(); social.claimCoins() } }
     val analytics by lazy { Analytics(this, save) }
     private val pics by lazy { com.alxmobileapps.flowerfever.social.SharePics(save) { n -> bmps.getOrPut(n) { try { assets.open(n).use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } } } }
     /** the same once-a-day +1 diamond as sharing a bouquet */
     private fun shareReward() { val f = save.farm(); val today = java.text.SimpleDateFormat("EEE MMM dd yyyy", java.util.Locale.US).format(java.util.Date()); if (f.optString("shareDay") == today) return
         f.put("shareDay", today); save.addGems(1); sound?.sfx("create"); waitView.toast("+1 💎") }
+    // ---------- Android back button (FlowerFeverBack) ----------
+    private val backWords = Regex("^(back|⬅ back|close|cancel|✕ cancel move|not now|ok|done|got it|keep playing|resume|home|🏠)", RegexOption.IGNORE_CASE)
+    private fun label(b: com.alxmobileapps.flowerfever.ui.Box): String = ((b as? com.alxmobileapps.flowerfever.ui.RichBox)?.src ?: b.text ?: b.kids.firstOrNull { it.text != null }?.text ?: "").replace("\u0001", "").trim()
+    private fun backButton(root: com.alxmobileapps.flowerfever.ui.Box): com.alxmobileapps.flowerfever.ui.Box? {
+        val all = ArrayList<com.alxmobileapps.flowerfever.ui.Box>(); fun walk(b: com.alxmobileapps.flowerfever.ui.Box) { if (!b.visible) return; if (b.onTap != null) all.add(b); b.kids.forEach { walk(it) } }; walk(root)
+        return all.reversed().firstOrNull { backWords.containsMatchIn(label(it)) }
+    }
+    @Deprecated("system back")
+    override fun onBackPressed() {
+        if (waitView.isShown && waitView.busy) return
+        if (view.overlay.open) { view.overlay.card?.let { c -> backButton(c)?.onTap?.invoke() }; return }
+        view.garden?.let { g -> val sh = g.sheet
+            if (sh != null) { val b = backButton(sh); if (b != null) b.onTap?.invoke() else g.closeSheet(); return }
+            if (g.moving) { g.moving = false; g.moveFrom = null; g.render(); return }
+            if (g.view >= 0) { g.view = -1; g.render(); return }
+            g.close(); return }
+        view.map?.let { m -> m.onClose?.invoke(); return }
+        if (!view.homeOpen && flow.playing) { view.onMenu?.invoke(); return }
+        moveTaskToBack(true)
+    }
+
+    // ---------- forced update: a newer version on Google Play must be installed before playing ----------
+    private var updShown = false
+    private fun checkUpdate() {
+        val m = com.google.android.play.core.appupdate.AppUpdateManagerFactory.create(this)
+        m.appUpdateInfo.addOnSuccessListener { i ->
+            val a = i.updateAvailability()
+            if (a != com.google.android.play.core.install.model.UpdateAvailability.UPDATE_AVAILABLE && a != com.google.android.play.core.install.model.UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS) return@addOnSuccessListener
+            updShown = true; waitView.update { goStore(m) }
+            if (i.isUpdateTypeAllowed(com.google.android.play.core.install.model.AppUpdateType.IMMEDIATE)) try { m.startUpdateFlow(i, this, com.google.android.play.core.appupdate.AppUpdateOptions.defaultOptions(com.google.android.play.core.install.model.AppUpdateType.IMMEDIATE)) } catch (_: Exception) {}
+        }
+    }
+    private fun goStore(m: com.google.android.play.core.appupdate.AppUpdateManager) {
+        m.appUpdateInfo.addOnSuccessListener { i -> if (i.isUpdateTypeAllowed(com.google.android.play.core.install.model.AppUpdateType.IMMEDIATE)) try { m.startUpdateFlow(i, this, com.google.android.play.core.appupdate.AppUpdateOptions.defaultOptions(com.google.android.play.core.install.model.AppUpdateType.IMMEDIATE)); return@addOnSuccessListener } catch (_: Exception) {}
+            try { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=com.alxmobileapps.flowerfever"))) } catch (e: Exception) { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(com.alxmobileapps.flowerfever.social.SharePics.PLAY_URL))) } }
+    }
     private fun soon(what: String) { AlertDialog.Builder(this).setTitle(what).setMessage("This screen is being moved to the native app next.").setPositiveButton("OK", null).show() }
     private fun pickLevel() {
         val e = EditText(this).apply { inputType = InputType.TYPE_CLASS_NUMBER; setText((flow.levelIdx + 1).toString()) }
