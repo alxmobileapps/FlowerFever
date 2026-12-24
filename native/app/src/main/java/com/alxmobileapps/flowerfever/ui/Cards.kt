@@ -122,13 +122,14 @@ object Cards {
         // soft glow behind, gently pulsing
         val glow = when (rank) { 1 -> "255,214,74"; 2 -> "214,228,255"; else -> "255,170,100" }; val pulse = .75f + .25f * sin(age / 420f)
         ctx.fillStyle = ctx.rg(0f, 4f, 58f, 0 to "rgba($glow,${.85f * pulse})", .5 to "rgba($glow,${.35f * pulse})", 1 to "rgba($glow,0)"); ctx.circle(0f, 4f, 58f); ctx.fill()
-        // two tails with a V cut
+        // two tails with a V cut, their edges glowing
         for (side in listOf(-1f, 1f)) {
+            ctx.save(); ctx.shadowColor = "rgba($glow,${.9f * pulse})"; ctx.shadowBlur = 12f
             ctx.fillStyle = if (side < 0) mid else lo; ctx.beginPath()
-            ctx.moveTo(side * 6f, 0f); ctx.lineTo(side * 24f, 50f); ctx.lineTo(side * 16f, 44f); ctx.lineTo(side * 8f, 54f); ctx.lineTo(side * -6f, 4f); ctx.closePath(); ctx.fill()
+            ctx.moveTo(side * 6f, 0f); ctx.lineTo(side * 24f, 50f); ctx.lineTo(side * 16f, 44f); ctx.lineTo(side * 8f, 54f); ctx.lineTo(side * -6f, 4f); ctx.closePath(); ctx.fill(); ctx.restore()
         }
         // pleated edge
-        ctx.save(); ctx.shadowColor = "rgba(0,0,0,.3)"; ctx.shadowBlur = 6f; ctx.shadowOffsetY = 3f
+        ctx.save(); ctx.shadowColor = "rgba($glow,${pulse})"; ctx.shadowBlur = 16f   // glowing edge
         ctx.fillStyle = lo; ctx.beginPath()
         for (j in 0 until 32) { val a = Math.toRadians(j * 360.0 / 32); val rr = if (j % 2 == 0) 34f else 29f; val x = (rr * kotlin.math.cos(a)).toFloat(); val y = (rr * kotlin.math.sin(a)).toFloat(); if (j == 0) ctx.moveTo(x, y) else ctx.lineTo(x, y) }
         ctx.closePath(); ctx.fill(); ctx.restore()
@@ -136,8 +137,7 @@ object Cards {
         ctx.fillStyle = ctx.rg2(-8f, -10f, 0f, 0f, 28f, 0 to hi, .55 to mid, 1 to lo); ctx.circle(0f, 0f, 27f); ctx.fill()
         ctx.strokeStyle = hi; ctx.lineWidth = 2f; ctx.circle(0f, 0f, 22f); ctx.stroke()
         val label = when (rank) { 1 -> "1st"; 2 -> "2nd"; else -> "3rd" }
-        Css.text(ctx, label, 0f, -14f, 24f, Css.Font(Css.BALOO, 20f, 900), ink, "center", "rgba(255,255,255,.7) 0px 1px 0px")
-        Css.text(ctx, "TOP 3", 0f, 6f, 12f, Css.Font(Css.BALOO, 9f, 900), ink, "center")
+        Css.text(ctx, label, 0f, -12f, 24f, Css.Font(Css.BALOO, 21f, 900), ink, "center", "rgba(255,255,255,.7) 0px 1px 0px")
         ctx.restore()
     }
 }
