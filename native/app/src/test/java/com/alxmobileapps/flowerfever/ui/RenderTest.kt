@@ -144,6 +144,18 @@ class MapRenderTest {
         m.draw(g, 1000L)
         File("build/screens").mkdirs(); File("build/screens/map.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
+    @Test fun mapNight() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>(); Css.init(ctx.assets)
+        val save = com.alxmobileapps.flowerfever.game.Save(ctx); save.unlocked = 1263; save.s.put("nightSeen", 1)
+        for (i in 0 until 1262) save.setStars(i, 3)
+        NightArt.frog = ctx.assets.open("art/frog_img_0.webp").use { android.graphics.BitmapFactory.decodeStream(it) }
+        val gardens = org.json.JSONArray(File("src/main/assets/gardens.json").readText())
+        for (pg in listOf(40, 44, 52, 58, 70)) {
+            val m = MapScreen(save, 2000, Art(ctx).sprites, gardens, 2f); m.open(393f, 851f, pg)
+            val bmp = Bitmap.createBitmap(786, 1702, Bitmap.Config.ARGB_8888); val g = Ctx(Canvas(bmp)); g.setTransform(2f, 0f, 0f, 2f, 0f, 0f)
+            m.draw(g, 1000L); File("build/screens/mapnight_$pg.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }; m.release()
+        }
+    }
     @Test fun mapWin() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>(); Css.init(ctx.assets)
         val save = com.alxmobileapps.flowerfever.game.Save(ctx); save.unlocked = 13

@@ -104,6 +104,7 @@ class MainActivity : Activity() {
     private val menus by lazy { com.alxmobileapps.flowerfever.ui.Menus({ b -> view.show(b) }, { view.hide() }, save, sound) }
     private val sprites by lazy { com.alxmobileapps.flowerfever.ui.Art(this).sprites }
     private fun openMap(page: Int?, back: () -> Unit, won: Int? = null) {
+        if (com.alxmobileapps.flowerfever.ui.NightArt.frog == null) com.alxmobileapps.flowerfever.ui.NightArt.frog = bmps.getOrPut("art/frog_img_0.webp") { try { assets.open("art/frog_img_0.webp").use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } }
         val m = com.alxmobileapps.flowerfever.ui.MapScreen(save, Levels.all.size, sprites, gardens, resources.displayMetrics.density); m.sound = sound
         m.onClose = { view.closeMap(); back() }
         m.onPick = { i -> view.closeMap(); view.closeHome(); flow.startLevel(i) }
