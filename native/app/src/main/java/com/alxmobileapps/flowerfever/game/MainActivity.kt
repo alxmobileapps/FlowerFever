@@ -41,7 +41,8 @@ class MainActivity : Activity() {
             override fun garden(back: () -> Unit) = openGarden(back)
             override fun gemShop(need: Int, done: (Boolean) -> Unit) = menus.gems(done, need)
             override fun mapWin(won: Int, play: () -> Unit) { openMap(won / 25, { showHome() }, won) }
-            override fun watchAd(kind: String, done: (Boolean) -> Unit) = ads.showRewarded(done)
+            override fun watchAd(kind: String, done: (Boolean) -> Unit) = ads.showRewarded { ok -> if (ok) analytics.track("ad_reward", mapOf("kind" to kind)); done(ok) }
+            override fun track(name: String, params: Map<String, Any?>) = analytics.track(name, params)
             override fun share(level: Int, stars: Int, score: Int) { social.scope.launch { social.ensure(); social.publish() }
                 val st = "⭐".repeat(stars); sharePic(pics.win(level, stars, score), "flower-fever-level-$level.png", "I finished Level $level in Flower Fever! $st${pics.idText()} 🌷 ${com.alxmobileapps.flowerfever.social.SharePics.PLAY_URL}") { ok -> if (ok) shareReward() } }
         })
@@ -52,7 +53,7 @@ class MainActivity : Activity() {
         frame.addView(waitView)
         setContentView(frame)
         ads.start(); billing.start()
-        menus.buy = { id, done -> billing.buy(id, done) }; menus.restore = { done -> billing.restore(done) }; menus.watchAd = { _, done -> ads.showRewarded(done) }
+        menus.buy = { id, done -> billing.buy(id) { ok -> if (ok) analytics.track("purchase", mapOf("id" to id, "price" to (billing.prices[id] ?: ""))); done(ok) } }; menus.restore = { done -> billing.restore(done) }; menus.watchAd = { _, done -> ads.showRewarded(done) }
         menus.pricesOf = { billing.prices }
         bannerTick()
         social = com.alxmobileapps.flowerfever.social.Social(save, Levels.all.size)
@@ -191,6 +192,7 @@ class MainActivity : Activity() {
         view.postDelayed({ newsTick() }, 2500) }
     override fun onStop() { super.onStop(); try { Notes.schedule(this, save) } catch (_: Exception) {}; social.scope.launch { social.publish(); socialUi.saveNow() } }
     override fun onRestart() { super.onRestart(); social.scope.launch { kotlinx.coroutines.delay(1500); social.claimWater(); social.claimCoins() } }
+    val analytics by lazy { Analytics(this, save) }
     private val pics by lazy { com.alxmobileapps.flowerfever.social.SharePics(save) { n -> bmps.getOrPut(n) { try { assets.open(n).use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } } } }
     /** the same once-a-day +1 diamond as sharing a bouquet */
     private fun shareReward() { val f = save.farm(); val today = java.text.SimpleDateFormat("EEE MMM dd yyyy", java.util.Locale.US).format(java.util.Date()); if (f.optString("shareDay") == today) return

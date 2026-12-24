@@ -126,7 +126,7 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
     private fun play() {
         if (!challenge && save.lives() <= 0) { outOfLives(); return }
         if (!challenge) { save.addLives(-1); lifeHeld = true }
-        host.track("level_start", mapOf("level" to levelIdx + 1, "challenge" to challenge))
+        host.track("level_start", mapOf("level" to levelIdx + 1, "attempt" to (save.s.optJSONObject("fails")?.optInt(levelIdx.toString()) ?: 0) + 1, "challenge" to challenge))
         v.hide(); v.scene.busy = false; v.scene.lastInput = T()
         v.scope.launch { delay(550); v.sound?.say("Let's bloom!") }
     }
@@ -289,7 +289,7 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
     private fun countFinishedRound() { if (roundCounted) return; roundCounted = true; if (levelIdx < 20) { save.s.put("adRounds", 0); return }; save.s.put("adRounds", save.s.optInt("adRounds", save.s.optInt("adWins", 0)) + 1) }
     fun showLose(again: Boolean) {
         v.scene.busy = true
-        if (!again) { countFinishedRound(); host.track("level_fail", mapOf("level" to levelIdx + 1, "continues" to continued)); v.sound?.sfx("lose")
+        if (!again) { countFinishedRound(); host.track("level_fail", mapOf("level" to levelIdx + 1, "continues" to continued, "challenge" to challenge)); v.sound?.sfx("lose")
             if (nearlyDone()) v.scope.launch { delay(950); v.sound?.say("So close!") }
             val f = save.obj("fails"); f.put(levelIdx.toString(), f.optInt(levelIdx.toString()) + 1); save.persist() }
         val left = game.goals.mapNotNull { g -> if (g.k == "score") "${"%,d".format(max(0, g.n - game.score))} points" else if (g.left > 0) "${g.left} " + when (g.k) {
@@ -325,7 +325,7 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
         v.scene.busy = true; v.sound?.sfx("win"); v.scope.launch { delay(250); v.sound?.say("In full bloom!") }
         val st = game.starsFor(game.score)
         if (lifeHeld) { save.addLives(1); lifeHeld = false }
-        host.track("level_win", mapOf("level" to levelIdx + 1, "stars" to st, "moves_left" to game.moves))
+        host.track("level_win", mapOf("level" to levelIdx + 1, "stars" to st, "moves_left" to game.moves, "attempts" to (save.s.optJSONObject("fails")?.optInt(levelIdx.toString()) ?: 0) + 1, "challenge" to challenge))
         val wasCh = challenge; var chGain = 0
         if (!wasCh) social?.topSubmit(levelIdx, game.score.toLong())
         if (challenge) { challenge = false; val wk = save.weekKey(); if (save.s.optString("weekly") != wk) { save.s.put("weekly", wk); save.addGems(10); chGain = 10 } }
