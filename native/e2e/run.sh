@@ -12,7 +12,7 @@ read W H < <(adb shell wm size | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p' 
 echo "screen $W x $H"
 adb shell input tap $((W/2)) $((H*575/1000))      # Home: Play Level
 shot 02_after_home_play 5
-adb shell input tap $((W/2)) $((H*594/1000))      # start card: Play
+adb shell input tap $((W/2)) $((H*642/1000))      # start card: Play
 shot 03_after_card_play 6
 shot 04_later 6
 adb logcat -d > $OUT/logcat_all.txt
