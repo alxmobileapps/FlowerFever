@@ -650,7 +650,7 @@ canvas#board{border-radius:0!important}
 .h3name{font-size:calc(150 * var(--u))!important;line-height:1.25!important}
 .h3top{position:relative;height:calc(210 * var(--u))!important;margin-bottom:calc(34 * var(--u))!important;align-items:flex-end!important}
 .h3top .h3name{position:relative;z-index:1}
-.h3rb{display:inline-block;height:.6em;width:.6em;margin:0 .03em 0 .05em;vertical-align:-.04em;filter:drop-shadow(0 0 .08em rgba(255,200,40,.95)) drop-shadow(0 .03em .03em rgba(90,7,24,.5));animation:h3spin 10s linear infinite}
+.h3rbw{display:inline-block;position:relative;height:.6em;width:.6em;margin:0 .03em 0 .05em;vertical-align:-.04em}.h3rbw::before{content:"";position:absolute;inset:-16%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,206,60,.8) 52%,rgba(255,206,60,.3) 74%,rgba(255,206,60,0))}.h3rb{position:relative;display:block;width:100%;height:100%;animation:h3spin 10s linear infinite;will-change:transform}
 @keyframes h3spin{to{transform:rotate(360deg)}}
 .h3fl{position:absolute;z-index:2;filter:drop-shadow(0 0 calc(10 * var(--u)) rgba(255,200,40,.9))!important;transform:translateX(-50%) rotate(var(--r));filter:drop-shadow(0 calc(3 * var(--u)) calc(4 * var(--u)) rgba(90,7,24,.35));pointer-events:none;animation:h3sway 9s linear infinite}
 .h3fl:nth-child(2n){animation-delay:-2.2s}.h3fl:nth-child(3n){animation-duration:5.3s}
@@ -4506,7 +4506,7 @@ function showHome() {
   const daily = save.daily !== todayKey(), av = save.avatar ?? 0;
   const el = document.createElement("div"); el.id = "homeView"; if (weeklyLevel() >= 0) el.className = "wk";
   el.innerHTML = `<div class="h3">
-    <header class="h3top">${LOGO_FLOWERS.map(([x,y,z,r,k])=>`<img class="h3fl" alt="" src="${SPRITE_SRC[k]}" style="left:${x}%;top:calc(${y} * var(--u));width:calc(${z} * var(--u));--r:${r}deg">`).join("")}<h1 class="h3name" aria-label="Flower Fever">Flower<img class="h3rb" alt="" src="${SPRITE_SRC.rainbow}">Fever</h1></header>
+    <header class="h3top">${LOGO_FLOWERS.map(([x,y,z,r,k])=>`<img class="h3fl" alt="" src="${SPRITE_SRC[k]}" style="left:${x}%;top:calc(${y} * var(--u));width:calc(${z} * var(--u));--r:${r}deg">`).join("")}<h1 class="h3name" aria-label="Flower Fever">Flower<span class="h3rbw"><img class="h3rb" alt="" src="${SPRITE_SRC.rainbow}"></span>Fever</h1></header>
     <div class="h3pills">
       <button class="h3pill" id="hProfile"><span class="h3av"><img alt="" src="${SPRITE_SRC[av] || flowerIcon(av)}"></span>Profile</button>
       <button class="h3pill h3gem" id="hGems" aria-label="Diamonds: ${save.gems || 0}">${GEM_SVG}<b id="hGemN">${save.gems || 0}</b><i>+</i></button>
