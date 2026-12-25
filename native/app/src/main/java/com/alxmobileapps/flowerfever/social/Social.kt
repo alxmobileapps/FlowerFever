@@ -17,6 +17,7 @@ class Social(val save: Save, val levelsCount: Int) {
     /** network work: a failed Firebase call (offline, not signed in, refused) never closes the game */
     val scope = MainScope() + CoroutineExceptionHandler { _, e -> android.util.Log.w("FlowerFever", "social: $e") }
     companion object {
+        const val INVITE_GEMS = 10; const val INVITE_LEVEL = 5
         const val FRIENDS_MAX = 60; const val WATER_GIVE_MAX = 5; const val WATER_GET_MAX = 10; const val COIN_GIFT = 100; const val COIN_GET_MAX = 300; const val GIFT_XP = 2; const val WATER_XP = 1
         const val SYNC_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; const val FL_ASK_MS = 24 * 3600 * 1000L; const val TOP_MS = 600000L; const val TOP_MAX = 5e6
         val NICK_BAD = listOf("fuck", "fuk", "fck", "shit", "bitch", "cunt", "asshole", "bastard", "whore", "slut", "nigg", "faggot", "retard", "rapist", "porn", "penis", "vagina", "boob", "puta", "putang", "tangina", "tanginamo", "gago", "ulol", "tarantado", "kantot", "kupal", "pakyu", "pakshet", "burat", "pokpok", "hindot", "punyeta", "pucha", "jakol", "bilat", "kingina", "inamo", "motherf", "dickhead", "pussy")
@@ -131,7 +132,7 @@ class Social(val save: Save, val levelsCount: Int) {
         addFriend(JSONObject().put("p", p).put("n", name)); save.persist(); return Result(ok = true)
     }
     /** what friends sent since last time, for the "Gifts from friends" window */
-    class News(val names: MutableList<String> = ArrayList(), var gain: Int = 0, val cnames: MutableList<String> = ArrayList(), var coins: Int = 0, val fl: MutableList<Pair<String, String>> = ArrayList(), var flMax: Boolean = false)
+    class News(val names: MutableList<String> = ArrayList(), var gain: Int = 0, val cnames: MutableList<String> = ArrayList(), var coins: Int = 0, val fl: MutableList<Pair<String, String>> = ArrayList(), var flMax: Boolean = false, val inv: MutableList<String> = ArrayList())
     var news: News? = null
     suspend fun claimCoins() {
         if (pid.isEmpty()) return
@@ -147,6 +148,52 @@ class Social(val save: Save, val levelsCount: Int) {
             cg.put("n", cg.optInt("n") + COIN_GIFT); gain += COIN_GIFT }
         if (gain > 0) { val f = Farm.farm(save); f.put("coins", f.optInt("coins") + gain); save.persist() }
         if (names.isNotEmpty()) { val n = news ?: News().also { news = it }; n.cnames.addAll(names); n.coins += gain }
+    }
+    // ---------- Invite friends: 10 💎 for every friend who installs and reaches Level 5 (one count per phone) ----------
+    fun inviteLink() = "https://play.google.com/store/apps/details?id=com.alxmobileapps.flowerfever&referrer=" + java.net.URLEncoder.encode("ref=$pid", "UTF-8")
+    /** this phone, as a one-way code (the same for every account on it); the raw id never leaves the phone */
+    fun deviceKey(ctx: android.content.Context): String {
+        val id = android.provider.Settings.Secure.getString(ctx.contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: "none"
+        return java.security.MessageDigest.getInstance("SHA-256").digest("ff-device-v1:$id".toByteArray()).joinToString("") { "%02x".format(it) }.take(32)
+    }
+    /** a new player who came through an invite link (Play Store install referrer): who invited them */
+    fun readReferrer(ctx: android.content.Context) {
+        if (s.has("refChecked") || s.optString("refBy").isNotEmpty()) return
+        val c = com.android.installreferrer.api.InstallReferrerClient.newBuilder(ctx).build()
+        try { c.startConnection(object : com.android.installreferrer.api.InstallReferrerStateListener {
+            override fun onInstallReferrerSetupFinished(code: Int) {
+                try { if (code == com.android.installreferrer.api.InstallReferrerClient.InstallReferrerResponse.OK) {
+                    val ref = c.installReferrer.installReferrer ?: ""; val m = Regex("ref=([A-Za-z0-9-]+)").find(java.net.URLDecoder.decode(ref, "UTF-8"))
+                    val by = m?.let { pidParse(it.groupValues[1]) } ?: ""
+                    if (by.isNotEmpty() && by != pid && s.optInt("unlocked", 1) <= INVITE_LEVEL) s.put("refBy", by) }
+                    s.put("refChecked", 1); save.persist() } catch (_: Exception) {} finally { try { c.endConnection() } catch (_: Exception) {} } }
+            override fun onInstallReferrerServiceDisconnected() {} }) } catch (_: Exception) {}
+    }
+    /** typed in Profile ("Who invited you?"): "" when fine, else what is wrong */
+    suspend fun setInviter(code: String): String {
+        val by = pidParse(code); if (by.isEmpty()) return "That doesn't look like a Player ID."
+        if (by == pid) return "That's your own Player ID."
+        if (s.optInt("unlocked", 1) > INVITE_LEVEL + 1) return "This is only for new players."
+        val p = try { Fb.get("profiles/$by") } catch (e: Exception) { return "No connection. Try again." } ?: return "No player with that ID."
+        s.put("refBy", by); s.put("refByName", p.optString("name").take(16)); save.persist(); return ""
+    }
+    /** after Level 5: tell the inviter (once per phone; a second account on the same phone does not count) */
+    suspend fun inviteReport(ctx: android.content.Context) {
+        val by = s.optString("refBy"); if (by.isEmpty() || s.optInt("refDone") == 1 || pid.isEmpty() || s.optInt("unlocked", 1) <= INVITE_LEVEL) return
+        val dev = deviceKey(ctx)
+        try { Fb.set("devices/$dev", JSONObject().put("by", by).put("p", pid).put("at", System.currentTimeMillis())) }
+        catch (e: Exception) { if ((e as? com.google.firebase.firestore.FirebaseFirestoreException)?.code == com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED) { s.put("refDone", 1); save.persist() }; return }
+        try { Fb.set("profiles/$by/invites/$pid", JSONObject().put("from", pid).put("name", s.optString("nick").take(16)).put("dev", dev).put("at", System.currentTimeMillis())); s.put("refDone", 1); save.persist() } catch (_: Exception) {}
+    }
+    /** the inviter: 10 💎 for each friend who reached Level 5 */
+    suspend fun claimInvites() {
+        if (pid.isEmpty()) return
+        val docs = try { Fb.list("profiles/$pid/invites") } catch (e: Exception) { return }; if (docs.isEmpty()) return
+        val names = ArrayList<String>()
+        for ((id, d) in docs) { try { Fb.del("profiles/$pid/invites/$id") } catch (e: Exception) { continue }
+            save.addGems(INVITE_GEMS); names.add(d.optString("name").take(16).ifEmpty { "A friend" })
+            addFriend(JSONObject().put("p", d.optString("from")).put("n", d.optString("name").take(16))) }
+        if (names.isNotEmpty()) { val n = news ?: News().also { news = it }; n.inv.addAll(names) }
     }
     suspend fun claimWater() {
         if (pid.isEmpty()) return
@@ -237,7 +284,7 @@ class Social(val save: Save, val levelsCount: Int) {
     suspend fun watchGifts(claim: suspend () -> Unit) {
         if (pid.isEmpty() || watchPid == pid) return
         unwatch.forEach { it() }; unwatch.clear(); watchPid = pid
-        for (k in listOf("water", "coins", "flowers")) try { unwatch.add(Fb.watch("profiles/$pid/$k") { n -> if (n > 0) { pingJob?.cancel(); pingJob = scope.launch { delay(600); claim() } } }) } catch (e: Exception) { watchPid = "" }
+        for (k in listOf("water", "coins", "flowers", "invites")) try { unwatch.add(Fb.watch("profiles/$pid/$k") { n -> if (n > 0) { pingJob?.cancel(); pingJob = scope.launch { delay(600); claim() } } }) } catch (e: Exception) { watchPid = "" }
     }
     suspend fun friendsNow(): JSONArray {
         cacheGet("ff.frc")?.let { return it }

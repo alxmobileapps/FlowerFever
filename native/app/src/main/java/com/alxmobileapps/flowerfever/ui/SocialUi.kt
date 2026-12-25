@@ -262,6 +262,19 @@ class SocialUi(val v: GameView, val save: Save, val so: Social, val host: Host) 
             so.ensure()
             add(cloudbox { txt("🌷 Player ID") { font = Css.Font(Css.NUNITO, 15f, 800); color = INK2; lineH = 18f }; add(code(so.pid)); add(nameLine { nick(again) })
                 box { row = true; self = "stretch"; m(6f, 0f, 0f, 0f); add(Cards.btn("👥 Friends' gardens", "alt") { friends(again) }.also { it.grow = 1f; it.font = Css.Font(Css.BALOO, 16f, 800); it.lineH = 16f; it.p(11f, 8f, 9f, 8f) }) } })
+            // new players: who invited you (counts once they reach Level 5)
+            if (s.optInt("unlocked", 1) <= Social.INVITE_LEVEL + 1) {
+                val by = s.optString("refBy")
+                if (by.isNotEmpty()) add(Box { text = "🎁 Invited by ${s.optString("refByName").ifEmpty { pidShow(by) }}"; font = Css.Font(Css.BALOO, 16f, 800); color = "#5a2e44"; lineH = 20f; textAlign = "center"; bg = "#fff"; radius = 16f; p(12f); m(8f, 0f, 0f, 0f) })
+                else box { bg = "#fff"; radius = 16f; p(12f, 12f, 12f, 12f); gap = 8f; m(8f, 0f, 0f, 0f)
+                    txt("🎁 Who invited you?") { font = Css.Font(Css.BALOO, 17f, 800); color = "#5a2e44"; lineH = 20f; textAlign = "center" }
+                    var typed = ""; lateinit var inp: Box; lateinit var msg: Box
+                    fun ok() { so.scope.launch { val m = so.setInviter(typed); if (m.isEmpty()) { host.hideField(); again() } else { msg.text = m; v.overlay.place() } } }
+                    box { row = true; gap = 8f; align = "center"
+                        inp = inputBox(48f).also { it.grow = 1f; it.onTap = { host.field(it.frame, typed, 9, "FF-ABC234", "code", { t -> typed = t }) { ok() } } }; add(inp)
+                        add(Cards.btn("OK") { ok() }.also { it.font = Css.Font(Css.BALOO, 18f, 800); it.lineH = 18f; it.p(12f, 16f, 9f, 16f) }) }
+                    msg = add(Box { text = "Enter your friend's Player ID"; font = Css.Font(Css.NUNITO, 13f, 700); color = "#8a5e6e"; lineH = 17f; textAlign = "center" }) }
+            }
             add(acctBox(again))
             add(Cards.btns { add(Cards.btn("Done") { back() }) })
         })
@@ -269,7 +282,15 @@ class SocialUi(val v: GameView, val save: Save, val so: Social, val host: Host) 
 
     // ---------- Gifts from friends ----------
     fun waterNews(back: () -> Unit, toFriends: () -> Unit): Boolean {
-        val n = so.news ?: return false; if (n.names.isEmpty() && n.cnames.isEmpty() && n.fl.isEmpty()) { so.news = null; return false }; so.news = null
+        val n = so.news ?: return false
+        if (n.inv.isNotEmpty()) { val l = n.inv.toList(); n.inv.clear(); v.sound?.sfx("create")   // friends who came through an invite reached Level 5
+            val who = if (l.size == 1) b(l[0]) else "${b(l.size)} friends"
+            show(Cards.card { add(Cards.ribbon("Invite reward")); add(Box { text = "🎉"; font = Css.Font("system", 52f, 400); lineH = 60f; textAlign = "center" })
+                add(RichBox("$who reached Level 5!", Css.Font(Css.BALOO, 24f, 800), Css.Font(Css.BALOO, 24f, 800), Cards.INK, Cards.INK, 28f, "center"))
+                add(RichBox("You got ${Rich.GEM}${b(Social.INVITE_GEMS * l.size)} for inviting them.", Css.Font(Css.NUNITO, 17f, 700), Css.Font(Css.NUNITO, 17f, 900), "rgb(138, 94, 110)", Cards.INK, 23f, "center").also { it.m(8f, 0f, 8f, 0f) })
+                add(Cards.btns { add(Cards.btn("Yay!") { if (!waterNews(back, toFriends)) back() }) }) })
+            return true }
+        if (n.names.isEmpty() && n.cnames.isEmpty() && n.fl.isEmpty()) { so.news = null; return false }; so.news = null
         fun who(l: List<String>) = if (l.size == 1) b(l[0]) else if (l.size == 2) "${b(l[0])} and ${b(l[1])}" else "${b(l[0])} and ${l.size - 1} friends"
         val w = n.names; val c = n.cnames; v.sound?.sfx("create")
         fun big(t: String, h2: Boolean) = RichBox(t, if (h2) Css.Font(Css.BALOO, 30f, 800) else Css.Font(Css.NUNITO, 20f, 700), if (h2) Css.Font(Css.BALOO, 30f, 800) else Css.Font(Css.NUNITO, 20f, 900), if (h2) Cards.INK else "rgb(138, 94, 110)", lh = if (h2) 31.5f else 28f).also { it.m(if (h2) 14f else 6f, 0f, 6f, 0f) }

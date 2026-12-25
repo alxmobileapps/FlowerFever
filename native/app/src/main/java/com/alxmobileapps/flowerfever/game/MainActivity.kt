@@ -56,6 +56,10 @@ class MainActivity : Activity() {
             override fun watchAd(kind: String, done: (Boolean) -> Unit) = ads.showRewarded { ok -> if (ok) analytics.track("ad_reward", mapOf("kind" to kind)); done(ok) }
             override fun track(name: String, params: Map<String, Any?>) = analytics.track(name, params)
             override fun nightIntro() = this@MainActivity.nightIntro()
+            override fun won(level: Int) { if (level >= com.alxmobileapps.flowerfever.social.Social.INVITE_LEVEL && servicesOn) social.scope.launch { social.inviteReport(this@MainActivity) } }
+            override fun invite() { social.scope.launch { social.ensure(); social.publish()
+                val t = "Play Flower Fever with me! 🌷 Install it here: ${social.inviteLink()}\nNew players: tap Profile, then \"Who invited you?\" and enter my Player ID ${com.alxmobileapps.flowerfever.social.Social.pidShow(social.pid)}"
+                try { startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, t), null)) } catch (_: Exception) {} } }
             override fun openStore() { try { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(com.alxmobileapps.flowerfever.social.SharePics.PLAY_URL))) } catch (_: Exception) {} }
             override fun share(level: Int, stars: Int, score: Int) { social.scope.launch { social.ensure(); social.publish() }
                 val st = "⭐".repeat(stars); sharePic(pics.win(level, stars, score), "flower-fever-level-$level.png", "I finished Level $level in Flower Fever! $st${pics.idText()} 🌷 ${com.alxmobileapps.flowerfever.social.SharePics.PLAY_URL}") { ok -> if (ok) shareReward() } }
@@ -93,7 +97,7 @@ class MainActivity : Activity() {
     private fun startServices() {
         if (servicesOn) return; servicesOn = true
         billing.start()
-        social.scope.launch { social.ensure(); social.publish(); social.claimWater(); social.claimCoins(); social.claimFlowers(); social.refreshAsks(); social.watchGifts { social.claimWater(); social.claimCoins(); social.claimFlowers() } }
+        social.readReferrer(this); social.scope.launch { social.ensure(); social.publish(); social.claimWater(); social.claimCoins(); social.claimFlowers(); social.claimInvites(); social.inviteReport(this@MainActivity); social.refreshAsks(); social.watchGifts { social.claimWater(); social.claimCoins(); social.claimFlowers(); social.claimInvites() } }
         social.topBackfill()
         save.onPersist = { social.soon(); socialUi.soon() }
         social.scope.launch { kotlinx.coroutines.delay(2500); if (com.alxmobileapps.flowerfever.social.Fb.user != null) socialUi.sync() }
@@ -269,7 +273,7 @@ class MainActivity : Activity() {
     private fun newsTick() { if (social.news != null && view.homeOpen && !view.overlay.open && view.garden == null && view.map == null) socialUi.waterNews({ view.hide(); showHome() }) { socialUi.friends { view.hide(); showHome() } }
         view.postDelayed({ newsTick() }, 2500) }
     override fun onStop() { super.onStop(); try { Notes.schedule(this, save) } catch (_: Exception) {}; if (servicesOn) social.scope.launch { social.publish(); socialUi.saveNow() } }
-    override fun onRestart() { super.onRestart(); if (!updShown) checkUpdate(); if (servicesOn) social.scope.launch { kotlinx.coroutines.delay(1500); social.claimWater(); social.claimCoins(); social.claimFlowers(); social.refreshAsks() } }
+    override fun onRestart() { super.onRestart(); if (!updShown) checkUpdate(); if (servicesOn) social.scope.launch { kotlinx.coroutines.delay(1500); social.claimWater(); social.claimCoins(); social.claimFlowers(); social.claimInvites(); social.inviteReport(this@MainActivity); social.refreshAsks() } }
     val analytics by lazy { Analytics(this, save) }
     private val pics by lazy { com.alxmobileapps.flowerfever.social.SharePics(save) { n -> bmps.getOrPut(n) { try { assets.open(n).use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } } } }
     /** the same once-a-day +1 diamond as sharing a bouquet */

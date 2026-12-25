@@ -39,6 +39,7 @@ dependencies {
     implementation("com.google.android.gms:play-services-ads:23.6.0")
     implementation("com.google.android.ump:user-messaging-platform:3.1.0")
     implementation("com.android.billingclient:billing-ktx:7.1.1")
+    implementation("com.android.installreferrer:installreferrer:2.2")   // who invited a new player (Play Store link)
     implementation("com.google.android.play:app-update-ktx:2.1.0")
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-auth")

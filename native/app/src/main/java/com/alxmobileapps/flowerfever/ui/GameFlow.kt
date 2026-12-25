@@ -27,6 +27,10 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
         fun track(name: String, params: Map<String, Any?>) {}
         fun openStore() {}
         fun nightIntro() {}
+        /** a level was won (invites: report reaching Level 5) */
+        fun won(level: Int) {}
+        /** share the invite link */
+        fun invite() {}
     }
     val game get() = v.game
     var levelIdx = 0; var challenge = false
@@ -403,6 +407,8 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
         }
         render()
         if (!wasCh) gardenPromo { winGarden(wasCh) }
+        host.won(levelIdx + 1)
+        if (!wasCh && (levelIdx + 1) % 25 == 0) invitePromo()
     }
     private fun next() { val won = levelIdx; if (!challenge && save.nightDue()) { host.nightIntro(); return }; if (challenge) startLevel(min(game.levels.size - 1, levelIdx + 1)) else afterRated { host.mapWin(won) { startLevel(min(game.levels.size - 1, won + 1)) } } }
     private var ratingSeen = false
@@ -420,6 +426,17 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
     /** the win card's Garden button (#wGarden through leaveWin) */
     private fun winGarden(wasCh: Boolean) { val nx = if (wasCh) min(save.unlocked - 1, game.levels.size - 1) else min(game.levels.size - 1, levelIdx + 1)
         if (!wasCh && save.nightDue()) host.nightIntro() else if (wasCh) host.garden { startLevel(nx) } else afterRated { host.garden { startLevel(nx) } } }
+    /** every 25 levels: invite friends for 10 free diamonds each (when they reach Level 5) */
+    private fun invitePromo() {
+        v.postDelayed({ if (!winOpen || !v.overlay.open || v.overlay.top != null) return@postDelayed
+            v.sound?.sfx("pick"); host.track("invite_promo_show", emptyMap())
+            v.overlay.showTop(Box { maxW = 340f; bg = "#fffaf3"; radius = 26f; p(18f, 16f, 18f, 16f); shadow = "0 18px 44px rgba(60,20,40,.4)"; align = "center"
+                add(Box { text = "🎁"; font = Css.Font("system", 56f, 400); lineH = 64f; textAlign = "center" })
+                add(Box { text = "Invite your friends and get 10 free diamonds!"; font = Css.Font(Css.BALOO, 22f, 800); color = "#5a2e44"; lineH = 26.4f; textAlign = "center"; m(6f, 6f, 6f, 6f) })
+                add(RichBox("You get ${Rich.GEM}${Rich.b("10")} for every friend who installs Flower Fever and reaches Level 5.", Css.Font(Css.NUNITO, 15f, 700), Css.Font(Css.NUNITO, 15f, 900), "#7a4a5e", "#5a2e44", 20f, "center").also { it.m(0f, 4f, 12f, 4f) })
+                box { gap = 8f; self = "stretch"; add(Cards.btn("📤 Invite friends") { v.overlay.top = null; host.track("invite_promo_share", emptyMap()); host.invite() }); add(Cards.btn("Later", "alt") { v.overlay.top = null }) } }, v.scene.now())
+        }, 1800)
+    }
     private fun gardenPromo(openGarden: () -> Unit) {
         if (levelIdx < 9 || save.s.optInt("gardenPromo") == 1 || save.s.optJSONObject("farm")?.optInt("seen") == 1) return
         save.s.put("gardenPromo", 1); save.persist()
