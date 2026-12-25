@@ -58,7 +58,7 @@ class MainActivity : Activity() {
             override fun nightIntro() = this@MainActivity.nightIntro()
             override fun won(level: Int) { if (level >= com.alxmobileapps.flowerfever.social.Social.INVITE_LEVEL && servicesOn) social.scope.launch { social.inviteReport(this@MainActivity) } }
             override fun invite() { social.scope.launch { social.ensure(); social.publish()
-                val t = "Play Flower Fever with me! 🌷 Install it here: ${social.inviteLink()}\nNew players: tap Profile, then \"Who invited you?\" and enter my Player ID ${com.alxmobileapps.flowerfever.social.Social.pidShow(social.pid)}"
+                val t = "Play Flower Fever with me! 🌷\nAndroid: ${social.inviteLink()}\niPhone: https://apps.apple.com/ph/app/flower-fever-match-3/id6835387214\nNew players: tap Profile, then \"Who invited you?\" and enter my Player ID ${com.alxmobileapps.flowerfever.social.Social.pidShow(social.pid)}"
                 try { startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, t), null)) } catch (_: Exception) {} } }
             override fun openStore() { try { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(com.alxmobileapps.flowerfever.social.SharePics.PLAY_URL))) } catch (_: Exception) {} }
             override fun share(level: Int, stars: Int, score: Int) { social.scope.launch { social.ensure(); social.publish() }
