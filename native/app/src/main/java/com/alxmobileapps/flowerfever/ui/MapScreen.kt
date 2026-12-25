@@ -111,7 +111,7 @@ class MapScreen(val save: Save, val levelsCount: Int, val sprites: Map<String, B
         for (b in bs) { val (x, y0) = nodeAt(b.i); val y = y0 - NODE_SIZE * .06f; val pg = b.i / 25; val topPct = MapArt.mapPoints(pg).first[b.i % 25][1]
             // a tidy row with a small gap (no overlapping circles), centred on the level; under the current level it clears the big ring
             val n = bs.count { it.i == b.i }; val dn = topPct < 12 || b.i == cur
-            val cx = x + (b.k - (n - 1) / 2f) * 30f; val cy = y + (if (b.i == cur) 64f else if (dn) 50f else -46f)
+            val cx = x + (b.k - (n - 1) / 2f) * 25f; val cy = y + (if (b.i == cur) 64f else if (dn) 50f else -46f)
             if (cy - scroll < -30 || cy - scroll > scene.height() + 30) continue
             val fr = b.pl.friend || isFriend(b.pl.p)
             Css.box(ctx, cx - 13f, cy - 13f, 26f, 26f, 13f, if (fr) "radial-gradient(circle at 35% 30%,#fff,#ffd3e4 65%,#ff9cc1)" else "radial-gradient(circle at 35% 30%,#f1ebff,#b8a3ee 60%,#8a6cd8)", "0 2px 6px rgba(0,0,0,.35)", 2f, if (fr) "#ff5c9a" else "#fff")

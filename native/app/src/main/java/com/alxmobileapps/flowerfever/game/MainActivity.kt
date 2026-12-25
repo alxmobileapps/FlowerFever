@@ -39,6 +39,7 @@ class MainActivity : Activity() {
             if (Build.VERSION.SDK_INT >= 30) { val b = ins.getInsets(WindowInsets.Type.systemBars());   /* like the current app: the screen goes right up to the top, camera hole included */ view.insetTop = b.top; view.insetBottom = b.bottom }
             else @Suppress("DEPRECATION") { view.insetTop = ins.systemWindowInsetTop; view.insetBottom = ins.systemWindowInsetBottom }
             if (ot != view.insetTop || ob != view.insetBottom) view.insetsChanged()
+            if (Build.VERSION.SDK_INT >= 30) { kbH = ins.getInsets(WindowInsets.Type.ime()).bottom / resources.displayMetrics.density; placeField() }
             v.requestLayout(); ins
         }
         this.save = save
@@ -204,7 +205,7 @@ class MainActivity : Activity() {
         hideField(); val d = resources.displayMetrics.density; val Cs = com.alxmobileapps.flowerfever.ui.Css
         val ov = view.overlay; val inCard = ov.open && ov.owns(r0); val r = if (inCard) ov.mapRect(r0) else r0; val fs = if (inCard) ov.fit else 1f
         val e = EditText(this).apply {
-            background = null; setPadding((12 * d).toInt(), (if (style == "msg") 10 else 4) * d.toInt(), (12 * d).toInt(), (if (style == "msg") 10 else 4) * d.toInt())
+            background = null; setPadding((12 * d).toInt(), ((if (style == "msg") 10 else 0) * d).toInt(), (12 * d).toInt(), ((if (style == "msg") 10 else 0) * d).toInt())
             setTextColor(if (style == "msg") 0xFF5A2E44.toInt() else 0xFF7A3A55.toInt()); setHintTextColor(0x667A3A55)
             setText(text); setSelection(text.length); this.hint = hint
             when (style) {
@@ -221,14 +222,27 @@ class MainActivity : Activity() {
                 override fun afterTextChanged(x: android.text.Editable?) { onChange(x?.toString() ?: "") } })
         }
         val lp = android.widget.FrameLayout.LayoutParams((r.width() * d).toInt(), (r.height() * d).toInt()); lp.leftMargin = (r.left * d).toInt(); lp.topMargin = (r.top * d).toInt() + view.insetTop
-        frame.addView(e, lp); field = e
+        e.includeFontPadding = false; e.minHeight = 0; e.minimumHeight = 0
+        if (style != "msg") e.gravity = android.view.Gravity.CENTER   // one line, in the middle of the box
+        frame.addView(e, lp); field = e; fieldR = r0
         com.alxmobileapps.flowerfever.ui.Box.watch = r0; com.alxmobileapps.flowerfever.ui.Box.watchSeen = android.os.SystemClock.uptimeMillis(); view.postDelayed(fieldTick, 500)
         e.postDelayed({ e.requestFocus(); (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(e, 0) }, 300)
     }
     private val fieldTick: Runnable = object : Runnable { override fun run() {
         if (field == null) return
-        if (android.os.SystemClock.uptimeMillis() - com.alxmobileapps.flowerfever.ui.Box.watchSeen > 450) hideField() else view.postDelayed(this, 250) } }
-    fun hideField() { com.alxmobileapps.flowerfever.ui.Box.watch = null; view.removeCallbacks(fieldTick); field?.let { (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(it.windowToken, 0); frame.removeView(it) }; field = null }
+        if (android.os.SystemClock.uptimeMillis() - com.alxmobileapps.flowerfever.ui.Box.watchSeen > 450) hideField() else { placeField(); view.postDelayed(this, 250) } } }
+    private var fieldR: android.graphics.RectF? = null; private var kbH = 0f
+    /** keeps the text box exactly on its box (the card can move: centred again, shrunk, lifted above the keyboard) */
+    private fun placeField() {
+        val e = field ?: run { view.overlay.lift = 0f; return }; val r0 = fieldR ?: return; val ov = view.overlay; val d = resources.displayMetrics.density
+        if (ov.open && ov.owns(r0)) { ov.lift = 0f; val c = ov.mapRect(ov.card!!.frame); val room = ov.H - kbH - 10f
+            ov.lift = if (kbH <= 0f) 0f else (c.bottom - room).coerceIn(0f, maxOf(0f, c.top - 8f)) }
+        val r = if (ov.open && ov.owns(r0)) ov.mapRect(r0) else r0
+        val lp = e.layoutParams as android.widget.FrameLayout.LayoutParams; val l = (r.left * d).toInt(); val t = (r.top * d).toInt() + view.insetTop; val w = (r.width() * d).toInt(); val h = (r.height() * d).toInt()
+        if (lp.leftMargin != l || lp.topMargin != t || lp.width != w || lp.height != h) { lp.leftMargin = l; lp.topMargin = t; lp.width = w; lp.height = h; e.layoutParams = lp }
+        view.invalidate()
+    }
+    fun hideField() { com.alxmobileapps.flowerfever.ui.Box.watch = null; fieldR = null; view.overlay.lift = 0f; view.removeCallbacks(fieldTick); field?.let { (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(it.windowToken, 0); frame.removeView(it) }; field = null }
     /** shares a picture through Android's share sheet (FileProvider-free: MediaStore) */
     private fun sharePic(png: android.graphics.Bitmap, file: String, text: String, done: (Boolean) -> Unit) {
         val uri = storePic(png, file) ?: return done(false)
