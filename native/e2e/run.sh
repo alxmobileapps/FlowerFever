@@ -21,3 +21,4 @@ adb logcat -d > $OUT/logcat_all.txt
 adb logcat -d -s AndroidRuntime:E System.err:W FlowerFever:* > $OUT/logcat_errors.txt
 grep -n "FATAL\|Exception" $OUT/logcat_all.txt | head -60 > $OUT/exceptions.txt
 true
+# 1798157523

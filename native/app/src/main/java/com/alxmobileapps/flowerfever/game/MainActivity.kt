@@ -36,8 +36,12 @@ class MainActivity : Activity() {
         view = GameView(this, Levels.all.map { it.raw }, sound)
         view.setOnApplyWindowInsetsListener { v, ins ->
             val ot = view.insetTop; val ob = view.insetBottom
-            if (Build.VERSION.SDK_INT >= 30) { val b = ins.getInsets(WindowInsets.Type.systemBars());   /* like the current app: the screen goes right up to the top, camera hole included */ view.insetTop = b.top; view.insetBottom = b.bottom }
-            else @Suppress("DEPRECATION") { view.insetTop = ins.systemWindowInsetTop; view.insetBottom = ins.systemWindowInsetBottom }
+            // full screen with the bars hidden, but the game keeps a comfortable margin at the top and bottom
+            // (right up to the edges looked stretched); a bar that is showing takes its own room
+            run { val d = resources.displayMetrics.density
+                if (Build.VERSION.SDK_INT >= 30) { val b = ins.getInsets(WindowInsets.Type.systemBars()); view.insetTop = maxOf(b.top, (26 * d).toInt()); view.insetBottom = maxOf(b.bottom, (22 * d).toInt()) }
+                else @Suppress("DEPRECATION") { view.insetTop = maxOf(ins.systemWindowInsetTop, (26 * d).toInt()); view.insetBottom = maxOf(ins.systemWindowInsetBottom, (22 * d).toInt()) } }
+
             if (ot != view.insetTop || ob != view.insetBottom) view.insetsChanged()
             if (Build.VERSION.SDK_INT >= 30) { kbH = ins.getInsets(WindowInsets.Type.ime()).bottom / resources.displayMetrics.density; placeField() }
             v.requestLayout(); ins
