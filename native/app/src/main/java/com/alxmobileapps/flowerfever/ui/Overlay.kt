@@ -36,6 +36,7 @@ class Overlay {
     var fit = 1f; private set
     /** how far the card is moved up while the keyboard is open, so the text box and the button under it stay visible */
     var lift = 0f
+    var extTop = 0f; var extBottom = 0f
     /** where a point of the card is on the screen (for a text field laid over it) */
     fun mapRect(r: android.graphics.RectF): android.graphics.RectF { val c = card ?: return r; if (fit == 1f && scroll == 0f && lift == 0f) return r
         val cx = c.frame.centerX(); val cy = c.frame.centerY()
@@ -49,14 +50,15 @@ class Overlay {
         val c = card ?: return
         // content that arrives later (a friends list, prices, a rank) changes the card's size: keep it in the middle
         if (t - placedAt > 200) { placedAt = t; place() }
-        backdrop?.let { ctx.drawImage(it, 0, 0, W, H) }
-        ctx.fillStyle = "rgba(20,52,50,.6)"; ctx.fillRect(0, 0, W, H)
+        // the blurred picture and the veil also cover the margins above and below the game
+        backdrop?.let { ctx.drawImage(it, 0, -extTop, W, H + extTop + extBottom) }
+        ctx.fillStyle = "rgba(20,52,50,.6)"; ctx.fillRect(0, -extTop, W, H + extTop + extBottom)
         if (t0 == 0L) { ctx.save(); ctx.globalAlpha = 0f; c.draw(ctx, t); ctx.restore(); t0 = t }   // first frame: prepare the card's pictures, then the pop-in starts from here
         val k = max(0f, min(1f, (t - t0) / 400f)); val e = ease(k)
         ctx.save(); ctx.globalAlpha = e
         val s = (.6f + .4f * e) * fit; val cx = c.frame.centerX(); val cy = c.frame.centerY(); ctx.translate(0f, -lift); ctx.translate(cx, cy); ctx.scale(s, s); ctx.translate(-cx, -cy)
         ctx.translate(0f, -scroll); c.draw(ctx, t); ctx.restore()
-        top?.let { tc -> val q = min(1f, (t - topT0) / 350f); ctx.save(); ctx.globalAlpha = q; ctx.fillStyle = "rgba(60,20,40,.45)"; ctx.fillRect(0, 0, W, H); ctx.restore()
+        top?.let { tc -> val q = min(1f, (t - topT0) / 350f); ctx.save(); ctx.globalAlpha = q; ctx.fillStyle = "rgba(60,20,40,.45)"; ctx.fillRect(0, -extTop, W, H + extTop + extBottom); ctx.restore()
             val k = min(1f, (t - topT0) / 450f); var u = k; var lo = 0f; var hi = 1f; repeat(20) { val bx = 3 * (1 - u) * (1 - u) * u * .3f + 3 * (1 - u) * u * u * .5f + u * u * u; if (bx < k) lo = u else hi = u; u = (lo + hi) / 2 }
             val e = 3 * (1 - u) * (1 - u) * u * 1.5f + 3 * (1 - u) * u * u + u * u * u
             ctx.save(); val sx = tc.frame.centerX(); val sy = tc.frame.centerY(); ctx.translate(sx, sy); val sc = .6f + .4f * e; ctx.scale(sc, sc); ctx.translate(-sx, -sy); ctx.globalAlpha = min(1f, k * 2); tc.draw(ctx, t); ctx.restore() }
