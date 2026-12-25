@@ -181,9 +181,13 @@ class Social(val save: Save, val levelsCount: Int) {
     suspend fun inviteReport(ctx: android.content.Context) {
         val by = s.optString("refBy"); if (by.isEmpty() || s.optInt("refDone") == 1 || pid.isEmpty() || s.optInt("unlocked", 1) <= INVITE_LEVEL) return
         val dev = deviceKey(ctx)
+        fun denied(e: Exception) = (e as? com.google.firebase.firestore.FirebaseFirestoreException)?.code == com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED
+        // the phone record may already be ours from an earlier try that lost its connection before the invite was written:
+        // a refusal here is not the end — the invite write below decides (the rules accept it only if the record is ours)
         try { Fb.set("devices/$dev", JSONObject().put("by", by).put("p", pid).put("at", System.currentTimeMillis())) }
-        catch (e: Exception) { if ((e as? com.google.firebase.firestore.FirebaseFirestoreException)?.code == com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED) { s.put("refDone", 1); save.persist() }; return }
-        try { Fb.set("profiles/$by/invites/$pid", JSONObject().put("from", pid).put("name", s.optString("nick").take(16)).put("dev", dev).put("at", System.currentTimeMillis())); s.put("refDone", 1); save.persist() } catch (_: Exception) {}
+        catch (e: Exception) { if (!denied(e)) return }
+        try { Fb.set("profiles/$by/invites/$pid", JSONObject().put("from", pid).put("name", s.optString("nick").take(16)).put("dev", dev).put("at", System.currentTimeMillis())); s.put("refDone", 1); save.persist() }
+        catch (e: Exception) { if (denied(e)) { s.put("refDone", 1); save.persist() } }
     }
     /** the inviter: 10 💎 for each friend who reached Level 5 */
     suspend fun claimInvites() {
