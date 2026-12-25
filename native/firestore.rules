@@ -1,0 +1,150 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // each player can read and write only their own save
+    match /players/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Player ID profiles: anyone in the game can look one up (nickname, levels, garden picture), and the game
+    // lists the most recent ones (newest "at" first) for "playing now" and the level map; hide=true keeps a player
+    // off that list for people who aren't their friends (the game filters them out).
+    // only the player who made it can change it. The document id is the Player ID, e.g. FF7K3Q9A.
+    match /profiles/{pid} {
+      function okProfile() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['uid', 'name', 'av', 'lv', 'stars', 'glv', 'g', 'at', 'ask', 'hide'])
+          && (!('hide' in d) || d.hide is bool)
+          && (!('ask' in d) || (d.ask is map && d.ask.keys().hasOnly(['f', 'at']) && d.ask.f is string && d.ask.f.size() <= 40 && d.ask.at is number))
+          && d.uid == request.auth.uid
+          && d.name is string && d.name.size() >= 1 && d.name.size() <= 16
+          && d.lv is number && d.stars is number && d.glv is number && d.av is number
+          && d.g is string && d.g.size() <= 20000
+          && d.at is number;
+      }
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && pid.matches('FF[A-Z0-9]{6}') && okProfile();
+      allow update: if request.auth != null && resource.data.uid == request.auth.uid && okProfile();
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+
+      // Water gifts: one document per friend per day (id: <their Player ID>_<YYYYMMDD>), never changed after.
+      // Only the garden's owner can read and clear them.
+      // Invites: written by a new player who reached Level 5 (id: their Player ID), only once per phone (see /devices).
+      // Only the inviter can read and clear them (10 diamonds each).
+      match /invites/{iid} {
+        allow create: if request.auth != null
+          && request.resource.data.keys().hasOnly(['from', 'name', 'dev', 'at'])
+          && request.resource.data.from is string && request.resource.data.from != pid && iid == request.resource.data.from
+          && request.resource.data.name is string && request.resource.data.name.size() <= 16
+          && request.resource.data.dev is string
+          && get(/databases/$(database)/documents/profiles/$(request.resource.data.from)).data.uid == request.auth.uid
+          && get(/databases/$(database)/documents/devices/$(request.resource.data.dev)).data.p == request.resource.data.from
+          && get(/databases/$(database)/documents/devices/$(request.resource.data.dev)).data.by == pid;
+        allow read, delete: if request.auth != null
+          && get(/databases/$(database)/documents/profiles/$(pid)).data.uid == request.auth.uid;
+      }
+
+      match /water/{wid} {
+        allow create: if request.auth != null
+          && request.resource.data.keys().hasOnly(['from', 'name', 'day', 'at'])
+          && request.resource.data.from is string && request.resource.data.from != pid
+          && request.resource.data.day is string && request.resource.data.day.matches('[0-9]{8}')
+          && request.resource.data.name is string && request.resource.data.name.size() <= 16
+          && wid == request.resource.data.from + '_' + request.resource.data.day
+          && get(/databases/$(database)/documents/profiles/$(request.resource.data.from)).data.uid == request.auth.uid;
+        allow read, delete: if request.auth != null
+          && get(/databases/$(database)/documents/profiles/$(pid)).data.uid == request.auth.uid;
+      }
+
+      // Coin gifts: 100 flower coins, one per friend per day (id: <their Player ID>_<YYYYMMDD>), never changed after.
+      match /coins/{gid} {
+        allow create: if request.auth != null
+          && request.resource.data.keys().hasOnly(['from', 'name', 'day', 'n', 'at'])
+          && request.resource.data.n == 100
+          && request.resource.data.from is string && request.resource.data.from != pid
+          && request.resource.data.day is string && request.resource.data.day.matches('[0-9]{8}')
+          && request.resource.data.name is string && request.resource.data.name.size() <= 16
+          && gid == request.resource.data.from + '_' + request.resource.data.day
+          && get(/databases/$(database)/documents/profiles/$(request.resource.data.from)).data.uid == request.auth.uid;
+        allow read, delete: if request.auth != null
+          && get(/databases/$(database)/documents/profiles/$(pid)).data.uid == request.auth.uid;
+      }
+
+      // Flower gifts (Ask & Send a Flower): one flower per friend per day (id: <their Player ID>_<YYYYMMDD>), never changed after.
+      match /flowers/{fid} {
+        allow create: if request.auth != null
+          && request.resource.data.keys().hasOnly(['from', 'name', 'day', 'f', 'at'])
+          && request.resource.data.f is string && request.resource.data.f.size() <= 40
+          && request.resource.data.from is string && request.resource.data.from != pid
+          && request.resource.data.day is string && request.resource.data.day.matches('[0-9]{8}')
+          && request.resource.data.name is string && request.resource.data.name.size() <= 16
+          && fid == request.resource.data.from + '_' + request.resource.data.day
+          && get(/databases/$(database)/documents/profiles/$(request.resource.data.from)).data.uid == request.auth.uid;
+        allow read, delete: if request.auth != null
+          && get(/databases/$(database)/documents/profiles/$(pid)).data.uid == request.auth.uid;
+      }
+    }
+
+    // Block & report: a player reports another player (id: <reporter Player ID>_<reported Player ID>).
+    // Only the developer reads them (Firebase console); players can only create their own reports.
+    // One document per phone (a one-way code of the phone, never the raw id): the first invite counted on it.
+    // Created once, never read, changed or deleted by the app, so a phone can only be counted once.
+    match /devices/{dev} {
+      allow create: if request.auth != null && dev.matches('[0-9a-f]{32}')
+        && request.resource.data.keys().hasOnly(['by', 'p', 'at'])
+        && request.resource.data.by is string && request.resource.data.by.matches('FF[A-Z0-9]{6}')
+        && request.resource.data.p is string && request.resource.data.p != request.resource.data.by
+        && get(/databases/$(database)/documents/profiles/$(request.resource.data.p)).data.uid == request.auth.uid;
+    }
+
+    match /reports/{rid} {
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['pid', 'name', 'by', 'why', 'at'])
+        && request.resource.data.pid is string && request.resource.data.by is string
+        && request.resource.data.name is string && request.resource.data.name.size() <= 16
+        && request.resource.data.why is string && request.resource.data.why.size() <= 40
+        && rid == request.resource.data.by + '_' + request.resource.data.pid
+        && get(/databases/$(database)/documents/profiles/$(request.resource.data.by)).data.uid == request.auth.uid;
+    }
+
+    // Level Top 3: one document per chapter of 25 levels (id c0, c1, ...), fields a0..a24 = the level's Top 3
+    // [{p: Player ID, n: name, s: score}]. Every player in the game can read them and add their own winning score.
+    match /lvtop/{cid} {
+      function okTop() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9', 'a10', 'a11', 'a12', 'a13', 'a14', 'a15', 'a16', 'a17', 'a18', 'a19', 'a20', 'a21', 'a22', 'a23', 'a24'])
+          && (!('a0' in d) || (d.a0 is list && d.a0.size() <= 3))
+          && (!('a1' in d) || (d.a1 is list && d.a1.size() <= 3))
+          && (!('a2' in d) || (d.a2 is list && d.a2.size() <= 3))
+          && (!('a3' in d) || (d.a3 is list && d.a3.size() <= 3))
+          && (!('a4' in d) || (d.a4 is list && d.a4.size() <= 3))
+          && (!('a5' in d) || (d.a5 is list && d.a5.size() <= 3))
+          && (!('a6' in d) || (d.a6 is list && d.a6.size() <= 3))
+          && (!('a7' in d) || (d.a7 is list && d.a7.size() <= 3))
+          && (!('a8' in d) || (d.a8 is list && d.a8.size() <= 3))
+          && (!('a9' in d) || (d.a9 is list && d.a9.size() <= 3))
+          && (!('a10' in d) || (d.a10 is list && d.a10.size() <= 3))
+          && (!('a11' in d) || (d.a11 is list && d.a11.size() <= 3))
+          && (!('a12' in d) || (d.a12 is list && d.a12.size() <= 3))
+          && (!('a13' in d) || (d.a13 is list && d.a13.size() <= 3))
+          && (!('a14' in d) || (d.a14 is list && d.a14.size() <= 3))
+          && (!('a15' in d) || (d.a15 is list && d.a15.size() <= 3))
+          && (!('a16' in d) || (d.a16 is list && d.a16.size() <= 3))
+          && (!('a17' in d) || (d.a17 is list && d.a17.size() <= 3))
+          && (!('a18' in d) || (d.a18 is list && d.a18.size() <= 3))
+          && (!('a19' in d) || (d.a19 is list && d.a19.size() <= 3))
+          && (!('a20' in d) || (d.a20 is list && d.a20.size() <= 3))
+          && (!('a21' in d) || (d.a21 is list && d.a21.size() <= 3))
+          && (!('a22' in d) || (d.a22 is list && d.a22.size() <= 3))
+          && (!('a23' in d) || (d.a23 is list && d.a23.size() <= 3))
+          && (!('a24' in d) || (d.a24 is list && d.a24.size() <= 3));
+      }
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && cid.matches('c[0-9]{1,3}') && okTop();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
