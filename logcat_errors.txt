@@ -1,0 +1,177 @@
+--------- beginning of main
+12-26 01:15:42.271  1780  1966 W System.err: Seeding context with ref: 151543483
+12-26 01:15:42.275  1780  1966 W System.err: val in interceptor: null
+12-26 01:15:42.298  1780  1966 W System.err: Seeding context with ref: 84901848
+12-26 01:15:42.298  1780  1966 W System.err: val in interceptor: null
+12-26 01:15:42.305  1780  1966 W System.err: Seeding context with ref: 161312561
+12-26 01:15:42.306  1780  1966 W System.err: val in interceptor: null
+12-26 01:15:42.311  1780  1966 W System.err: Seeding context with ref: 13596182
+12-26 01:15:42.311  1780  1966 W System.err: val in interceptor: null
+12-26 01:15:42.316  1780  1966 W System.err: Seeding context with ref: 156511127
+12-26 01:15:42.317  1780  1966 W System.err: val in interceptor: null
+12-26 01:15:42.321  1780  1966 W System.err: Seeding context with ref: 199803268
+12-26 01:15:42.321  1780  1966 W System.err: val in interceptor: null
+12-26 01:15:42.327  1780  1966 W System.err: Seeding context with ref: 220777837
+12-26 01:15:42.327  1780  1966 W System.err: val in interceptor: null
+12-26 01:15:42.333  1780  1966 W System.err: Seeding context with ref: 138730914
+12-26 01:15:42.334  1780  1966 W System.err: val in interceptor: null
+12-26 01:15:42.366  1780  1966 W System.err: Seeding context with ref: 237365811
+12-26 01:15:42.366  1780  1966 W System.err: val in interceptor: null
+12-26 01:15:42.368  1780  1966 W System.err: Seeding context with ref: 166883824
+12-26 01:15:42.368  1780  1966 W System.err: val in interceptor: null
+12-26 01:15:42.934  1780  1966 W System.err: Seeding context with ref: 177329001
+12-26 01:15:42.935  1780  1966 W System.err: val in interceptor: null
+12-26 01:15:42.936  1780  1966 W System.err: Seeding context with ref: 179778030
+12-26 01:15:42.936  1780  1966 W System.err: val in interceptor: null
+12-26 01:15:42.937  1780  1966 W System.err: Seeding context with ref: 223016591
+12-26 01:15:42.937  1780  1966 W System.err: val in interceptor: null
+12-26 01:15:42.938  1780  1966 W System.err: Seeding context with ref: 27573532
+12-26 01:15:42.938  1780  1966 W System.err: val in interceptor: null
+12-26 01:15:42.940  1780  1966 W System.err: Seeding context with ref: 74136869
+12-26 01:15:42.941  1780  1966 W System.err: val in interceptor: null
+12-26 01:15:42.942  1780  1966 W System.err: Seeding context with ref: 233340666
+12-26 01:15:42.942  1780  1966 W System.err: val in interceptor: null
+12-26 01:15:42.990  1780  1966 W System.err: Seeding context with ref: 34237611
+12-26 01:15:42.990  1780  1966 W System.err: val in interceptor: null
+12-26 01:15:42.991  1780  1966 W System.err: Seeding context with ref: 47091464
+12-26 01:15:42.991  1780  1966 W System.err: val in interceptor: null
+12-26 01:15:43.000  1780  1967 W System.err: Seeding context with ref: 163022497
+12-26 01:15:43.000  1780  1970 W System.err: Seeding context with ref: 263164102
+12-26 01:15:43.000  1780  1967 W System.err: val in interceptor: null
+12-26 01:15:43.000  1780  1966 W System.err: Seeding context with ref: 184625287
+12-26 01:15:43.000  1780  1970 W System.err: val in interceptor: null
+12-26 01:15:43.000  1780  1966 W System.err: val in interceptor: null
+12-26 01:15:43.003  1780  1971 W System.err: Seeding context with ref: 155292596
+12-26 01:15:43.003  1780  1971 W System.err: val in interceptor: null
+12-26 01:15:43.003  1780  1966 W System.err: Seeding context with ref: 220523485
+12-26 01:15:43.004  1780  1972 W System.err: Seeding context with ref: 42201938
+12-26 01:15:43.004  1780  1966 W System.err: val in interceptor: null
+12-26 01:15:43.004  1780  1967 W System.err: Seeding context with ref: 163431971
+12-26 01:15:43.005  1780  1967 W System.err: val in interceptor: null
+12-26 01:15:43.005  1780  1972 W System.err: val in interceptor: null
+12-26 01:15:43.005  1780  1971 W System.err: Seeding context with ref: 67725529
+12-26 01:15:43.005  1780  1971 W System.err: val in interceptor: null
+12-26 01:15:43.009  1780  1970 W System.err: Seeding context with ref: 171849504
+12-26 01:15:43.009  1780  1970 W System.err: val in interceptor: null
+12-26 01:15:43.030  1780  1972 W System.err: Seeding context with ref: 113898142
+12-26 01:15:43.030  1780  1966 W System.err: Seeding context with ref: 1876351
+12-26 01:15:43.030  1780  1972 W System.err: val in interceptor: null
+12-26 01:15:43.030  1780  1966 W System.err: val in interceptor: null
+12-26 01:15:43.044  1780  1972 W System.err: Seeding context with ref: 153008533
+12-26 01:15:43.045  1780  1966 W System.err: Seeding context with ref: 130533944
+12-26 01:15:43.046  1780  1966 W System.err: val in interceptor: null
+12-26 01:15:43.046  1780  1966 W System.err: Seeding context with ref: 29130259
+12-26 01:15:43.046  1780  1966 W System.err: val in interceptor: null
+12-26 01:15:43.047  1780  1966 W System.err: Seeding context with ref: 254476890
+12-26 01:15:43.049  1780  1966 W System.err: val in interceptor: null
+12-26 01:15:43.049  1780  1969 W System.err: Seeding context with ref: 195271819
+12-26 01:15:43.049  1780  1969 W System.err: val in interceptor: null
+12-26 01:15:43.050  1780  1973 W System.err: Seeding context with ref: 215888232
+12-26 01:15:43.050  1780  1973 W System.err: val in interceptor: null
+12-26 01:15:43.052  1780  1971 W System.err: Seeding context with ref: 211789132
+12-26 01:15:43.053  1780  1971 W System.err: val in interceptor: null
+12-26 01:15:43.053  1780  1967 W System.err: Seeding context with ref: 202959233
+12-26 01:15:43.053  1780  1967 W System.err: val in interceptor: null
+12-26 01:15:43.064  1780  2699 W System.err: Seeding context with ref: 143059494
+12-26 01:15:43.065  1780  2699 W System.err: val in interceptor: null
+12-26 01:15:43.065  1780  2700 W System.err: Seeding context with ref: 204306023
+12-26 01:15:43.065  1780  2700 W System.err: val in interceptor: null
+12-26 01:15:43.089  1780  1972 W System.err: val in interceptor: null
+12-26 01:15:43.096  1780  1970 W System.err: Seeding context with ref: 51953275
+12-26 01:15:43.096  1780  1970 W System.err: val in interceptor: null
+12-26 01:15:43.107  1780  2701 W System.err: Seeding context with ref: 68746260
+12-26 01:15:43.108  1780  2701 W System.err: val in interceptor: null
+12-26 01:15:43.115  1780  2702 W System.err: Seeding context with ref: 115973309
+12-26 01:15:43.115  1780  2702 W System.err: val in interceptor: null
+12-26 01:15:43.121  1780  2703 W System.err: Seeding context with ref: 107446962
+12-26 01:15:43.121  1780  2703 W System.err: val in interceptor: null
+12-26 01:15:43.124  1780  2704 W System.err: Seeding context with ref: 194056707
+12-26 01:15:43.125  1780  2704 W System.err: val in interceptor: null
+12-26 01:15:43.128  1780  2706 W System.err: Seeding context with ref: 51922873
+12-26 01:15:43.128  1780  2706 W System.err: val in interceptor: null
+12-26 01:15:43.137  1780  2708 W System.err: Seeding context with ref: 151571295
+12-26 01:15:43.137  1780  2708 W System.err: val in interceptor: null
+12-26 01:15:43.139  1780  2709 W System.err: Seeding context with ref: 19904940
+12-26 01:15:43.139  1780  2709 W System.err: val in interceptor: null
+12-26 01:15:43.149  1780  2707 W System.err: Seeding context with ref: 155654142
+12-26 01:15:43.149  1780  2707 W System.err: val in interceptor: null
+12-26 01:15:43.149  1780  2705 W System.err: Seeding context with ref: 26461568
+12-26 01:15:43.149  1780  2705 W System.err: val in interceptor: null
+12-26 01:15:43.149  1780  2711 W System.err: Seeding context with ref: 217626122
+12-26 01:15:43.149  1780  2711 W System.err: val in interceptor: null
+12-26 01:15:43.149  1780  2710 W System.err: Seeding context with ref: 49063541
+12-26 01:15:43.149  1780  2710 W System.err: val in interceptor: null
+12-26 01:15:43.157  1780  2705 W System.err: Seeding context with ref: 162841752
+12-26 01:15:43.158  1780  2705 W System.err: val in interceptor: null
+12-26 01:15:43.185  1780  2710 W System.err: Seeding context with ref: 191771889
+12-26 01:15:43.185  1780  2710 W System.err: val in interceptor: null
+12-26 01:15:43.219  1780  2705 W System.err: Seeding context with ref: 188206563
+12-26 01:15:43.219  1780  2705 W System.err: val in interceptor: null
+12-26 01:15:43.227  1780  2719 W System.err: Seeding context with ref: 255858329
+12-26 01:15:43.228  1780  2719 W System.err: val in interceptor: null
+12-26 01:15:43.261  1780  2702 W System.err: Seeding context with ref: 207748194
+12-26 01:15:43.261  1780  2702 W System.err: val in interceptor: null
+12-26 01:15:43.261  1780  1972 W System.err: Seeding context with ref: 159224105
+12-26 01:15:43.261  1780  1972 W System.err: val in interceptor: null
+12-26 01:15:43.261  1780  2720 W System.err: Seeding context with ref: 148853698
+12-26 01:15:43.262  1780  2720 W System.err: val in interceptor: null
+12-26 01:15:43.268  1780  2726 W System.err: Seeding context with ref: 212334035
+12-26 01:15:43.269  1780  2726 W System.err: val in interceptor: null
+12-26 01:15:43.269  1780  1973 W System.err: Seeding context with ref: 254981562
+12-26 01:15:43.269  1780  1973 W System.err: val in interceptor: null
+12-26 01:15:43.269  1780  2727 W System.err: Seeding context with ref: 77341968
+12-26 01:15:43.269  1780  2727 W System.err: val in interceptor: null
+12-26 01:15:43.269  1780  1966 W System.err: Seeding context with ref: 256275334
+12-26 01:15:43.270  1780  1966 W System.err: val in interceptor: null
+12-26 01:15:43.271  1780  1969 W System.err: Seeding context with ref: 109462034
+12-26 01:15:43.271  1780  1969 W System.err: val in interceptor: null
+12-26 01:15:43.272  1780  2728 W System.err: Seeding context with ref: 69654537
+12-26 01:15:43.272  1780  2728 W System.err: val in interceptor: null
+12-26 01:15:43.273  1780  2705 W System.err: Seeding context with ref: 173206030
+12-26 01:15:43.273  1780  2721 W System.err: Seeding context with ref: 175276885
+12-26 01:15:43.273  1780  2705 W System.err: val in interceptor: null
+12-26 01:15:43.273  1780  2722 W System.err: Seeding context with ref: 260309354
+12-26 01:15:43.273  1780  2722 W System.err: val in interceptor: null
+12-26 01:15:43.273  1780  2721 W System.err: val in interceptor: null
+12-26 01:15:43.273  1780  2724 W System.err: Seeding context with ref: 27838477
+12-26 01:15:43.273  1780  2724 W System.err: val in interceptor: null
+12-26 01:15:43.274  1780  2723 W System.err: Seeding context with ref: 186090148
+12-26 01:15:43.274  1780  2723 W System.err: val in interceptor: null
+12-26 01:15:43.275  1780  2712 W System.err: Seeding context with ref: 65244848
+12-26 01:15:43.275  1780  2712 W System.err: val in interceptor: null
+12-26 01:15:43.275  1780  1970 W System.err: Seeding context with ref: 40552279
+12-26 01:15:43.275  1780  1970 W System.err: val in interceptor: null
+12-26 01:15:43.276  1780  2706 W System.err: Seeding context with ref: 107643379
+12-26 01:15:43.276  1780  2706 W System.err: val in interceptor: null
+12-26 01:15:43.276  1780  2699 W System.err: Seeding context with ref: 135267296
+12-26 01:15:43.276  1780  2699 W System.err: val in interceptor: null
+12-26 01:15:43.276  1780  2701 W System.err: Seeding context with ref: 75338308
+12-26 01:15:43.276  1780  2701 W System.err: val in interceptor: null
+12-26 01:15:43.280  1780  2707 W System.err: Seeding context with ref: 262228559
+12-26 01:15:43.280  1780  2707 W System.err: val in interceptor: null
+12-26 01:15:43.283  1780  2704 W System.err: Seeding context with ref: 74114524
+12-26 01:15:43.283  1780  2704 W System.err: val in interceptor: null
+12-26 01:15:43.283  1780  2708 W System.err: Seeding context with ref: 191331502
+12-26 01:15:43.283  1780  2708 W System.err: val in interceptor: null
+12-26 01:15:43.284  1780  2709 W System.err: Seeding context with ref: 10497837
+12-26 01:15:43.284  1780  2709 W System.err: val in interceptor: null
+12-26 01:15:43.285  1780  2703 W System.err: Seeding context with ref: 129308389
+12-26 01:15:43.285  1780  2703 W System.err: val in interceptor: null
+12-26 01:15:43.285  1780  2718 W System.err: Seeding context with ref: 142765406
+12-26 01:15:43.285  1780  2718 W System.err: val in interceptor: null
+12-26 01:15:43.293  1780  2711 W System.err: Seeding context with ref: 91498710
+12-26 01:15:43.294  1780  2711 W System.err: val in interceptor: null
+12-26 01:15:43.294  1780  2700 W System.err: Seeding context with ref: 78545864
+12-26 01:15:43.294  1780  2700 W System.err: val in interceptor: null
+12-26 01:15:43.294  1780  1967 W System.err: Seeding context with ref: 64109675
+12-26 01:15:43.294  1780  1967 W System.err: val in interceptor: null
+12-26 01:15:43.294  1780  1971 W System.err: Seeding context with ref: 254098529
+12-26 01:15:43.295  1780  1971 W System.err: val in interceptor: null
+12-26 01:15:43.317  1780  2710 W System.err: Seeding context with ref: 225582127
+12-26 01:15:43.317  1780  2710 W System.err: val in interceptor: null
+12-26 01:15:43.584  1780  2710 W System.err: Seeding context with ref: 139958554
+12-26 01:15:44.666  1780  2802 W System.err: val in interceptor: null
+12-26 01:15:56.897  1780  2710 W System.err: Seeding context with ref: 69120545
+12-26 01:15:59.657  1780  2802 W System.err: val in interceptor: null
+12-26 01:15:59.805  1780  2710 W System.err: Seeding context with ref: 108855303
+12-26 01:16:11.996  1780  2802 W System.err: val in interceptor: null
