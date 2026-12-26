@@ -1,24 +1,17 @@
 #!/bin/bash
-# Phone test on an emulator: open the app, tap Play on Home, tap Play on the start card, take pictures + the log.
+# Phone test on an emulator: a brand-new player (fresh install) opens Profile — the "Who invited you?" box must show.
 set -x
 OUT=/tmp/e2e; mkdir -p $OUT
 PKG=com.alxmobileapps.flowerfever.nativedev
 adb install -r -g /tmp/apk.apk
 adb logcat -c
-if [ "${OFFLINE:-0}" = 1 ]; then adb shell svc wifi disable; adb shell svc data disable; fi   # like a phone where Firebase refuses the app
-adb shell am start -n $PKG/com.alxmobileapps.flowerfever.game.MainActivity
+adb shell am start -n $PKG/com.alxmobileapps.flowerfever.game.MainActivity --es go profile
 shot() { sleep "$2"; adb exec-out screencap -p > $OUT/$1.png; }
-shot 01_start 40
+shot 01_profile 45
 read W H < <(adb shell wm size | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p' | tail -1)
-echo "screen $W x $H"
-adb shell input tap $((W/2)) $((H*575/1000))      # Home: Play Level
-shot 02_after_home_play 5
-adb shell input tap $((W/2)) $((H*642/1000))      # start card: Play
-shot 03_after_card_play 6
-shot 04_later 6
-adb shell pidof com.alxmobileapps.flowerfever.nativedev > $OUT/alive.txt || echo DEAD > $OUT/alive.txt
-adb logcat -d > $OUT/logcat_all.txt
+adb shell input swipe $((W/2)) $((H*75/100)) $((W/2)) $((H*30/100)) 600
+shot 02_profile_scrolled 3
+adb shell input swipe $((W/2)) $((H*75/100)) $((W/2)) $((H*30/100)) 600
+shot 03_profile_scrolled_more 3
 adb logcat -d -s AndroidRuntime:E System.err:W FlowerFever:* > $OUT/logcat_errors.txt
-grep -n "FATAL\|Exception" $OUT/logcat_all.txt | head -60 > $OUT/exceptions.txt
 true
-# 1798157523

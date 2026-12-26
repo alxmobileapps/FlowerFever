@@ -89,7 +89,9 @@ class MainActivity : Activity() {
                 film = NightFilm(this, frame, sound) { film = null; save.s.put("nightSeen", 1); revealNext = true; showHome()
                     view.postDelayed({ if (had) save.s.put("nightSeen", was) else save.s.remove("nightSeen") }, 15000) }.also { it.start() } } }
         val benchLv = if (com.alxmobileapps.flowerfever.BuildConfig.DEBUG) intent.getIntExtra("bench", -1) else -1
-        view.post { save.migrate { startServices(); if (benchLv >= 0) bench(benchLv) else if (intent.getStringExtra("go") == "valentine") { intent.removeExtra("go"); showHome(); openValentine() } else showHome() }; sound?.music(true) }
+        view.post { save.migrate { startServices(); if (benchLv >= 0) bench(benchLv) else if (intent.getStringExtra("go") == "valentine") { intent.removeExtra("go"); showHome(); openValentine() }
+            else if (com.alxmobileapps.flowerfever.BuildConfig.DEBUG && intent.getStringExtra("go") == "profile") { intent.removeExtra("go"); showHome(); view.postDelayed({ socialUi.profile { view.hide(); showHome() } }, 1500) }
+            else showHome() }; sound?.music(true) }
     }
     private lateinit var save: Save
     /** everything that reads or writes the save from outside (purchases, friends, cloud) starts only after the old app's progress has been brought over */
