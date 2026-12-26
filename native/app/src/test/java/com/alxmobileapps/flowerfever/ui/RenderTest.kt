@@ -135,6 +135,11 @@ class HomeRenderTest {
         val bmp = Bitmap.createBitmap(786, 1702, Bitmap.Config.ARGB_8888); val g = Ctx(Canvas(bmp)); g.setTransform(2f, 0f, 0f, 2f, 0f, 0f)
         h.draw(g, 1000L); h.draw(g, 1200L)
         File("build/screens").mkdirs(); File("build/screens/home.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        // long names get smaller letters inside the pill (12 = the new limit; 16 = a name made in the live apps)
+        for ((k, n) in listOf("12" to "HariNgSabaw1", "16" to "WWWWWWWWWWWWWWWW")) {
+            save.s.put("nick", n); h.build(393f, 851f); h.stopIntro(); h.drag(0f); bmp.eraseColor(0); h.draw(g, 1000L); h.draw(g, 1200L)
+            File("build/screens/home_name$k.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
     }
 }
 

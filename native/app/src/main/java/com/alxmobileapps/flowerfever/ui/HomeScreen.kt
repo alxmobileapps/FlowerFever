@@ -62,7 +62,8 @@ class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String)
             // pills
             box { row = true; gap = 25 * U; m(8 * U, 0f, 0f, 0f)
                 add(pill(274 * U, "start") { box { width = 100 * U; height = 100 * U; radius = 50 * U; bg = "rgb(253, 232, 238)"; shadow = "rgb(255, 255, 255) 0px 0px 0px ${5 * U}px"; p(11 * U); img = bmp("art/sprite_src_${save.s.optInt("avatar", 0)}.webp"); imgFit = "contain" }
-                    txt(profName()) { font = Css.Font(Css.BALOO, 36 * U, 800); color = PINK_INK; lineH = 58 * U; maxW = 6.5f * 36 * U } }.also { it.onTap = { actions?.profile() } })
+                    val (nm, fs) = fitName(profName(), 122 * U, 36 * U, 18 * U)
+                    txt(nm) { font = Css.Font(Css.BALOO, fs, 800); color = PINK_INK; lineH = 58 * U; maxW = 122 * U } }.also { it.onTap = { actions?.profile() } })
                 add(pill(235 * U, "center") { id = "hGems"; add(Cards.iconBox(Cards.GEM, 60 * U)); txt(save.gems.toString()) { font = Css.Font(Css.BALOO, 46 * U, 800); color = PINK_INK; lineH = 72 * U }
                     box { width = 56 * U; height = 56 * U; radius = 28 * U; bg = "#e8467e"; paintExtra = { ctx, r, _ -> Css.text(ctx, "+", r.centerX(), r.top, r.height(), Css.Font(Css.NUNITO, 46 * U, 800), "#fff", "center") } } }.also { it.onTap = { actions?.gems() } })
                 add(pill(274 * U, "center") { add(Cards.iconBox(Cards.icon(SETTINGS, PINK_INK), 64 * U)); txt("Settings") { font = Css.Font(Css.BALOO, 36 * U, 800); color = PINK_INK; lineH = 58 * U } }.also { it.onTap = { actions?.settings() } })
@@ -134,6 +135,13 @@ class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String)
         root.place((W - 911 * U) / 2, max(0f, (H - rh) / 2), 911 * U, rh)   // in the middle when the screen is taller than Home
         root.find("map")?.let { map.set(it.frame) }
         layoutMap(gi)
+    }
+    /** a long name gets smaller letters so it stays inside its pill (down to `min`; past that it ends in "…") */
+    private fun fitName(n: String, avail: Float, size: Float, min: Float): Pair<String, Float> {
+        val w = Css.measure(n, Css.Font(Css.BALOO, size, 800)); if (w <= avail) return n to size
+        val fs = max(min, size * avail / w); var t = n
+        while (t.length > 1 && Css.measure(if (t == n) t else "$t…", Css.Font(Css.BALOO, fs, 800)) > avail) t = t.dropLast(1)
+        return (if (t == n) t else t.trimEnd() + "…") to fs
     }
     private fun pill(w: Float, justify: String, init: Box.() -> Unit) = Box { row = true; width = w; height = 104 * u; radius = 52 * u; bg = WHITE_BTN; shadow = btnShadow(); gap = 14 * u; align = "center"; this.justify = justify; p(0f, 20 * u, 0f, if (justify == "start") 18 * u else 20 * u); init() }
     private fun half(gift: Boolean, done: Boolean = false, init: Box.() -> Unit) = Box { grow = 1f; width = null; minH = 242 * u; p(18 * u, 20 * u, 18 * u, 20 * u); gap = 12 * u; justify = "between"

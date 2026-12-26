@@ -26,7 +26,7 @@ class Social(val save: Save, val levelsCount: Int) {
         fun nickProblem(v: String): String {
             val t = v.replace(Regex("\\s+"), " ").trim()
             if (t.length < 2) return "Please use at least 2 letters."
-            if (t.length > 16) return "Please use 16 letters or fewer."
+            if (t.length > com.alxmobileapps.flowerfever.ui.NAME_MAX) return "Please use ${com.alxmobileapps.flowerfever.ui.NAME_MAX} letters or fewer."
             if (Regex("https?:|www\\.|\\.com|@", RegexOption.IGNORE_CASE).containsMatchIn(t)) return "Please don't use links or emails in your name."
             if (looksLikePhone(t)) return "Please don't use your phone number. Type your name 🌷"
             val leet = t.lowercase().replace(Regex("[4@]"), "a").replace("3", "e").replace(Regex("[1!|]"), "i").replace("0", "o").replace(Regex("[5$]"), "s").replace("7", "t")

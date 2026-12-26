@@ -16,6 +16,9 @@ import org.json.JSONObject
  * Friends' gardens, Profile, the name windows, the Google account box and "Gifts from friends" (showFriends,
  * showProfile, nickWindow, nameWindow, acctBox, showWaterNews of the current game), as popup cards.
  */
+/** most letters in a player name (the live apps allow 16; names from there are shown smaller) */
+const val NAME_MAX = 12
+
 class SocialUi(val v: GameView, val save: Save, val so: Social, val host: Host) {
     interface Host {
         /** a real text box over the card at [r]; [style] "code" (Player ID) or "name" */
@@ -146,17 +149,17 @@ class SocialUi(val v: GameView, val save: Save, val so: Social, val host: Host) 
         show(Cards.card { add(Cards.ribbon("Your name")); add(Cards.h2("What should friends call you?")); add(Cards.p("Friends see this name when they visit your garden."))
             input = add(inputBox(50f).also { it.m(8f, 0f, 2f, 0f) }); msg = add(Box { text = ""; font = Css.Font(Css.NUNITO, 13.8f, 700); color = "rgb(138, 94, 110)"; lineH = 20f; textAlign = "center"; opacity = .85f })
             add(Cards.btns { add(Cards.btn("Save") { ok() }); add(Cards.btn("Cancel", "alt") { back() }) }) })
-        v.postDelayed({ if (input.frame.width() > 0) host.field(input.frame, typed, 16, "", "name", { t -> typed = t }) { ok() } }, 420)
+        v.postDelayed({ if (input.frame.width() > 0) host.field(input.frame, typed, NAME_MAX, "", "name", { t -> typed = t }) { ok() } }, 420)
     }
     private val defaultNick = Regex("^Gardener [A-Z0-9]{4}$", RegexOption.IGNORE_CASE)
     /** after Level 10 everyone picks a name once (signed-in players get their Google first name) */
     fun nameDue(): Boolean = s.optInt("unlocked", 1) > 10 && s.optInt("nickOk") == 0 && !autoName()
     private fun autoName(): Boolean { if (s.optInt("nickOk") == 1) return true
-        val fn = firstName(Fb.user?.name ?: "").replace(Regex("[<>&\"]"), "").take(16)
+        val fn = firstName(Fb.user?.name ?: "").replace(Regex("[<>&\"]"), "").take(NAME_MAX)
         if (fn.isEmpty() || Social.nickProblem(fn).isNotEmpty() || defaultNick.matches(fn)) return false
         s.put("nick", fn); s.put("nickOk", 1); save.persist(); so.scope.launch { so.publish(true) }; so.topRename(); return true }
     fun nameWindow(then: () -> Unit) {
-        so.ensure(); val fn = firstName(Fb.user?.name ?: "").replace(Regex("[<>&\"]"), "").take(16); val mine = if (defaultNick.matches(s.optString("nick"))) "" else s.optString("nick")
+        so.ensure(); val fn = firstName(Fb.user?.name ?: "").replace(Regex("[<>&\"]"), "").take(NAME_MAX); val mine = if (defaultNick.matches(s.optString("nick"))) "" else s.optString("nick")
         var typed = fn.ifEmpty { mine }; lateinit var input: Box; lateinit var msg: Box
         fun ok() { val t = typed.replace(Regex("[<>&\"]"), "").replace(Regex("\\s+"), " ").trim(); val bad = Social.nickProblem(t)
             if (bad.isNotEmpty()) { msg.text = bad; v.overlay.place(); return }; if (defaultNick.matches(t)) { msg.text = "Please type your own name 🌷"; v.overlay.place(); return }
@@ -165,7 +168,7 @@ class SocialUi(val v: GameView, val save: Save, val so: Social, val host: Host) 
             input = add(inputBox(50f).also { it.m(8f, 0f, 2f, 0f) }); msg = add(Box { text = ""; font = Css.Font(Css.NUNITO, 13.8f, 700); color = "rgb(138, 94, 110)"; lineH = 20f; textAlign = "center"; opacity = .85f })
             add(Cards.btns { add(Cards.btn("OK") { ok() }) })
             if (Fb.user == null) add(acctBox { if (nameDue()) nameWindow(then) else { v.hide(); then() } }) })
-        v.postDelayed({ if (input.frame.width() > 0) host.field(input.frame, typed, 16, "", "name", { t -> typed = t }) { ok() } }, 420)
+        v.postDelayed({ if (input.frame.width() > 0) host.field(input.frame, typed, NAME_MAX, "", "name", { t -> typed = t }) { ok() } }, 420)
     }
 
     // ---------- Google account ----------
