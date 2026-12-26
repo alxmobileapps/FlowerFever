@@ -159,18 +159,21 @@ class Game(val levels: List<JSONObject>, var fx: Fx = Fx(), val rng: Random = Ra
     // ---------------- goals and score ----------------
     fun goalsDone() = goals.all { if (it.k == "score") score >= it.n else it.left <= 0 }
     fun starsFor(s: Int): Int { val st = L.getJSONArray("stars"); var n = 0; for (k in 0 until st.length()) if (s >= st.getInt(k)) n++; return max(1, n) }
-    /** points for one flower. Native scoring (Dec 26): a cascade that keeps going gets x2 after 1 s, x3 after 2 s, x4 after
-     *  3 s and x5 after 4 s; a combined power-up move gets x2 on top; in the Flower Shower only 20% of the cascade bonus
-     *  counts (and the shower's own x1.2 stays). scoreRule = 1 is the old rule (x the number of cascades), for tests. */
+    /** points for one flower: 20 x the cascade number (x1.2 in the Flower Shower), like the live apps. Native extras (Dec 26):
+     *  a move that combines 2 stripes, 2 bouquets or 2 bees is x2; rainbow + any power-up (Petal Storm = 2 rainbows too) is x3;
+     *  each "Unbelievable!" adds 5,000; the round title multiplies the final score (Amazing x1.1, Magnificent x1.2,
+     *  Phenomenal x1.3). scoreRule = 1 is the live apps' rule without the extras, for tests. */
     var scoreRule = 2
-    private var moveT0 = 0L; private var comboMove = false
-    private fun startMove(combo: Boolean) { moveT0 = fx.gameNow(); comboMove = combo }
-    fun cascadeMult(): Int { val t = fx.gameNow() - moveT0; return when { t >= 4000 -> 5; t >= 3000 -> 4; t >= 2000 -> 3; t >= 1000 -> 2; else -> 1 } }
-    private fun ppp(): Int {
-        val shower = if (inShower) 1.2 else 1.0
-        if (scoreRule == 1) return (20 * max(1, comboLevel) * shower).roundToInt()
-        val m = cascadeMult(); val casc = if (inShower) 1 + (m - 1) * .2 else m.toDouble()
-        return (20 * casc * (if (comboMove) 2 else 1) * shower).roundToInt()
+    private var moveMult = 1
+    private fun startMove(a: String = "normal", b: String = "normal") {
+        moveMult = if ((a == "bomb" && b != "normal") || (b == "bomb" && a != "normal")) 3 else if (a == b && a in setOf("stripe", "wrap", "bee")) 2 else 1
+    }
+    private fun ppp(): Int = (20 * max(1, comboLevel) * (if (scoreRule == 2) moveMult else 1) * (if (inShower) 1.2 else 1.0)).roundToInt()
+    /** after the Flower Shower: the round title multiplies the whole score */
+    private fun titleBonus() {
+        if (scoreRule != 2) return
+        val t = roundTitle()?.first ?: return; val k = 1 + t / 10.0
+        score = (score * k).roundToInt(); fx.popupText(COLS / 2f, ROWS * .42f, "×" + k, "#c48a00"); fx.hud()
     }
     private fun creditGoal(g: Goal, r: Int, c: Int, immediate: Boolean) { if (immediate) { g.shown = g.left; fx.renderGoal(g) } else fx.flyIcon(g, r.toFloat(), c.toFloat()) }
     private fun collectColor(color: Int, r: Int, c: Int, immediate: Boolean = false) { for (g in goals) if (g.k == "color" && g.c == color && g.left > 0) { g.left--; creditGoal(g, r, c, immediate); return } }
@@ -613,7 +616,8 @@ class Game(val levels: List<JSONObject>, var fx: Fx = Fx(), val rng: Random = Ra
             board.eachPiece { p, _, _ -> p.shield = false }
             fx.hud(); swapCells = null
         }
-        if (!inShower && chainCount >= 20 && !unbelievMove) { unbelievMove = true; fx.bigPraise("Unbelievable!") }
+        if (!inShower && chainCount >= 20 && !unbelievMove) { unbelievMove = true; fx.bigPraise("Unbelievable!")
+            if (scoreRule == 2) { score += 5000; fx.popupText(COLS / 2f, ROWS * .6f, "+5,000", "#c48a00"); fx.hud() } }
         else if (cascades >= 2 && !inShower) fx.praise(PRAISE[min(6, cascades)])
         roundMaxCascade = max(roundMaxCascade, chainCount)
         if (!inShower) fx.celebrateEnd()
@@ -629,7 +633,7 @@ class Game(val levels: List<JSONObject>, var fx: Fx = Fx(), val rng: Random = Ra
         grid[r1][c1] = b; grid[r2][c2] = a; a.r = r2; a.c = c2; b.r = r1; b.c = c1
         fx.moveTween(a, r2, c2, 160); fx.moveTween(b, r1, c1, 160); fx.sfx("swap"); fx.settle()
         val ka = a.kind; val kb = b.kind
-        startMove(ka == "bomb" || kb == "bomb" || (ka != "normal" && kb != "normal"))
+        startMove(ka, kb)
         if (ka == "bomb" || kb == "bomb" || (ka != "normal" && kb != "normal")) {
             useMove(forced); if (ka != "normal" && kb != "normal") countGoal("combo", r2, c2); doCombo(a, b, intArrayOf(r2, c2)); resolve(null)
         } else if (board.findGroups().isEmpty() && !forced) {
@@ -654,7 +658,7 @@ class Game(val levels: List<JSONObject>, var fx: Fx = Fx(), val rng: Random = Ra
     suspend fun afterTurn(): TurnEnd {
         if (fans.isNotEmpty() && moves != fanMoves && moves > 0 && !goalsDone()) { fanMoves = moves; fanStep(); resolve(null) }
         syncIceGoal(); fx.hud()
-        if (goalsDone()) { flowerShower(); return TurnEnd.WON }
+        if (goalsDone()) { flowerShower(); titleBonus(); return TurnEnd.WON }
         if (moves <= 0) return TurnEnd.LOST
         if (!hurried && !inShower && moves > 0 && moves <= (if (continued) 4 else 5)) { hurried = true; fx.praise("Hurry!"); fx.sfx("hurry") }
         if (board.findMove() == null) { fx.praise("Shuffle!"); sleep(500); shuffleBoard() }
@@ -668,7 +672,7 @@ class Game(val levels: List<JSONObject>, var fx: Fx = Fx(), val rng: Random = Ra
     suspend fun shovel(r: Int, c: Int): TurnEnd {
         if (grid[r][c] == null) return TurnEnd.NOTHING
         chainCount = 0; comboLevel = 1; fx.ring(r, c, 0, 2); fx.sfx("boom"); fx.shake(5)
-        startMove(false); blast(listOf(intArrayOf(r, c))); resolve(null); return afterTurn()
+        startMove(); blast(listOf(intArrayOf(r, c))); resolve(null); return afterTurn()
     }
     /** Instant power-up: the tapped flower becomes a random power-up, 1 in 5 a Rainbow flower (useMagic) */
     suspend fun magic(r: Int, c: Int): Boolean {
@@ -689,7 +693,7 @@ class Game(val levels: List<JSONObject>, var fx: Fx = Fx(), val rng: Random = Ra
         fx.moveTween(a, r2, c2, 520); fx.moveTween(b, r1, c1, 520); fx.sfx("swap"); fx.haptic("boom")
         fx.sparkle(r1, c1, 10); fx.sparkle(r2, c2, 10); fx.ring(r1, c1, 0, 2); fx.ring(r2, c2, 0, 2)
         sleep(560)
-        if (board.findGroups().isNotEmpty()) { startMove(false); resolve(listOf(intArrayOf(r2, c2), intArrayOf(r1, c1))) }
+        if (board.findGroups().isNotEmpty()) { startMove(); resolve(listOf(intArrayOf(r2, c2), intArrayOf(r1, c1))) }
         return afterTurn()
     }
 
@@ -759,12 +763,12 @@ class Game(val levels: List<JSONObject>, var fx: Fx = Fx(), val rng: Random = Ra
             if (mate != null) {
                 p.marked = 0; mate.marked = 0; sleep(CASCADE_SPECIAL_DELAY_MS)
                 if (inShower) { fx.showerBeat(); if (showerSkip) break; fx.showerEffect() }
-                startMove(true); doCombo(p, mate, intArrayOf(mate.r, mate.c)); resolve(null); continue
+                startMove(p.kind, mate.kind); doCombo(p, mate, intArrayOf(mate.r, mate.c)); resolve(null); continue
             }
             val available = specials.toMutableSet(); available.remove(p); val group = mutableListOf(p); var gi = 0
             while (gi < group.size) { val tile = group[gi++]; for ((dr, dc) in listOf(0 to 1, 0 to -1, 1 to 0, -1 to 0)) { val nb = if (inB(tile.r + dr, tile.c + dc)) grid[tile.r + dr][tile.c + dc] else null; if (nb != null && available.remove(nb)) group.add(nb) } }
             p.marked = 0; sleep(CASCADE_SPECIAL_DELAY_MS)
-            startMove(false); blast(listOf(intArrayOf(p.r, p.c)), false, true, group.drop(1)); resolve(null)
+            startMove(); blast(listOf(intArrayOf(p.r, p.c)), false, true, group.drop(1)); resolve(null)
         }
         board.eachPiece { p, _, _ -> p.marked = 0 }
     }
@@ -779,7 +783,7 @@ class Game(val levels: List<JSONObject>, var fx: Fx = Fx(), val rng: Random = Ra
     /** flowerShower: every move left becomes a line flower and every power-up goes off, for bonus points. */
     suspend fun flowerShower() {
         run { val allowed = movesUsed + moves; val ratio = if (allowed > 0) movesUsed.toDouble() / allowed else 1.0; board.showerGen = if (ratio < 1.0 / 3) 3.0 else 1.0 }
-        inShower = true; showerT0 = fx.gameNow(); startMove(false); board.showerCalm = false; showerSkip = false; chainCount = 0
+        inShower = true; showerT0 = fx.gameNow(); startMove(); board.showerCalm = false; showerSkip = false; chainCount = 0
         board.luckyRefill = if (board.showerGen == 3.0) .45 else if (board.showerGen == 2.0) .22 else 0.0
         fx.showerStart()
         val left = moves
