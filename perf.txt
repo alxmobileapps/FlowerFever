@@ -1,0 +1,8 @@
+idle       avg=17.2ms max=71.3 update=0.1 cover=6.3 rays=0.0 glow=0.0 board=6.2 praise=0.0 hud=4.5 party=0.0 flies=0.0 btns=0.0
+praise     avg=21.2ms max=40.7 update=0.0 cover=6.2 rays=0.0 glow=0.0 board=5.5 praise=6.4 hud=3.0 party=0.0 flies=0.0 btns=0.0
+bigpraise  avg=29.1ms max=62.9 update=0.0 cover=6.2 rays=0.0 glow=0.0 board=5.8 praise=13.9 hud=3.1 party=0.0 flies=0.0 btns=0.0
+tornado    avg=19.7ms max=25.1 update=0.0 cover=6.0 rays=0.0 glow=0.0 board=11.0 praise=0.0 hud=2.7 party=0.0 flies=0.0 btns=0.0
+beams      avg=21.7ms max=36.3 update=0.1 cover=6.2 rays=0.0 glow=0.0 board=12.6 praise=0.0 hud=2.8 party=0.0 flies=0.0 btns=0.0
+bursts     avg=15.7ms max=21.1 update=0.0 cover=6.0 rays=0.0 glow=0.0 board=6.8 praise=0.0 hud=2.7 party=0.0 flies=0.0 btns=0.0
+celebrate  avg=29.9ms max=32.8 update=0.0 cover=6.1 rays=9.9 glow=5.0 board=5.4 praise=0.0 hud=3.0 party=0.6 flies=0.0 btns=0.0
+shower     avg=29.8ms max=34.0 update=0.0 cover=6.1 rays=10.0 glow=4.9 board=5.9 praise=0.0 hud=2.9 party=0.0 flies=0.0 btns=0.0
