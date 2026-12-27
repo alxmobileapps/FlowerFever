@@ -19,6 +19,7 @@ class TrainDesign {
         9
     }
     @Test fun design() {
+        if (System.getenv("TRAIN_DESIGN") == null) return   // run again (TRAIN_DESIGN=1) only if levels.json Level 1 or the rules change
         val seeds = IntArray(9) { 1 }; val log = StringBuilder()
         var s0 = 1; while (s0 < 5000) { seeds[0] = s0; if (reach(seeds) >= 1) break; s0++ }
         log.append("board seed $s0\n")

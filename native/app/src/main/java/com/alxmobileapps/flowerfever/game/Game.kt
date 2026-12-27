@@ -64,7 +64,7 @@ class Game(val levels: List<JSONObject>, var fx: Fx = Fx(), rng: Random = Random
         val PRAISE = listOf("", "", "Lovely!", "Blooming!", "Gorgeous!", "Dazzling!", "Wow!")
         /** biggest chain of the round: 60+ Phenomenal, 21+ Magnificent, 10+ Amazing */
         /** Level 1 training: the board seed, then one seed per shown swap (found by TrainDesign) */
-        val TRAIN_SEEDS = intArrayOf(1, 1, 1, 1, 1, 1, 1, 1, 1)
+        val TRAIN_SEEDS = intArrayOf(1, 39, 1, 1, 1, 2, 1, 4, 1)
         val TITLES = listOf(Triple(60, "Phenomenal!", 3), Triple(21, "Magnificent!", 2), Triple(10, "Amazing!", 1))
         fun fromJson(text: String): List<JSONObject> { val a = JSONArray(text); return (0 until a.length()).map { a.getJSONObject(it) } }
     }
