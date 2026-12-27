@@ -14,7 +14,7 @@ class TrainTest {
         var full = 0
         for (seed in 1..60) runBlocking {
             val taught = mutableListOf<String>(); var done = false
-            val fx = object : Fx() { override suspend fun teach(kind: String) { taught.add(kind) }; override fun trainDone() { done = true } }
+            val fx = object : Fx() { override suspend fun teach(kind: String, r: Int, c: Int) { taught.add(kind) }; override fun trainDone() { done = true } }
             val g = Game(levels, fx, Random(seed)); g.start(0); val m0 = g.moves; g.startTraining()
             assertEquals("8 extra moves", m0 + 8, g.moves)
             var guard = 0; var end = TurnEnd.PLAY_ON

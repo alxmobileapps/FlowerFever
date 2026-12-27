@@ -72,23 +72,17 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
     private fun plural(w: String) = if (w.endsWith("y")) w.dropLast(1) + "ies" else w + "s"
     private val SP_NAME = mapOf("stripe" to "Striped bloom", "wrap" to "Bouquet", "bee" to "Busy bee", "bomb" to "Rainbow flower")
 
-    /** Level 1 training: the note that pauses the game when a power-up is made (OK goes on) */
-    private suspend fun teachCard(kind: String) = kotlinx.coroutines.suspendCancellableCoroutine<Unit> { cont ->
+    /** Level 1 training: the speech bubble that pauses the game when a power-up is made (OK goes on) */
+    private suspend fun teachCard(kind: String, r: Int, c: Int) = kotlinx.coroutines.suspendCancellableCoroutine<Unit> { cont ->
         val (name, how, what) = when (kind) {
             "stripe" -> Triple("Striped bloom", "You matched 4 in a line!", "Match it with 2 more of its colour and it clears a whole row or column.")
             "wrap" -> Triple("Bouquet", "You matched in an L shape!", "Match it and it bursts twice, clearing the flowers all around it.")
             "bee" -> Triple("Busy bee", "You matched a 2×2 square!", "Match it and it flies off to a flower you still need.")
             else -> Triple("Rainbow flower", "You matched 5 in a line!", "Swap it with any flower to clear every flower of that kind.") }
-        v.post { v.show(Cards.card {
-            add(Cards.ribbon("New power-up"))
-            add(Box { width = 72f; height = 72f; img = asset("icons/$kind.png"); self = "center"; m(8f, 0f, 0f, 0f) })
-            add(Cards.h2(name)); add(Cards.p(how)); add(Cards.p(what, "rgb(122, 58, 85)"))
-            add(Cards.p("Now use it: swap the glowing flowers."))
-            add(Cards.btns { add(Cards.btn("OK") { v.hide(); if (cont.isActive) cont.resume(Unit) {} }) })
-        }) }
+        v.post { v.sound?.sfx("create"); v.screen.showTeach(kind, r, c, name, listOf(how, what)) { if (cont.isActive) cont.resume(Unit) {} }; v.invalidate() }
     }
     init {
-        v.scene.onTeach = { kind -> teachCard(kind) }
+        v.scene.onTeach = { kind, r, c -> teachCard(kind, r, c) }
         v.scene.onTrainDone = { save.s.put("trained", true); save.persist() }
         v.onTurnEnd = { end -> when (end) { TurnEnd.WON -> v.scope.launch { roundTitle(); showWin() }; TurnEnd.LOST -> showLose(false); else -> {} } }
         v.onMenu = { if (!v.overlay.open && !v.scene.busy) showPause() }

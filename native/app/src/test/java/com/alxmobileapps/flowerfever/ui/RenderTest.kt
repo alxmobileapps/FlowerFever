@@ -100,6 +100,11 @@ class ScreenRenderTest {
         screen.background(0); screen.layout(386f, 836f); screen.hudChanged(0)
         for ((k, at) in listOf("a" to 400200L, "b" to 400900L)) { val b4 = Bitmap.createBitmap(772, 1672, Bitmap.Config.ARGB_8888); val g4 = Ctx(Canvas(b4)); g4.setTransform(2f, 0f, 0f, 2f, 0f, 0f)
             screen.draw(g4, at); File("build/screens/train_$k.png").outputStream().use { b4.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        // the speech bubble pointing at a new Striped bloom (only it lit)
+        run { val f = game.forcedSwap!!; scene.trainHint(null, null, null)
+            screen.showTeach("stripe", f[1][0], f[1][1], "Striped bloom", listOf("You matched 4 in a line!", "Match it with 2 more of its colour and it clears a whole row or column.")) {}
+            val b5 = Bitmap.createBitmap(772, 1672, Bitmap.Config.ARGB_8888); val g5 = Ctx(Canvas(b5)); g5.setTransform(2f, 0f, 0f, 2f, 0f, 0f)
+            screen.draw(g5, 401000L); File("build/screens/train_teach.png").outputStream().use { b5.compress(Bitmap.CompressFormat.PNG, 100, it) }; screen.teach = null }
     }
 }
 
@@ -141,6 +146,11 @@ class HomeRenderTest {
         val bmp = Bitmap.createBitmap(786, 1702, Bitmap.Config.ARGB_8888); val g = Ctx(Canvas(bmp)); g.setTransform(2f, 0f, 0f, 2f, 0f, 0f)
         h.draw(g, 1000L); h.draw(g, 1200L)
         File("build/screens").mkdirs(); File("build/screens/home.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        // a new install: "Play Level 1 (Training)"
+        run { val s2 = com.alxmobileapps.flowerfever.game.Save(ctx); s2.unlocked = 1; s2.s.put("nick", "Rosa")
+            val h2 = HomeScreen(s2, 2000, { n -> try { ctx.assets.open(n).use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } }, gardens)
+            h2.build(393f, 851f); h2.stopIntro(); h2.drag(0f); bmp.eraseColor(0); h2.draw(g, 1000L); h2.draw(g, 1200L)
+            File("build/screens/home_training.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) } }
         // long names get smaller letters inside the pill (12 = the new limit; 16 = a name made in the live apps)
         for ((k, n) in listOf("12" to "HariNgSabaw1", "16" to "WWWWWWWWWWWWWWWW")) {
             save.s.put("nick", n); h.build(393f, 851f); h.stopIntro(); h.drag(0f); bmp.eraseColor(0); h.draw(g, 1000L); h.draw(g, 1200L)

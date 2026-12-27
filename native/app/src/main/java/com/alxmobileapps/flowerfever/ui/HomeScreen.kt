@@ -97,7 +97,12 @@ class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String)
                 shadow = "inset 0 ${4 * U}px 0 rgba(255,255,255,.45),0 ${10 * U}px 0 #a3134c,0 ${18 * U}px ${30 * U}px rgba(200,40,100,.22)"
                 val lives = save.lives()
                 paintExtra = { ctx, r, _ ->
-                    val f = Css.Font(Css.BALOO, 68 * U, 800); val label = "Play Level ${next + 1}"; val tw = Css.measure(label, f); val total = 62 * U + 46 * U + tw; var x = r.centerX() - total / 2
+                    // a new install plays Level 1 as a training
+                    val train = next == 0 && save.unlocked <= 1 && save.stars(0) <= 0 && !save.s.optBoolean("trained")
+                    val label = if (train) "Play Level 1 (Training)" else "Play Level ${next + 1}"
+                    val room = r.width() - 2 * 30 * U - 108 * U - 200 * U   // the play icon on the left, the lives on the right
+                    var fsz = 68 * U; while (fsz > 36 * U && Css.measure(label, Css.Font(Css.BALOO, fsz, 800)) > room) fsz -= 2 * U
+                    val f = Css.Font(Css.BALOO, fsz, 800); val tw = Css.measure(label, f); val total = 62 * U + 46 * U + tw; var x = min(r.centerX() - total / 2, r.right - 200 * U - total)
                     Css.icon(ctx, listOf(Css.Shape("M6 3.8v16.4a1 1 0 0 0 1.5.86l13.6-8.2a1 1 0 0 0 0-1.72L7.5 2.94A1 1 0 0 0 6 3.8Z", fill = "#fff")), x, r.centerY() - 31 * U, 62 * U, 62 * U, 24f, 24f)
                     Css.text(ctx, label, x + 108 * U, r.top, r.height(), f, "#fff")
                     val lf = Css.Font(Css.BALOO, 34 * U, 800); val lw = Css.measure("❤", lf) + 6 * U + Css.measure(lives.toString(), lf) + 36 * U; val lh = 34 * U + 16 * U

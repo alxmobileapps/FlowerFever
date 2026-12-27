@@ -28,9 +28,9 @@ open class Fx {
     open fun popup(r: Float, c: Float, points: Int, color: Int) {}
     open fun popupText(x: Float, y: Float, text: String, color: String) {}
     /** Level 1 training: the swap to make ([cells], null = none) and what it makes ("stripe", "wrap", "bee", "bomb", "use") */
-    open fun trainHint(cells: List<IntArray>?, what: String?) {}
-    /** Level 1 training: a power-up was made — pause on a note that says what it does, until OK */
-    open suspend fun teach(kind: String) {}
+    open fun trainHint(cells: List<IntArray>?, what: String?, lit: List<IntArray>?) {}
+    /** Level 1 training: a power-up was made at (r, c) — pause on a note that says what it does, until OK */
+    open suspend fun teach(kind: String, r: Int, c: Int) {}
     /** Level 1 training is over */
     open fun trainDone() {}
     open fun beam(dir: Char, index: Int, color: Int, width: Int = 1) {}

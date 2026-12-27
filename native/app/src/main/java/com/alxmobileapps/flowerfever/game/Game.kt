@@ -679,6 +679,9 @@ class Game(val levels: List<JSONObject>, var fx: Fx = Fx(), val rng: Random = Ra
     val training get() = trainStep >= 0
     /** the only swap allowed right now (two cells), or null */
     var forcedSwap: List<IntArray>? = null; private set
+    /** the flowers lit during a training step: the swap and the flowers it matches with */
+    var trainLit: List<IntArray> = emptyList(); private set
+    private var placed: List<IntArray> = emptyList()
     private val made = mutableListOf<Pair<String, IntArray>>()
     fun startTraining() { trainStep = 0; moves += 8; made.clear(); trainSetup(); fx.hud() }
     private fun ok(r: Int, c: Int, special: Boolean = false): Boolean { if (r !in 0 until ROWS || c !in 0 until COLS) return false
@@ -704,6 +707,7 @@ class Game(val levels: List<JSONObject>, var fx: Fx = Fx(), val rng: Random = Ra
         val t = px.color; px.color = ps.color; ps.color = t; val good = check(board.findGroups()); ps.color = px.color; px.color = t
         if (!good) { undo(); return null }
         for (k in before.keys) if (grid[k / COLS][k % COLS]?.color != before[k]) fx.sparkle(k / COLS, k % COLS, 4)
+        placed = at.map { (r, c, _) -> intArrayOf(r, c) } + keep.map { intArrayOf(it / COLS, it % COLS) }
         return listOf(intArrayOf(sw.first, sw.second), intArrayOf(x.first, x.second))
     }
     private fun spots(): List<IntArray> { val mr = ROWS / 2.0; val mc = COLS / 2.0
@@ -738,15 +742,20 @@ class Game(val levels: List<JSONObject>, var fx: Fx = Fx(), val rng: Random = Ra
             if (forcedSwap == null) { trainStep++; if (trainStep < 8) trainSetup() else trainEnd(); return }
         }
         if (forcedSwap == null) { trainStep++; if (trainStep < 8) trainSetup() else trainEnd(); return }
-        fx.trainHint(forcedSwap, if (trainStep % 2 == 0) kind else "use")
+        trainLit = if (trainStep % 2 == 1 && kind == "bomb") forcedSwap!! else placed
+        fx.trainHint(forcedSwap, if (trainStep % 2 == 0) kind else "use", trainLit)
     }
     private suspend fun trainAfter() {
         val kind = TRAIN[trainStep / 2]
-        if (trainStep % 2 == 0) { if (made.any { kindIs(it.first, kind) }) { fx.trainHint(null, null); fx.teach(kind); trainStep++ } }
+        if (trainStep % 2 == 0) { val m = made.lastOrNull { kindIs(it.first, kind) }
+            if (m != null) { fx.trainHint(null, null, null)
+                // it may have moved down since it was made: find it
+                val at = m.second.takeIf { (r, c) -> grid[r][c]?.let { kindIs(it.kind, kind) } == true } ?: spots().firstOrNull { (r, c) -> grid[r][c]?.let { kindIs(it.kind, kind) } == true } ?: m.second
+                fx.teach(kind, at[0], at[1]); trainStep++ } }
         else trainStep++
         if (trainStep >= 8) trainEnd() else trainSetup()
     }
-    private fun trainEnd() { trainStep = -1; forcedSwap = null; made.clear(); fx.trainHint(null, null); fx.trainDone() }
+    private fun trainEnd() { trainStep = -1; forcedSwap = null; trainLit = emptyList(); made.clear(); fx.trainHint(null, null, null); fx.trainDone() }
 
     // ---------------- lifelines (boosters) ----------------
     /** Garden trowel: clears the tapped flower (useShovel) */

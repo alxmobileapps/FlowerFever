@@ -118,10 +118,10 @@ class BoardScene(val art: Art, val game: Game) : Fx() {
     override fun hiveCracked(h: Hive) { val cells = if (h.big) listOf(0 to 0, 0 to 1, 1 to 0, 1 to 1).map { (y, x) -> (h.r + y) * game.board.cols + h.c + x } else listOf(h.r * game.board.cols + h.c); cells.forEach { crackT[it] = now() } }
     override fun popup(r: Float, c: Float, points: Int, color: Int) { popups.add(Popup(c + .5f, r + .5f, points.toString(), if (color >= 0) Art.col(color).dark else "#8a2550", now())) }
     // ---- Level 1 training: the forced swap glows and a hand shows it; the note card comes from the game flow ----
-    var forcedHint: List<IntArray>? = null; var onTeach: (suspend (String) -> Unit)? = null; var onTrainDone: (() -> Unit)? = null
+    var forcedHint: List<IntArray>? = null; var trainLit: List<IntArray> = emptyList(); var onTeach: (suspend (String, Int, Int) -> Unit)? = null; var onTrainDone: (() -> Unit)? = null
     var trainWhat: String? = null
-    override fun trainHint(cells: List<IntArray>?, what: String?) { forcedHint = cells; trainWhat = what; hint = null }
-    override suspend fun teach(kind: String) { onTeach?.invoke(kind) }
+    override fun trainHint(cells: List<IntArray>?, what: String?, lit: List<IntArray>?) { forcedHint = cells; trainWhat = what; trainLit = lit ?: emptyList(); hint = null }
+    override suspend fun teach(kind: String, r: Int, c: Int) { onTeach?.invoke(kind, r, c) }
     override fun trainDone() { onTrainDone?.invoke() }
     override fun popupText(x: Float, y: Float, text: String, color: String) { popups.add(Popup(x, y, text, color, now())) }
     private fun addShock(s: Shock) { shocks.add(s) }

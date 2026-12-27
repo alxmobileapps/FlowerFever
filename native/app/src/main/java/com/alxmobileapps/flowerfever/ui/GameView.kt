@@ -230,6 +230,8 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
         if (!started) return true
         val b = game.board; val d = art.DPR; val px = e.x / d; val py = (e.y - insetTop) / d
         if (overlay.open) { overlayTouch(e, py, px); return true }
+        // Level 1 training: while the power-up bubble is up, only its OK answers
+        if (screen.teach != null) { if (e.actionMasked == MotionEvent.ACTION_UP) { screen.teachTap(px, py); invalidate() }; return true }
         // Level 1 training: only the board answers (the rest is dimmed); the game itself allows only the shown swap
         if (game.training && scene.forcedHint != null) { val (cr, cc) = cellAt(e.x, e.y); if (cr !in 0 until b.rows || cc !in 0 until b.cols) return true }
         when (e.actionMasked) {
