@@ -27,6 +27,12 @@ open class Fx {
     open fun crack(r: Int, c: Int) {}
     open fun popup(r: Float, c: Float, points: Int, color: Int) {}
     open fun popupText(x: Float, y: Float, text: String, color: String) {}
+    /** Level 1 training: the swap to make ([cells], null = none) and what it makes ("stripe", "wrap", "bee", "bomb", "use") */
+    open fun trainHint(cells: List<IntArray>?, what: String?) {}
+    /** Level 1 training: a power-up was made — pause on a note that says what it does, until OK */
+    open suspend fun teach(kind: String) {}
+    /** Level 1 training is over */
+    open fun trainDone() {}
     open fun beam(dir: Char, index: Int, color: Int, width: Int = 1) {}
     open fun ring(r: Int, c: Int, radius: Int, color: Int) {}
     open fun bolt(r: Int, c: Int, tr: Int, tc: Int, delay: Long = 0) {}

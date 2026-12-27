@@ -117,6 +117,11 @@ class BoardScene(val art: Art, val game: Game) : Fx() {
     override fun crack(r: Int, c: Int) { crackT[r * game.board.cols + c] = now() }
     override fun hiveCracked(h: Hive) { val cells = if (h.big) listOf(0 to 0, 0 to 1, 1 to 0, 1 to 1).map { (y, x) -> (h.r + y) * game.board.cols + h.c + x } else listOf(h.r * game.board.cols + h.c); cells.forEach { crackT[it] = now() } }
     override fun popup(r: Float, c: Float, points: Int, color: Int) { popups.add(Popup(c + .5f, r + .5f, points.toString(), if (color >= 0) Art.col(color).dark else "#8a2550", now())) }
+    // ---- Level 1 training: the forced swap glows and a hand shows it; the note card comes from the game flow ----
+    var forcedHint: List<IntArray>? = null; var onTeach: (suspend (String) -> Unit)? = null; var onTrainDone: (() -> Unit)? = null
+    override fun trainHint(cells: List<IntArray>?, what: String?) { forcedHint = cells; hint = null }
+    override suspend fun teach(kind: String) { onTeach?.invoke(kind) }
+    override fun trainDone() { onTrainDone?.invoke() }
     override fun popupText(x: Float, y: Float, text: String, color: String) { popups.add(Popup(x, y, text, color, now())) }
     private fun addShock(s: Shock) { shocks.add(s) }
     override fun beam(dir: Char, index: Int, color: Int, width: Int) {
@@ -205,8 +210,11 @@ class BoardScene(val art: Art, val game: Game) : Fx() {
         sporeFlights.removeAll { (s, end) -> if (t >= end) { spores.remove(s); spores.add(Spore(s.ex, s.ey, t0 = t, dur = 420, frog = s.frog, flash = true, small = true)); spores.add(Spore(s.ex, s.ey, t0 = t, frog = s.frog, lit = true)); true } else false }
         if (pendingSporeEnd > 0 && t >= pendingSporeEnd) { pendingSporeEnd = 0; spores.clear(); sporeShowS = null }
         if (!moving && settleWaiters.isNotEmpty()) { val w = ArrayList(settleWaiters); settleWaiters.clear(); w.forEach { it.complete(Unit) } }
+        val fh = forcedHint
+        if (fh != null) { if (busy) hint = null else if (hint !== fh) { hint = fh; hintT = t } }
+        else {
         if (!busy && !hintOff && hint == null && t - lastInput > 5000) { hint = b.randomMove() ?: emptyList(); hintT = t; if (hint!!.isNotEmpty()) screen.sfx("hint", 1) }
-        if (hint != null && t - hintT > 2000) { hint = null; lastInput = t }
+        if (hint != null && t - hintT > 2000) { hint = null; lastInput = t } }
     }
 
     // ================= draw: one frame of the board =================
@@ -295,6 +303,12 @@ class BoardScene(val art: Art, val game: Game) : Fx() {
                 ctx.strokeStyle = rgba(230, 150, 0, .55f + glow * .45f); ctx.lineWidth = 4f; ctx.stroke()
                 ctx.strokeStyle = "rgba(255,255,255,.95)"; ctx.lineWidth = 1.5f; ctx.stroke()
             }
+        }
+        val fhd = forcedHint
+        if (fhd != null && hint === fhd) {   // training: a hand slides from the flower to move to where it goes
+            val k = (((t - hintT) % 1400) / 1400f).let { if (it < .7f) it / .7f else 1f }; val e = k * k * (3 - 2 * k)
+            val hx = (fhd[0][1] + .5f + (fhd[1][1] - fhd[0][1]) * e) * S + S * .18f; val hy = (fhd[0][0] + .5f + (fhd[1][0] - fhd[0][0]) * e) * S + S * .22f
+            Css.text(ctx, "👆", hx, hy, S * .7f, Css.Font(Css.NUNITO, S * .62f, 800), "#000", "center")
         }
         for (pass in 0 until 2) for (r in 0 until ROWS) for (c in 0 until COLS) {
             val p = grid[r][c] ?: continue
