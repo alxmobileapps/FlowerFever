@@ -225,7 +225,7 @@ class SocialUi(val v: GameView, val save: Save, val so: Social, val host: Host) 
         try {
             val cloud = try { Fb.loadCloud() } catch (e: Exception) { ready = false; so.scope.launch { kotlinx.coroutines.delay(30000); sync() }; return false }
             ready = true
-            if (cloud != null) { save.replaceAll(merge(s, cloud)); save.writeNow(); onRestored?.invoke() }
+            if (cloud != null) { save.replaceAll(merge(s, cloud)); save.writeNow(); onRestored?.invoke(); so.topBackfill(3000) }   // the restored Player ID's best scores go to the Top 3 lists
             saveNow(); return cloud != null
         } finally { busy = false }
     }

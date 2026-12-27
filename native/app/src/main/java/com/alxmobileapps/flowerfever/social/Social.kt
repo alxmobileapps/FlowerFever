@@ -347,19 +347,24 @@ class Social(val save: Save, val levelsCount: Int) {
             if (out == null) { rank(d.opt(k)); return@launch }
             Fb.merge("lvtop/c$ch", JSONObject().put(k, out)); d.put(k, out); topKeep(); rank(out) } catch (_: Exception) {}
     } }
-    /** once: the best scores already on this phone */
-    fun topBackfill() { scope.launch {
-        delay(20000 + (Math.random() * 60000).toLong())
-        if (s.optInt("topUp") == 1 || pid.isEmpty() || s.optBoolean("hideMe")) return@launch
+    /** once per Player ID: the best scores already on this phone. Tied to the Player ID ("topUpP"), because signing in
+     *  brings back another save (another Player ID, hundreds of levels) after a new install already did it for a few. */
+    private var backfilling = false
+    fun topBackfill(wait: Long = 20000 + (Math.random() * 60000).toLong()) { scope.launch {
+        delay(wait)
+        if (backfilling || s.optString("topUpP") == pid || pid.isEmpty() || s.optBoolean("hideMe")) return@launch
+        backfilling = true; try { topBackfillNow() } finally { backfilling = false } } }
+    private suspend fun topBackfillNow() { run {
+        val me = pid
         val best = s.optJSONObject("best") ?: JSONObject(); val byCh = HashMap<Int, MutableList<Int>>()
         for (k in best.keys()) { val i = k.toIntOrNull() ?: continue; if (best.optDouble(k) > 0 && i < levelsCount) byCh.getOrPut(i / 25) { ArrayList() }.add(i) }
         for ((ch, list) in byCh) {
             try { val d = topChapter(ch, true); val upd = JSONObject()
                 for (i in list) { val k = "a${i % 25}"; val out = topMerge(d.opt(k), minOf(TOP_MAX, best.optDouble(i.toString())).let { Math.round(it) }); if (out != null) { upd.put(k, out); d.put(k, out) } }
                 if (upd.length() > 0) Fb.merge("lvtop/c$ch", upd); topKeep()
-            } catch (e: Exception) { return@launch }
-            delay(1500) }
-        s.put("topUp", 1); save.persist()
+            } catch (e: Exception) { return }
+            delay(1500); if (pid != me) return }   // signed in to another save meanwhile: that one gets its own run
+        s.put("topUp", 1); s.put("topUpP", me); save.persist()
     } }
     // ---------- leaderboard: medals from every level's Top 3, ranked like the Olympics ----------
     class BoardRow(val p: String, val n: String, val g: Int, val s: Int, val b: Int, var lv: Int = 0, var rank: Int = 0)
