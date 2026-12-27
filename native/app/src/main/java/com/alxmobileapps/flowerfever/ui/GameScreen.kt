@@ -213,6 +213,7 @@ class GameScreen(val art: Art, val scene: BoardScene, private val bitmaps: (Stri
         val fs = min(74f, max(44f, W * .125f)); val lh = fs * 1.55f; val pad = fs * .45f
         ctx.font(pacifico, fs); val tw = ctx.measureText(text); val boxW = tw + 2 * pad; val boxH = lh
         val ax = frame.centerX(); val ay = frame.top + frame.height() * .06f
+        pacBase = ctx.scaleNow
         ctx.save(); ctx.globalAlpha = v[0]; ctx.translate(ax, ay + boxH * (v[1] + .5f)); ctx.rotate(Math.toRadians(v[3].toDouble()).toFloat()); ctx.scale(v[2], v[2]); ctx.translate(-boxW / 2, -boxH / 2)
         // writing: the word is revealed left to right in .52 s (clip-path inset right 100% -> -30%)
         val wk = cubicBez(.45f, .05f, .55f, 1f, min(1f, e / 520f))
@@ -238,8 +239,24 @@ class GameScreen(val art: Art, val scene: BoardScene, private val bitmaps: (Stri
     private fun neon(k: Float): Float = when { k < .55f -> 1f; k < .58f -> 1 - .18f * (k - .55f) / .03f; k < .61f -> .82f + .18f * (k - .58f) / .03f; k < .66f -> 1 - .12f * (k - .61f) / .05f; k < .69f -> .88f + .12f * (k - .66f) / .03f; else -> 1f }
     private val pacPaint = android.graphics.Paint()
     private fun baselinePac(lh: Float, fs: Float): Float { val p = pacPaint; p.typeface = pacifico; p.textSize = fs; val fm = p.fontMetrics; return (lh - (fm.descent - fm.ascent)) / 2 - fm.ascent }
+    /** the praise word's blurred shadows and pink outline, made once per word (they cost 4-14 ms a frame drawn live) */
+    private var pacBase = 1f; private var pacKey = ""; private var pacBmp: Bitmap? = null
     private fun textPacifico(ctx: Ctx, text: String, x: Float, lh: Float, fs: Float, bright: Float) {
         val y = baselinePac(lh, fs); ctx.font(pacifico, fs); ctx.textAlign = "left"
+        val M = fs * .9f; val bw = ctx.measureText(text) + 2 * x; val S = pacBase * 1.3f
+        val key = "$text|$fs|$S"
+        if (key != pacKey || pacBmp == null) {
+            val wpx = ceil((bw + 2 * M) * S).toInt(); val hpx = ceil((lh + 2 * M) * S).toInt()
+            if (wpx > 0 && hpx > 0 && wpx * hpx < 12_000_000) {
+                val b = Bitmap.createBitmap(wpx, hpx, Bitmap.Config.ARGB_8888); val c = Ctx(android.graphics.Canvas(b)); c.setTransform(S, 0f, 0f, S, M * S, M * S)
+                pacLayers(c, text, x, y, fs); pacBmp = b; pacKey = key } }
+        val pb = pacBmp
+        if (pb != null && pacKey == key) ctx.drawImage(pb, -M, -M, bw + 2 * M, lh + 2 * M) else pacLayers(ctx, text, x, y, fs)
+        ctx.font(pacifico, fs); ctx.textAlign = "left"
+        ctx.fillStyle = if (bright < 1f) mix("#000000", "#fff0fa", bright) else "#fff0fa"; ctx.fillText(text, x, y)
+    }
+    private fun pacLayers(ctx: Ctx, text: String, x: Float, y: Float, fs: Float) {
+        ctx.font(pacifico, fs); ctx.textAlign = "left"
         for (sh in Css.shadows(PRAISE_SHADOW).reversed()) {
             ctx.save()
             if (sh.blur > 0f) { ctx.shadowColor = Css.argb(sh.color); ctx.shadowBlur = sh.blur * ctx.scaleNow; ctx.fillStyle = "#000"; ctx.translate(-20000f, 0f); ctx.shadowOffsetX = (20000f + sh.dx) * ctx.scaleNow; ctx.shadowOffsetY = sh.dy * ctx.scaleNow; ctx.fillText(text, x, y) }
@@ -247,7 +264,6 @@ class GameScreen(val art: Art, val scene: BoardScene, private val bitmaps: (Stri
             ctx.restore()
         }
         ctx.strokeStyle = "#ff3fae"; ctx.lineWidth = 2.5f; ctx.lineJoin = "round"; ctx.strokeText(text, x, y)   // paint-order: stroke fill
-        ctx.fillStyle = if (bright < 1f) mix("#000000", "#fff0fa", bright) else "#fff0fa"; ctx.fillText(text, x, y)
     }
 
     // ---- party layer (full screen): petals from the board, flower pops, blooms ----
