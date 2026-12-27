@@ -10,6 +10,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import kotlin.math.abs
+import org.json.JSONObject
 import kotlin.random.Random
 
 /** Speed check: how long one frame takes to draw with each big effect (software drawing, so only the relative numbers matter). */
@@ -49,6 +51,29 @@ class PerfTest {
         run("bursts") { for (i in 0 until 30) scene.burst(i % 9f, i % 7f, i % 4, 7, 1f); scene.boardPetals(4f, 4f, 40) }
         run("celebrate") { screen.celebrate(6, scene.now()); screen.popBurst(190f, 300f, 12, .25f, .2f, .12f, 16f, 12f, 1300f) }
         run("shower") { scene.showerStart(); scene.showerEffect() }
+        // Striped bloom + Bouquet: 6 beams (3 rows + 3 columns), ~45 flowers popping at once, shake, praise
+        run("stripewrap") { val c = 4; val r = 4
+            for (d in -1..1) { scene.beam('h', r + d, 1, 1); scene.beam('v', c + d, 2, 1) }
+            game.board.eachPiece { p, pr, pc -> if (abs(pr - r) <= 1 || abs(pc - c) <= 1) { scene.dying(p); scene.burst(pr.toFloat(), pc.toFloat(), p.color, 7, 1f) } }
+            scene.shake(10); screen.showPraise("Gorgeous!", false, scene.now()) }
+        // a rich friend's garden (top house, every visitor), with and without the image-shadow cache
+        com.alxmobileapps.flowerfever.garden.Farm.load(ctx.assets); com.alxmobileapps.flowerfever.garden.Bouquets.load(ctx.assets)
+        val save = com.alxmobileapps.flowerfever.game.Save(ctx); val F = com.alxmobileapps.flowerfever.garden.Farm
+        val farm = JSONObject(F.farm(save).toString()); farm.put("house", F.HOUSES.last().k); farm.put("xp", 999999)
+        val pets = JSONObject(); for (p in F.PETS) pets.put(p.k, p.max); farm.put("pets", pets)
+        val host = object : com.alxmobileapps.flowerfever.garden.GardenScreen.Host { override fun play() {}; override fun home() {}; override fun gems(need: Int, done: (Boolean) -> Unit) {} }
+        val bm = HashMap<String, Bitmap?>()
+        for (cache in listOf(false, true)) {
+            Ctx.shadowCacheOn = cache
+            val gs = com.alxmobileapps.flowerfever.garden.GardenScreen(save, null, { n -> bm.getOrPut(n) { try { ctx.assets.open(n).use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } } }, 80, host,
+                com.alxmobileapps.flowerfever.garden.GardenScreen.Visit("FFAA0001", "Gg", 472, farm, true))
+            gs.now = 4000L; gs.open(386f, 836f)
+            var tot = 0L; var mx = 0L; val frames = 40
+            repeat(frames) { i -> val t = 5000L + i * 16L; gs.now = t; val a0 = System.nanoTime(); g.setTransform(2.8f, 0f, 0f, 2.8f, 0f, 0f); gs.draw(g, t); val d = System.nanoTime() - a0; tot += d; mx = maxOf(mx, d)
+                if (i == frames / 2) File("build/screens/perf_garden_$cache.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+            out.append("garden cache=$cache avg=%.1fms max=%.1f\n".format(tot / 1e6 / frames, mx / 1e6))
+        }
+        Ctx.shadowCacheOn = true
         File("build/screens/perf.txt").writeText(out.toString())
         println(out)
     }

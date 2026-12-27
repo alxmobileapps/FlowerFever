@@ -179,6 +179,9 @@ class Ctx(var canvas: Canvas) {
 
     private fun imgPaint() { paint.reset(); paint.isAntiAlias = true; paint.isFilterBitmap = true; paint.alpha = (st.alpha * 255).roundToInt(); st.comp?.let { paint.xfermode = PorterDuffXfermode(it) } ; filter?.let { paint.colorFilter = it } }
     private val shPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    /** blurred image shadows already made, by picture + size + blur + colour + mirror. Making one costs a new bitmap and a
+     *  software blur, and the garden draws the house and every visitor with a shadow each frame (Dec 27: laggy gardens). */
+    private val shCache = object : LinkedHashMap<String, Bitmap>(96, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Bitmap>?) = size > 96 }
     /**
      * HTML image shadows: the picture's own outline in the shadow colour, blurred like Chrome (sigma = 0.577 * b/2 + 0.5,
      * in screen pixels) and offset in screen pixels. Done in software so it looks the same on every phone.
@@ -190,19 +193,24 @@ class Ctx(var canvas: Canvas) {
         val m = ceil(sigma * 3).toInt() + 2
         val w = ceil(dev.width()).toInt() + 2 * m; val h = ceil(dev.height()).toInt() + 2 * m
         if (w <= 0 || h <= 0 || w * h > 16_000_000) return
-        val off = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val oc = Canvas(off)
-        val fx = dev.left - floor(dev.left); val fy = dev.top - floor(dev.top)
-        shPaint.reset(); shPaint.isAntiAlias = true; shPaint.isFilterBitmap = true
-        shPaint.colorFilter = PorterDuffColorFilter(st.shadowColor or (0xFF shl 24), PorterDuff.Mode.SRC_IN)
-        oc.drawBitmap(b, src, RectF(m + fx, m + fy, m + fx + dev.width(), m + fy + dev.height()), shPaint)
-        if (sigma > .6f) blurAlpha(off, sigma)
+        // mirrored pictures (a visitor walking the other way) get a mirrored shadow
+        val v = floatArrayOf(1f, 0f, 0f, 0f); st.m.mapVectors(v); val flip = v[0] < 0f
+        val key = "${System.identityHashCode(b)}:${src?.flattenToString()}:$w:$h:$flip:${(sigma * 10).roundToInt()}:${st.shadowColor or (0xFF shl 24)}"
+        val off = (if (shadowCacheOn) shCache[key] else null) ?: run {
+            val o = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val oc = Canvas(o)
+            shPaint.reset(); shPaint.isAntiAlias = true; shPaint.isFilterBitmap = true
+            shPaint.colorFilter = PorterDuffColorFilter(st.shadowColor or (0xFF shl 24), PorterDuff.Mode.SRC_IN)
+            val r = RectF(m.toFloat(), m.toFloat(), m + dev.width(), m + dev.height())
+            if (flip) { oc.save(); oc.scale(-1f, 1f, w / 2f, h / 2f) }
+            oc.drawBitmap(b, src, r, shPaint); if (flip) oc.restore()
+            if (sigma > .6f) blurAlpha(o, sigma)
+            shCache[key] = o; o }
         shPaint.reset(); shPaint.isFilterBitmap = true
         shPaint.alpha = (Color.alpha(st.shadowColor) * st.alpha).roundToInt().coerceIn(0, 255)
         st.comp?.let { shPaint.xfermode = PorterDuffXfermode(it) }
         canvas.save(); canvas.setMatrix(Matrix())
         canvas.drawBitmap(off, floor(dev.left) - m + st.sx, floor(dev.top) - m + st.sy, shPaint)
         canvas.restore(); canvas.setMatrix(st.m)
-        off.recycle()
     }
     /** a Gaussian blur of the picture (three box blurs, each pass horizontal then vertical) */
     private fun blurAlpha(bm: Bitmap, sigma: Float) {
@@ -247,6 +255,8 @@ class Ctx(var canvas: Canvas) {
     fun measureText(s: String): Float { paint.reset(); paint.typeface = st.font; paint.textSize = st.fontSize; paint.letterSpacing = letterSpacing / st.fontSize; paint.textSkewX = textSkew; return paint.measureText(s) }
 
     companion object {
+        /** tests switch the image-shadow cache off to measure the old way */
+        var shadowCacheOn = true
         private val cache = HashMap<String, Int>()
         fun toStyle(v: Any): Style = when (v) { is Style -> v; is String -> Solid(parseColor(v)); is Int -> Solid(v); else -> Solid(Color.BLACK) }
         /** CSS colours: #rgb #rgba #rrggbb #rrggbbaa rgb() rgba() hsl() hsla() and names used by the game */
