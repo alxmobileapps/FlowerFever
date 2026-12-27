@@ -183,10 +183,10 @@ class MapScreen(val save: Save, val levelsCount: Int, val sprites: Map<String, B
     private fun drawHeader(ctx: Ctx) {
         val mid = scroll + scene.height() / 2; val k = (top - floor(mid / pageH).toInt()).coerceIn(0, top); val g = k / 2; val from = k * 25
         val x0 = 12f
-        val chip = "${from + 1}–${min(levelsCount, from + 25)}"; val cf = Css.Font(Css.BALOO, 14f, 800); val cw = Css.measure(chip, cf) + 24f
+        val chip = "Levels ${from + 1}–${min(levelsCount, from + 25)}"; val cf = Css.Font(Css.BALOO, 17f, 800); val cw = Css.measure(chip, cf) + 28f
         closeR.set(W - 12f - 40f, 14.3f, W - 12f, 54.3f)
         val chipX = closeR.left - 10f - cw
-        Css.box(ctx, chipX, 19.3f, cw, 30f, 14f, "#fff", "0 3px 0 #e8d8bf"); Css.text(ctx, chip, chipX + cw / 2, 19.3f + 9f, 14f, cf, "#6b5240", "center")
+        Css.box(ctx, chipX, 16.3f, cw, 36f, 18f, "#fff", "0 3px 0 #e8d8bf"); Css.text(ctx, chip, chipX + cw / 2, 16.3f + 9f, 17f, cf, "#6b5240", "center")
         Css.box(ctx, closeR.left, closeR.top, 40f, 40f, 20f, "#fff", "0 3px 0 #e8d8bf,0 6px 12px rgba(0,0,0,.12)"); Css.text(ctx, "✕", closeR.centerX(), closeR.top + 11f, 18f, Css.Font(Css.NUNITO, 18f, 800), "#6b5240", "center")
         // the garden name, smaller (serif), made smaller still if it would not fit
         val name = gardens.getJSONArray(g).getString(0); val maxW = chipX - 10f - x0
