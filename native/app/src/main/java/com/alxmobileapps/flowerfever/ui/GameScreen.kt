@@ -393,5 +393,30 @@ class GameScreen(val art: Art, val scene: BoardScene, private val bitmaps: (Stri
         drawParty(ctx, t, dt); mark(6)
         drawFlies(ctx, t); mark(7)
         drawShowerBtns(ctx, t); mark(8)
+        drawTraining(ctx, t)
+    }
+    /** Level 1 training: everything but the two flowers to swap is dimmed (like the garden tutorial), a gold ring, the
+     *  hand sliding from one to the other, and what to do */
+    private fun drawTraining(ctx: Ctx, t: Long) {
+        val f = scene.forcedHint ?: return; if (scene.hint !== f) return
+        val C = art.CELL; val r0 = min(f[0][0], f[1][0]); val r1 = max(f[0][0], f[1][0]); val c0 = min(f[0][1], f[1][1]); val c1 = max(f[0][1], f[1][1])
+        val ring = android.graphics.RectF(boardX + c0 * C - 4f, boardY + r0 * C - 4f, boardX + (c1 + 1) * C + 4f, boardY + (r1 + 1) * C + 4f)
+        val big = 4000f
+        ctx.save(); ctx.fillStyle = "rgba(40,15,30,.6)"
+        ctx.fillRect(-big, -big, W + 2 * big, ring.top + big); ctx.fillRect(-big, ring.bottom, W + 2 * big, big)
+        ctx.fillRect(-big, ring.top, ring.left + big, ring.height()); ctx.fillRect(ring.right, ring.top, big, ring.height())
+        ctx.strokeStyle = "#ffd23a"; ctx.lineWidth = 4f; Css.roundRect(ctx, ring.left - 2f, ring.top - 2f, ring.width() + 4f, ring.height() + 4f, 14f); ctx.stroke(); ctx.restore()
+        // the hand slides from the flower to move to its new place
+        val k = (((t - scene.hintT) % 1400) / 1400f).let { if (it < .7f) it / .7f else 1f }; val e = k * k * (3 - 2 * k)
+        val hx = boardX + (f[0][1] + .5f + (f[1][1] - f[0][1]) * e) * C - 6f; val hy = boardY + (f[0][0] + .5f + (f[1][0] - f[0][0]) * e) * C + C * .15f
+        Css.text(ctx, "👆", hx, hy, 52f, Css.Font("system", 44f, 400), "#000", "left", "0 3px 4px rgba(0,0,0,.35)")
+        // what to do, in a white box above (or below) the flowers
+        val msg = when (scene.trainWhat) { "stripe" -> "Swap to line up 4 flowers: you make a Striped bloom!"; "wrap" -> "Swap to make an L shape: you make a Bouquet!"
+            "bee" -> "Swap to make a 2×2 square: you make a Busy bee!"; "bomb" -> "Swap to line up 5 flowers: you make a Rainbow flower!"
+            else -> if (scene.trainWhat == "use" && scene.game.forcedSwap?.let { s -> s.any { (r, c) -> scene.game.board.grid[r][c]?.type == "bomb" } } == true) "Swap the Rainbow flower with the flower next to it!" else "Now use it: swap to match it!" }
+        val tf = Css.Font(Css.BALOO, 19f, 800); val bw = min(W - 32f, Css.measure(msg, tf) + 36f)
+        val tb = Box { text = msg; font = tf; color = "#5a2e44"; lineH = 24f; textAlign = "center"; p(12f, 18f, 12f, 18f); bg = "#fff"; radius = 18f; shadow = "0 8px 22px rgba(0,0,0,.3)" }
+        val (_, th) = tb.measure(bw); val above = ring.top - 16f - th > 8f
+        tb.place((W - bw) / 2, if (above) ring.top - 16f - th else ring.bottom + 64f, bw, th); tb.draw(ctx, t)
     }
 }
