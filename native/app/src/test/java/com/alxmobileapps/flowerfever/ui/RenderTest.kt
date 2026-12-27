@@ -157,7 +157,7 @@ class MapRenderTest {
         m.draw(g, 1000L)
         File("build/screens").mkdirs(); File("build/screens/map.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         // leaderboard: the 🏆 button in the header and its card
-        run { val B = com.alxmobileapps.flowerfever.social.Social.BoardRow; save.s.put("pid", "FFME0001")
+        run { fun B(p: String, n: String, g: Int, sv: Int, b: Int, lv: Int, r: Int) = com.alxmobileapps.flowerfever.social.Social.BoardRow(p, n, g, sv, b, lv, r); save.s.put("pid", "FFME0001")
             val rows = listOf(B("FFAA0001", "Lola Rosa", 12, 4, 2, 310, 1), B("FFAA0002", "HariNgSabaw1", 9, 7, 1, 254, 2), B("FFAA0003", "Ben", 9, 7, 1, 198, 2),
                 B("FFAA0004", "WWWWWWWWWWWWWWWW", 5, 2, 8, 120, 4), B("FFAA0005", "Mila", 2, 0, 0, 77, 5))
             val mb = MapScreen(save, 2000, Art(ctx).sprites, gardens, 2f); mb.loadBoard = { cb -> cb(rows to B("FFME0001", "Rosa", 0, 1, 3, 41, 17)) }
