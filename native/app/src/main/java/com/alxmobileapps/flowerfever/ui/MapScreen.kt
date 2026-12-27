@@ -15,6 +15,8 @@ import kotlin.math.*
  */
 class MapScreen(val save: Save, val levelsCount: Int, val sprites: Map<String, Bitmap>, private val gardens: JSONArray, private val density: Float) {
     var onPick: ((Int) -> Unit)? = null; var onClose: (() -> Unit)? = null
+    /** loads the leaderboard (top players + this player if lower), calls back on the main thread; null = no connection */
+    var loadBoard: ((((Pair<List<com.alxmobileapps.flowerfever.social.Social.BoardRow>, com.alxmobileapps.flowerfever.social.Social.BoardRow?>)?) -> Unit) -> Unit)? = null
     var sound: Sound? = null
     /** friends and players near your level, with a badge at their level (mapPlayers) */
     class Player(val p: String, val name: String, val lv: Int, val glv: Int, val at: Long, val friend: Boolean)
@@ -122,6 +124,41 @@ class MapScreen(val save: Save, val levelsCount: Int, val sprites: Map<String, B
     }
     private fun seenTxt(at: Long): String { if (at <= 0) return ""; val m = (System.currentTimeMillis() - at) / 60000.0
         return if (m < 10) " · 🟢 Playing now" else if (m < 60) " · played ${max(1, Math.round(m).toInt())} min ago" else if (m < 1440) " · played ${Math.round(m / 60)} h ago" else if (m < 2880) " · played yesterday" else "" }
+    /** Leaderboard: gold, silver and bronze levels (1st, 2nd, 3rd in a level's Top 3), ranked like the Olympics, and max level */
+    private fun boardCard(d: Pair<List<com.alxmobileapps.flowerfever.social.Social.BoardRow>, com.alxmobileapps.flowerfever.social.Social.BoardRow?>?, offline: Boolean = false) {
+        val ink = "#5a2e44"; val soft = "#8a5e6e"; val cw = min(360f, scene.width() - 24f)
+        val nameW = cw - 28f - 16f - 26f - 3 * 38f - 50f - 5 * 4f
+        /** a long name gets smaller letters (down to 12), past that it ends in "…" — names never wrap */
+        fun fit(n: String): Pair<String, Float> { val w = Css.measure(n, Css.Font(Css.BALOO, 16f, 800)); if (w <= nameW) return n to 16f
+            val fs = max(12f, 16f * nameW / w); var t = n
+            while (t.length > 1 && Css.measure(if (t == n) t else "$t…", Css.Font(Css.BALOO, fs, 800)) > nameW) t = t.dropLast(1)
+            return (if (t == n) t else t.trimEnd() + "…") to fs }
+        val c = Box { maxW = 360f; bg = "#fff8f1"; radius = 24f; p(18f, 14f, 12f, 14f); shadow = "0 10px 30px rgba(0,0,0,.3)"; align = "center"
+            txt("🏆 Leaderboard") { font = Css.Font(Css.BALOO, 24f, 800); color = "#6b2147"; lineH = 28f; textAlign = "center" }
+            txt("Medals = 1st, 2nd and 3rd places in the levels' Top 3") { font = Css.Font(Css.NUNITO, 13f, 700); color = soft; lineH = 17f; textAlign = "center"; m(2f, 0f, 10f, 0f) }
+            fun row(rank: String, name: String, g: String, sv: String, b: String, lv: String, head: Boolean = false, me: Boolean = false) = box { row = true; align = "center"; self = "stretch"; gap = 4f
+                p(7f, 8f, 7f, 8f); radius = 12f; if (me) bg = "#fde3ee" else if (!head) bg = "#fff"
+                val f = Css.Font(if (head) Css.NUNITO else Css.BALOO, if (head) 13f else 17f, 800); val col = if (head) soft else ink
+                txt(rank) { font = f; color = col; lineH = 20f; width = 26f; textAlign = "center" }
+                val (nm, fs) = if (head) name to 13f else fit(name)
+                txt(nm) { font = Css.Font(if (head) Css.NUNITO else Css.BALOO, fs, 800); color = col; lineH = 20f; grow = 1f; minW = 0f }
+                for (v in listOf(g, sv, b)) txt(v) { font = if (head) Css.Font(Css.NUNITO, 18f, 800) else f; color = col; lineH = 20f; width = 38f; textAlign = "center" }
+                txt(lv) { font = f; color = col; lineH = 20f; width = 50f; textAlign = "center" } }
+            when {
+                d == null -> txt("Loading…") { font = Css.Font(Css.NUNITO, 16f, 800); color = soft; lineH = 22f; m(16f, 0f, 16f, 0f) }
+                offline -> txt("No connection. Try again later.") { font = Css.Font(Css.NUNITO, 16f, 800); color = soft; lineH = 22f; textAlign = "center"; m(16f, 0f, 16f, 0f) }
+                d.first.isEmpty() -> txt("No medals yet. Get into a level's Top 3 to be the first!") { font = Css.Font(Css.NUNITO, 16f, 800); color = soft; lineH = 22f; textAlign = "center"; m(16f, 0f, 16f, 0f) }
+                else -> { val mine = save.s.optString("pid")
+                    row("#", "Player", "🥇", "🥈", "🥉", "Max Lv", head = true)
+                    box { gap = 5f; self = "stretch"
+                        for (r in d.first) row("${r.rank}", r.n, "${r.g}", "${r.s}", "${r.b}", if (r.lv > 0) "${r.lv}" else "–", me = r.p == mine)
+                        d.second?.let { r -> txt("⋯") { font = Css.Font(Css.NUNITO, 16f, 800); color = soft; lineH = 14f; textAlign = "center" }
+                            row("${r.rank}", r.n, "${r.g}", "${r.s}", "${r.b}", if (r.lv > 0) "${r.lv}" else "–", me = true) } } }
+            }
+            add(Cards.btn("Close", "alt") { card = null }.also { it.self = "stretch"; it.m(12f, 0f, 0f, 0f) })
+        }
+        c.width = cw; val (_, h) = c.measure(cw); c.place(scene.centerX() - cw / 2, scene.centerY() - h / 2, cw, h); card = c
+    }
     private fun playerCard(pl: Player, reported: Boolean = false) {
         val fr = isFriend(pl.p); val name = if (fr) pl.name else pl.name.trim().split(Regex("\\s+")).firstOrNull() ?: ""
         val c = Box { maxW = 340f; bg = "#fff8f1"; radius = 24f; p(18f, 18f, 12f, 18f); shadow = "0 10px 30px rgba(0,0,0,.3)"; align = "center"
@@ -141,14 +178,18 @@ class MapScreen(val save: Save, val levelsCount: Int, val sprites: Map<String, B
         }
         val cw = min(340f, scene.width() - 32f); c.width = cw; val (_, h) = c.measure(cw); c.place(scene.centerX() - cw / 2, scene.centerY() - h / 2, cw, h); card = c
     }
-    private val jump = RectF(); private val closeR = RectF()
+    private val jump = RectF(); private val closeR = RectF(); private val boardR = RectF()
     private fun drawHeader(ctx: Ctx) {
         val mid = scroll + scene.height() / 2; val k = (top - floor(mid / pageH).toInt()).coerceIn(0, top); val g = k / 2; val from = k * 25
         val x0 = 12f; val y0 = 10f
         Css.text(ctx, "GARDEN ${g + 1}", x0, y0, 11f, Css.Font(Css.NUNITO, 11f, 800, 1.54f), "#d77a96")
         val chip = "${from + 1}–${min(levelsCount, from + 25)}"; val cf = Css.Font(Css.BALOO, 14f, 800); val cw = Css.measure(chip, cf) + 24f
         closeR.set(W - 12f - 40f, 14.3f, W - 12f, 54.3f)
-        val chipX = closeR.left - 10f - cw
+        // the leaderboard button, left of the level range
+        if (loadBoard != null) { boardR.set(closeR.left - 10f - 40f, 14.3f, closeR.left - 10f, 54.3f)
+            Css.box(ctx, boardR.left, boardR.top, 40f, 40f, 20f, "linear-gradient(180deg,#ffe891,#e3b22b)", "0 3px 0 #c9971c,0 6px 12px rgba(0,0,0,.12)")
+            Css.text(ctx, "🏆", boardR.centerX(), boardR.top + 9f, 20f, Css.Font(Css.NUNITO, 20f, 800), "#6b5240", "center") } else boardR.setEmpty()
+        val chipX = (if (boardR.isEmpty) closeR.left else boardR.left) - 10f - cw
         Css.box(ctx, chipX, 19.3f, cw, 30f, 14f, "#fff", "0 3px 0 #e8d8bf"); Css.text(ctx, chip, chipX + cw / 2, 19.3f + 9f, 14f, cf, "#6b5240", "center")
         Css.box(ctx, closeR.left, closeR.top, 40f, 40f, 20f, "#fff", "0 3px 0 #e8d8bf,0 6px 12px rgba(0,0,0,.12)"); Css.text(ctx, "✕", closeR.centerX(), closeR.top + 11f, 18f, Css.Font(Css.NUNITO, 18f, 800), "#6b5240", "center")
         // the garden name, serif, made smaller if it would not fit
@@ -212,6 +253,7 @@ class MapScreen(val save: Save, val levelsCount: Int, val sprites: Map<String, B
         win?.let { wa -> if (!wa.ready) { if (skipR.contains(px, py)) wa.finish(); return }
             if (!playR.isEmpty && playR.contains(px, py)) { val nx = wa.won + 1; win = null; onPick?.invoke(nx); return } }
         if (closeR.contains(px, py)) { onClose?.invoke(); return }
+        if (!boardR.isEmpty && boardR.contains(px, py)) { boardCard(null); loadBoard?.invoke { r -> boardCard(r ?: (emptyList<com.alxmobileapps.flowerfever.social.Social.BoardRow>() to null), r == null) }; return }
         if (!jump.isEmpty && jump.contains(px, py)) { scrollTo(cur); return }
         if (win == null || win?.ready == true) for ((r, pl) in badgeR.reversed()) if (r.contains(px, py)) { playerCard(pl); return }
         if (!scene.contains(px, py)) return

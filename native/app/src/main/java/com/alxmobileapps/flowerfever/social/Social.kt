@@ -361,6 +361,24 @@ class Social(val save: Save, val levelsCount: Int) {
             delay(1500) }
         s.put("topUp", 1); save.persist()
     } }
+    // ---------- leaderboard: medals from every level's Top 3, ranked like the Olympics ----------
+    class BoardRow(val p: String, val n: String, val g: Int, val s: Int, val b: Int, var lv: Int = 0, var rank: Int = 0)
+    /** every player's gold/silver/bronze levels (1st/2nd/3rd in a level's Top 3), sorted gold, then silver, then bronze;
+     *  ties share a rank. Max level from the public profiles of the first [n] and this player. Chapters are cached 10 min. */
+    suspend fun board(n: Int = 10): Pair<List<BoardRow>, BoardRow?> = coroutineScope {
+        val chs = (0 until (levelsCount + 24) / 25).map { ch -> async { try { topChapter(ch) } catch (_: Exception) { null } } }.awaitAll()
+        val med = HashMap<String, IntArray>(); val names = HashMap<String, String>()
+        for (d in chs) { d ?: continue
+            for (k in d.keys()) { topClean(d.opt(k)).forEachIndexed { i, t -> med.getOrPut(t.p) { IntArray(3) }[i]++; names[t.p] = t.n } } }
+        val rows = med.map { (p, m) -> BoardRow(p, if (p == pid) s.optString("nick", names[p] ?: "Player").take(16) else names[p] ?: "Player", m[0], m[1], m[2]) }
+            .sortedWith(compareByDescending<BoardRow> { it.g }.thenByDescending { it.s }.thenByDescending { it.b })
+        rows.forEachIndexed { i, r -> val prev = rows.getOrNull(i - 1); r.rank = if (prev != null && prev.g == r.g && prev.s == r.s && prev.b == r.b) prev.rank else i + 1 }
+        val top = rows.take(n); val me = rows.find { it.p == pid }?.takeIf { m -> top.none { it.p == m.p } }
+        (top + listOfNotNull(me)).map { r -> async {
+            if (r.p == pid) r.lv = s.optInt("unlocked", 1)
+            else r.lv = try { (Fb.get("profiles/" + r.p)?.optDouble("lv", 0.0) ?: 0.0).toInt() } catch (_: Exception) { 0 } } }.awaitAll()
+        top to me
+    }
     /** a friend's public garden, as a farm the garden screen can draw (farmFromPublic) */
     fun farmFromPublic(o: JSONObject): JSONObject {
         fun pl(a: Any?): Any = (a as? JSONArray)?.takeIf { Farm.SEEDS.containsKey(it.optString(0)) }?.let { JSONObject().put("b", it.optString(0)).put("at", it.optDouble(1, 0.0).toLong()).put("ms", it.optDouble(2, 1.0).takeIf { v -> v != 0.0 } ?: 1.0) } ?: JSONObject.NULL

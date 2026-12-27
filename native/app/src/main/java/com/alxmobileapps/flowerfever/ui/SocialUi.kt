@@ -274,7 +274,7 @@ class SocialUi(val v: GameView, val save: Save, val so: Social, val host: Host) 
                     var typed = ""; lateinit var inp: Box; lateinit var msg: Box
                     fun ok() { so.scope.launch { val m = so.setInviter(typed); if (m.isEmpty()) { host.hideField(); again() } else { msg.text = m; v.overlay.place() } } }
                     box { row = true; gap = 8f; align = "center"
-                        inp = inputBox(48f).also { it.grow = 1f; it.onTap = { host.field(it.frame, typed, 9, "FF-ABC234", "code", { t -> typed = t }) { ok() } } }; add(inp)
+                        inp = inputBox(48f).also { it.grow = 1f; it.onTap = { host.field(it.frame, typed, 9, "FF-ABC234", "code!", { t -> typed = t }) { ok() } } }; add(inp)
                         add(Cards.btn("OK") { ok() }.also { it.font = Css.Font(Css.BALOO, 18f, 800); it.lineH = 18f; it.p(12f, 16f, 9f, 16f) }) }
                     msg = add(Box { text = "Enter your friend's Player ID"; font = Css.Font(Css.NUNITO, 13f, 700); color = "#8a5e6e"; lineH = 17f; textAlign = "center" }) }
             }

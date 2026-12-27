@@ -144,6 +144,7 @@ class MainActivity : Activity() {
         m.onPick = { i -> view.closeMap(); view.closeHome(); flow.startLevel(i) }
         view.openMap(m, page)
         m.isFriend = { p -> social.isFriend(p) }
+        m.loadBoard = { cb -> if (!servicesOn) cb(null) else social.scope.launch { val r = try { social.ensure(); social.board() } catch (_: Exception) { null }; cb(r); view.invalidate() } }
         m.onVisitPlayer = { pl -> view.closeMap(); analytics.track("player_visit", mapOf("friend" to social.isFriend(pl.p))); visitFriend(pl.p, { openMap(page, back) }, false) }
         m.onAddPlayer = { pl -> social.addFriend(org.json.JSONObject().put("p", pl.p).put("n", pl.name.take(16)).put("lv", pl.lv).put("glv", pl.glv)); social.dropFriendsCache(); save.persist(); analytics.track("player_add", emptyMap()) }
         m.onReportPlayer = { pl -> val b = save.s.optJSONArray("blocked") ?: org.json.JSONArray(); b.put(pl.p); save.s.put("blocked", b); social.scope.launch { social.block(pl.p, pl.name) }; analytics.track("player_report", emptyMap()) }
@@ -211,7 +212,8 @@ class MainActivity : Activity() {
     }
     private var field: EditText? = null
     /** a real text box (for typing) laid over the drawn screen; [r] is in css px of the screen area */
-    fun showField(r0: android.graphics.RectF, text: String, max: Int, hint: String, onChange: (String) -> Unit, style: String = "msg", onEnter: (() -> Unit)? = null) {
+    fun showField(r0: android.graphics.RectF, text: String, max: Int, hint: String, onChange: (String) -> Unit, style0: String = "msg", onEnter: (() -> Unit)? = null) {
+        val style = style0.removeSuffix("!")   // "code!" = a Player ID box the player just tapped: open the keyboard
         hideField(); val d = resources.displayMetrics.density; val Cs = com.alxmobileapps.flowerfever.ui.Css
         val ov = view.overlay; val inCard = ov.open && ov.owns(r0); val r = if (inCard) ov.mapRect(r0) else r0; val fs = if (inCard) ov.fit else 1f
         val e = EditText(this).apply {
@@ -236,7 +238,10 @@ class MainActivity : Activity() {
         if (style != "msg") e.gravity = android.view.Gravity.CENTER   // one line, in the middle of the box
         frame.addView(e, lp); field = e; fieldR = r0
         com.alxmobileapps.flowerfever.ui.Box.watch = r0; com.alxmobileapps.flowerfever.ui.Box.watchSeen = android.os.SystemClock.uptimeMillis(); view.postDelayed(fieldTick, 500)
-        e.postDelayed({ e.requestFocus(); (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(e, 0) }, 300)
+        // like the web: only the name window and the bouquet message open the keyboard by themselves. A Player ID box waits
+        // for a tap — a keyboard popping up on its own covered "Back" and the tap typed a letter instead (Dec 27 video)
+        if (style0 != "code") e.postDelayed({ e.requestFocus(); (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(e, 0) }, 300)
+        else { e.clearFocus(); view.isFocusableInTouchMode = true; view.requestFocus() }
     }
     private val fieldTick: Runnable = object : Runnable { override fun run() {
         if (field == null) return
