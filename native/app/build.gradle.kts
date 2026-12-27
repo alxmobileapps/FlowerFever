@@ -6,11 +6,11 @@ plugins {
 }
 android {
     namespace = "com.alxmobileapps.flowerfever"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.alxmobileapps.flowerfever"
         minSdk = 24
-        targetSdk = 35
+        targetSdk = 36
         versionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
         versionName = "2.0." + (System.getenv("VERSION_CODE") ?: "1")
     }
@@ -38,7 +38,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
     implementation("com.google.android.gms:play-services-ads:23.6.0")
     implementation("com.google.android.ump:user-messaging-platform:3.1.0")
-    implementation("com.android.billingclient:billing-ktx:7.1.1")
+    implementation("com.android.billingclient:billing-ktx:8.0.0")   // Google Play stopped taking Billing 7 on Aug 31, 2026
     implementation("com.android.installreferrer:installreferrer:2.2")   // who invited a new player (Play Store link)
     implementation("com.google.android.play:app-update-ktx:2.1.0")
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))

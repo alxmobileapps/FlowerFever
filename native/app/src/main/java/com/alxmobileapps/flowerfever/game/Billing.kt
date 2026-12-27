@@ -22,7 +22,7 @@ class Billing(val act: Activity, val save: Save, val wait: (String?) -> Unit, va
     private fun query() {
         val list = (consumable + nonConsumable).map { QueryProductDetailsParams.Product.newBuilder().setProductId(it).setProductType(BillingClient.ProductType.INAPP).build() }
         client.queryProductDetailsAsync(QueryProductDetailsParams.newBuilder().setProductList(list).build()) { _, res ->
-            ui.post { for (d in res) { details[d.productId] = d; d.oneTimePurchaseOfferDetails?.formattedPrice?.let { prices[d.productId] = it } } } }
+            ui.post { for (d in res.productDetailsList) { details[d.productId] = d; d.oneTimePurchaseOfferDetails?.formattedPrice?.let { prices[d.productId] = it } } } }
     }
     private fun seen(id: String): Boolean { val a = try { JSONArray(save.getKv("ff.tx") ?: "[]") } catch (e: Exception) { JSONArray() }; return (0 until a.length()).any { a.optString(it) == id } }
     private fun markSeen(id: String) { val a = try { JSONArray(save.getKv("ff.tx") ?: "[]") } catch (e: Exception) { JSONArray() }; a.put(id); val b = JSONArray(); for (i in maxOf(0, a.length() - 200) until a.length()) b.put(a.get(i)); save.setKv("ff.tx", b.toString()) }

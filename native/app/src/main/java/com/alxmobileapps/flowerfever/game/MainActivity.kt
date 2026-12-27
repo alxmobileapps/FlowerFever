@@ -24,6 +24,7 @@ class MainActivity : Activity() {
     private var sound: Sound? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        registerBack()
         super.onCreate(savedInstanceState)
         if (com.alxmobileapps.flowerfever.BuildConfig.DEBUG) crashNote()
         // the same 60 frames a second as the current game: on 120 Hz phones the big effects then run evenly instead of jumping between speeds
@@ -293,8 +294,17 @@ class MainActivity : Activity() {
         val all = ArrayList<com.alxmobileapps.flowerfever.ui.Box>(); fun walk(b: com.alxmobileapps.flowerfever.ui.Box) { if (!b.visible) return; if (b.onTap != null) all.add(b); b.kids.forEach { walk(it) } }; walk(root)
         return all.reversed().firstOrNull { backWords.containsMatchIn(label(it)) }
     }
+    // Android 13+: back comes through the OnBackInvokedDispatcher (from targetSdk 36 onBackPressed is no longer called)
+    private var backCb: Any? = null
+    private fun registerBack() {
+        if (android.os.Build.VERSION.SDK_INT >= 33 && backCb == null) {
+            val cb = android.window.OnBackInvokedCallback { handleBack() }
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb); backCb = cb
+        }
+    }
     @Deprecated("system back")
-    override fun onBackPressed() {
+    override fun onBackPressed() { handleBack() }
+    private fun handleBack() {
         if (waitView.isShown && waitView.busy) return
         if (view.overlay.open) { view.overlay.card?.let { c -> backButton(c)?.onTap?.invoke() }; return }
         view.garden?.let { g -> val sh = g.sheet
