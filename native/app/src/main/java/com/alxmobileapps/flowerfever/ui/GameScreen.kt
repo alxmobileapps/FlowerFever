@@ -417,6 +417,6 @@ class GameScreen(val art: Art, val scene: BoardScene, private val bitmaps: (Stri
         val tf = Css.Font(Css.BALOO, 19f, 800); val bw = min(W - 32f, Css.measure(msg, tf) + 36f)
         val tb = Box { text = msg; font = tf; color = "#5a2e44"; lineH = 24f; textAlign = "center"; p(12f, 18f, 12f, 18f); bg = "#fff"; radius = 18f; shadow = "0 8px 22px rgba(0,0,0,.3)" }
         val (_, th) = tb.measure(bw); val bTop = boardY - 12f - th; val bBot = boardY + scene.game.board.rows * C + 12f
-        tb.place((W - bw) / 2, if (bTop > 8f) bTop else bBot, bw, th); tb.draw(ctx, t)
+        tb.place((W - bw) / 2, if (bBot + th < H - 12f || bTop <= 8f) bBot else bTop, bw, th); tb.draw(ctx, t)
     }
 }
