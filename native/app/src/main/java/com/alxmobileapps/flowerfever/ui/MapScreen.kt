@@ -135,9 +135,9 @@ class MapScreen(val save: Save, val levelsCount: Int, val sprites: Map<String, B
             return (if (t == n) t else t.trimEnd() + "…") to fs }
         val c = Box { maxW = 360f; bg = "#fff8f1"; radius = 24f; p(18f, 14f, 12f, 14f); shadow = "0 10px 30px rgba(0,0,0,.3)"; align = "center"
             txt("🏆 Leaderboard") { font = Css.Font(Css.BALOO, 24f, 800); color = "#6b2147"; lineH = 28f; textAlign = "center" }
-            txt("Medals = 1st, 2nd and 3rd places in the levels' Top 3") { font = Css.Font(Css.NUNITO, 13f, 700); color = soft; lineH = 17f; textAlign = "center"; m(2f, 0f, 10f, 0f) }
+            txt("Medals = 1st, 2nd, 3rd places in level Top 3") { font = Css.Font(Css.NUNITO, 13f, 700); color = soft; lineH = 17f; textAlign = "center"; m(2f, 0f, 10f, 0f) }
             fun row(rank: String, name: String, g: String, sv: String, b: String, lv: String, head: Boolean = false, me: Boolean = false) = box { row = true; align = "center"; self = "stretch"; gap = 4f
-                p(7f, 8f, 7f, 8f); radius = 12f; if (me) bg = "#fde3ee" else if (!head) bg = "#fff"
+                p(7f, 8f, 7f, 8f); m(0f, 0f, 5f, 0f); radius = 12f; if (me) bg = "#fde3ee" else if (!head) bg = "#fff"
                 val f = Css.Font(if (head) Css.NUNITO else Css.BALOO, if (head) 13f else 17f, 800); val col = if (head) soft else ink
                 txt(rank) { font = f; color = col; lineH = 20f; width = 26f; textAlign = "center" }
                 val (nm, fs) = if (head) name to 13f else fit(name)
@@ -150,10 +150,9 @@ class MapScreen(val save: Save, val levelsCount: Int, val sprites: Map<String, B
                 d.first.isEmpty() -> txt("No medals yet. Get into a level's Top 3 to be the first!") { font = Css.Font(Css.NUNITO, 16f, 800); color = soft; lineH = 22f; textAlign = "center"; m(16f, 0f, 16f, 0f) }
                 else -> { val mine = save.s.optString("pid")
                     row("#", "Player", "🥇", "🥈", "🥉", "Max Lv", head = true)
-                    box { gap = 5f; self = "stretch"
-                        for (r in d.first) row("${r.rank}", r.n, "${r.g}", "${r.s}", "${r.b}", if (r.lv > 0) "${r.lv}" else "–", me = r.p == mine)
-                        d.second?.let { r -> txt("⋯") { font = Css.Font(Css.NUNITO, 16f, 800); color = soft; lineH = 14f; textAlign = "center" }
-                            row("${r.rank}", r.n, "${r.g}", "${r.s}", "${r.b}", if (r.lv > 0) "${r.lv}" else "–", me = true) } } }
+                    for (r in d.first) row("${r.rank}", r.n, "${r.g}", "${r.s}", "${r.b}", if (r.lv > 0) "${r.lv}" else "–", me = r.p == mine)
+                    d.second?.let { r -> txt("⋯") { font = Css.Font(Css.NUNITO, 16f, 800); color = soft; lineH = 14f; textAlign = "center"; m(0f, 0f, 5f, 0f) }
+                        row("${r.rank}", r.n, "${r.g}", "${r.s}", "${r.b}", if (r.lv > 0) "${r.lv}" else "–", me = true) } }
             }
             add(Cards.btn("Close", "alt") { card = null }.also { it.self = "stretch"; it.m(12f, 0f, 0f, 0f) })
         }
