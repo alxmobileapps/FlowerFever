@@ -735,7 +735,7 @@ class Game(val levels: List<JSONObject>, var fx: Fx = Fx(), rng: Random = Random
         return null
     }
     /** cells after the swap a<->b, given as where those flowers are now */
-    private fun now(cells: List<IntArray>, a: IntArray, b: IntArray) = cells.map { x -> if (x[0] == a[0] && x[1] == a[1]) b else if (x[0] == b[0] && x[1] == b[1]) a else x }.distinctBy { it[0] * COLS + it[1] }
+    private fun now(cells: List<IntArray>, a: IntArray, b: IntArray) = (cells.map { x -> if (x[0] == a[0] && x[1] == a[1]) b else if (x[0] == b[0] && x[1] == b[1]) a else x } + listOf(a, b)).distinctBy { it[0] * COLS + it[1] }
     private suspend fun trainSetup() {
         forcedSwap = null; trainLit = emptyList()
         if (trainStep >= 8) { trainEnd(); return }
