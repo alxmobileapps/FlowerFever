@@ -129,19 +129,21 @@ class MapScreen(val save: Save, val levelsCount: Int, val sprites: Map<String, B
         val ink = "#5a2e44"; val soft = "#8a5e6e"; val cw = min(360f, scene.width() - 24f)
         val nameW = cw - 28f - 16f - 26f - 3 * 38f - 50f - 5 * 4f
         /** a long name gets smaller letters (down to 12), past that it ends in "…" — names never wrap */
-        fun fit(n: String): Pair<String, Float> { val w = Css.measure(n, Css.Font(Css.BALOO, 16f, 800)); if (w <= nameW) return n to 16f
+        fun fit(n: String, room: Float = nameW): Pair<String, Float> { val nameW = room; val w = Css.measure(n, Css.Font(Css.BALOO, 16f, 800)); if (w <= nameW) return n to 16f
             val fs = max(12f, 16f * nameW / w); var t = n
             while (t.length > 1 && Css.measure(if (t == n) t else "$t…", Css.Font(Css.BALOO, fs, 800)) > nameW) t = t.dropLast(1)
             return (if (t == n) t else t.trimEnd() + "…") to fs }
         val c = Box { maxW = 360f; bg = "#fff8f1"; radius = 24f; p(18f, 14f, 12f, 14f); shadow = "0 10px 30px rgba(0,0,0,.3)"; align = "center"
             txt("🏆 Leaderboard") { font = Css.Font(Css.BALOO, 24f, 800); color = "#6b2147"; lineH = 28f; textAlign = "center" }
             txt("Medals = 1st, 2nd, 3rd places in level Top 3") { font = Css.Font(Css.NUNITO, 13f, 700); color = soft; lineH = 17f; textAlign = "center"; m(2f, 0f, 10f, 0f) }
-            fun row(rank: String, name: String, g: String, sv: String, b: String, lv: String, head: Boolean = false, me: Boolean = false) = box { row = true; align = "center"; self = "stretch"; gap = 4f
+            fun row(rank: String, name: String, g: String, sv: String, b: String, lv: String, head: Boolean = false, me: Boolean = false, p: String = "") = box { row = true;
+                // tapping another player's row (the whole row, so it is easy to hit) opens their garden
+                if (!head && !me && p.isNotEmpty()) onTap = { card = null; onVisitPlayer?.invoke(Player(p, name, 0, 0, 0L, isFriend(p))) }; align = "center"; self = "stretch"; gap = 4f
                 p(7f, 8f, 7f, 8f); m(0f, 0f, 5f, 0f); radius = 12f; if (me) bg = "#fde3ee" else if (!head) bg = "#fff"
                 val f = Css.Font(if (head) Css.NUNITO else Css.BALOO, if (head) 13f else 17f, 800); val col = if (head) soft else ink
                 txt(rank) { font = f; color = col; lineH = 20f; width = 26f; textAlign = "center" }
-                val (nm, fs) = if (head) name to 13f else fit(name)
-                txt(nm) { font = Css.Font(if (head) Css.NUNITO else Css.BALOO, fs, 800); color = col; lineH = 20f; grow = 1f; minW = 0f }
+                val link = !head && !me && p.isNotEmpty(); val (nm, fs) = if (head) name to 13f else fit(name, if (link) nameW - 16f else nameW)
+                txt(if (!head && !me && p.isNotEmpty()) "$nm ›" else nm) { font = Css.Font(if (head) Css.NUNITO else Css.BALOO, fs, 800); color = if (!head && !me && p.isNotEmpty()) "#c2185b" else col; lineH = 20f; grow = 1f; minW = 0f }
                 for (v in listOf(g, sv, b)) txt(v) { font = if (head) Css.Font(Css.NUNITO, 18f, 800) else f; color = col; lineH = 20f; width = 38f; textAlign = "center" }
                 txt(lv) { font = f; color = col; lineH = 20f; width = 50f; textAlign = "center" } }
             when {
@@ -150,7 +152,7 @@ class MapScreen(val save: Save, val levelsCount: Int, val sprites: Map<String, B
                 d.first.isEmpty() -> txt("No medals yet. Get into a level's Top 3 to be the first!") { font = Css.Font(Css.NUNITO, 16f, 800); color = soft; lineH = 22f; textAlign = "center"; m(16f, 0f, 16f, 0f) }
                 else -> { val mine = save.s.optString("pid")
                     row("#", "Player", "🥇", "🥈", "🥉", "Max Lv", head = true)
-                    for (r in d.first) row("${r.rank}", r.n, "${r.g}", "${r.s}", "${r.b}", if (r.lv > 0) "${r.lv}" else "–", me = r.p == mine)
+                    for (r in d.first) row("${r.rank}", r.n, "${r.g}", "${r.s}", "${r.b}", if (r.lv > 0) "${r.lv}" else "–", me = r.p == mine, p = r.p)
                     d.second?.let { r -> txt("⋯") { font = Css.Font(Css.NUNITO, 16f, 800); color = soft; lineH = 14f; textAlign = "center"; m(0f, 0f, 5f, 0f) }
                         row("${r.rank}", r.n, "${r.g}", "${r.s}", "${r.b}", if (r.lv > 0) "${r.lv}" else "–", me = true) } }
             }
