@@ -114,7 +114,7 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
     fun hide() { overlay.hide() }
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) = relayout()
     /** the system bars were hidden or shown: lay the open screen out again */
-    fun insetsChanged() { relayout(); val hm = home; if (homeOpen && hm != null && width > 0) { val d = resources.displayMetrics.density; hm.build(width / d, (height - insetTop - insetBottom) / d); overlay.W = width / d; overlay.H = (height - insetTop - insetBottom) / d; overlay.place() }; invalidate() }
+    fun insetsChanged() { voidTouch(); relayout(); val hm = home; if (homeOpen && hm != null && width > 0) { val d = resources.displayMetrics.density; hm.build(width / d, (height - insetTop - insetBottom) / d); overlay.W = width / d; overlay.H = (height - insetTop - insetBottom) / d; overlay.place() }; invalidate() }
 
     override fun onDraw(canvas: Canvas) {
         garden?.let { gd ->
@@ -179,7 +179,24 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
 
     @SuppressLint("ClickableViewAccessibility")
     private var homeDownX = 0f; private var homeLastX = 0f; private var homeDrag = false
+    /** A tap counts only if the finger stayed put. Swiping up from the bottom edge to bring back Android's buttons
+     *  (the bars are hidden) pressed the Home buttons under the finger (Dec 27 video). So: a touch that starts on the
+     *  bottom edge, moves more than 10 dp, or is still down when the system bars appear, is never a tap. */
+    private var tX = 0f; private var tY = 0f; private var tMoved = false; private var tVoid = false
+    fun voidTouch() { tVoid = true }
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        val dn = resources.displayMetrics.density
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { tX = e.x; tY = e.y; tMoved = false; tVoid = e.y > height - 24 * dn }
+            MotionEvent.ACTION_MOVE -> if (hypot(e.x - tX, e.y - tY) > 10 * dn) tMoved = true
+            MotionEvent.ACTION_POINTER_DOWN -> tVoid = true
+        }
+        if (e.actionMasked == MotionEvent.ACTION_UP && (tVoid || tMoved) && !(map != null && mapDrag && !tVoid)) {
+            val c = MotionEvent.obtain(e); c.action = MotionEvent.ACTION_CANCEL; route(c); c.recycle(); return true
+        }
+        return route(e)
+    }
+    private fun route(e: MotionEvent): Boolean {
         garden?.let { gd ->
             val d = resources.displayMetrics.density; val px = e.x / d; val py = (e.y - insetTop) / d
             if (overlay.open) { overlayTouch(e, py, px); return true }
