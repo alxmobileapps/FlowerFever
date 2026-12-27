@@ -182,21 +182,21 @@ class MapScreen(val save: Save, val levelsCount: Int, val sprites: Map<String, B
     private val jump = RectF(); private val closeR = RectF(); private val boardR = RectF()
     private fun drawHeader(ctx: Ctx) {
         val mid = scroll + scene.height() / 2; val k = (top - floor(mid / pageH).toInt()).coerceIn(0, top); val g = k / 2; val from = k * 25
-        val x0 = 12f; val y0 = 10f
-        Css.text(ctx, "GARDEN ${g + 1}", x0, y0, 11f, Css.Font(Css.NUNITO, 11f, 800, 1.54f), "#d77a96")
+        val x0 = 12f
         val chip = "${from + 1}–${min(levelsCount, from + 25)}"; val cf = Css.Font(Css.BALOO, 14f, 800); val cw = Css.measure(chip, cf) + 24f
         closeR.set(W - 12f - 40f, 14.3f, W - 12f, 54.3f)
-        // the leaderboard button, left of the level range
-        if (loadBoard != null) { boardR.set(closeR.left - 10f - 40f, 14.3f, closeR.left - 10f, 54.3f)
-            Css.box(ctx, boardR.left, boardR.top, 40f, 40f, 20f, "linear-gradient(180deg,#ffe891,#e3b22b)", "0 3px 0 #c9971c,0 6px 12px rgba(0,0,0,.12)")
-            Css.text(ctx, "🏆", boardR.centerX(), boardR.top + 9f, 20f, Css.Font(Css.NUNITO, 20f, 800), "#6b5240", "center") } else boardR.setEmpty()
-        val chipX = (if (boardR.isEmpty) closeR.left else boardR.left) - 10f - cw
+        val chipX = closeR.left - 10f - cw
         Css.box(ctx, chipX, 19.3f, cw, 30f, 14f, "#fff", "0 3px 0 #e8d8bf"); Css.text(ctx, chip, chipX + cw / 2, 19.3f + 9f, 14f, cf, "#6b5240", "center")
         Css.box(ctx, closeR.left, closeR.top, 40f, 40f, 20f, "#fff", "0 3px 0 #e8d8bf,0 6px 12px rgba(0,0,0,.12)"); Css.text(ctx, "✕", closeR.centerX(), closeR.top + 11f, 18f, Css.Font(Css.NUNITO, 18f, 800), "#6b5240", "center")
-        // the garden name, serif, made smaller if it would not fit
+        // the garden name, smaller (serif), made smaller still if it would not fit
         val name = gardens.getJSONArray(g).getString(0); val maxW = chipX - 10f - x0
-        var fs = min(36f, max(26f, W * .07f)); ctx.font(serif, fs); while (fs > 14 && ctx.measureText(name) > maxW) { fs -= 1f; ctx.font(serif, fs) }
-        ctx.textAlign = "left"; ctx.textBaseline = "alphabetic"; ctx.fillStyle = "#5a4636"; ctx.fillText(name, x0, y0 + 13f + fs * 1.05f * .5f + fs * .35f)
+        var fs = 18f; ctx.font(serif, fs); while (fs > 12 && ctx.measureText(name) > maxW) { fs -= 1f; ctx.font(serif, fs) }
+        ctx.textAlign = "left"; ctx.textBaseline = "alphabetic"; ctx.fillStyle = "#5a4636"; ctx.fillText(name, x0, 8f + fs)
+        // under it, where the big name was: the "🏆 Leaderboard" button
+        if (loadBoard != null) { val bf = Css.Font(Css.BALOO, 14f, 800); val bw = Css.measure("🏆 Leaderboard", bf) + 24f
+            boardR.set(x0, 31f, x0 + bw, 59f)
+            Css.box(ctx, boardR.left, boardR.top, bw, 28f, 14f, "linear-gradient(180deg,#ffe891,#e3b22b)", "0 3px 0 #c9971c,0 5px 10px rgba(0,0,0,.12)")
+            Css.text(ctx, "🏆 Leaderboard", boardR.centerX(), boardR.top + 7f, 14f, bf, "#6b3a10", "center") } else boardR.setEmpty()
     }
     private fun drawGate(ctx: Ctx, x: Float, y: Float, name: String) {
         val f = Css.Font(Css.NUNITO, 14f, 800); val w = Css.measure(name, f) + 32f; val h = 14f * 1.2f + 12f
