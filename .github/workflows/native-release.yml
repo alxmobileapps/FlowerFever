@@ -4,7 +4,7 @@ name: Native Android (release AAB)
 on:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write   # saves the signed AAB to the native-release branch (download it from there for Google Play)
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -26,9 +26,10 @@ jobs:
           export KEYSTORE_FILE="$RUNNER_TEMP/release.keystore" VERSION_CODE=$((10000 + ${{ github.run_number }}))
           gradle -p native :app:bundleRelease :app:assembleRelease --no-daemon
           rm -f "$RUNNER_TEMP/release.keystore"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: flower-fever-native-release
-          path: |
-            native/app/build/outputs/bundle/release/*.aab
-            native/app/build/outputs/apk/release/*.apk
+      - name: Save the AAB to the native-release branch
+        run: |
+          mkdir /tmp/out && cp native/app/build/outputs/bundle/release/*.aab /tmp/out/flower-fever-native-release.aab
+          cd /tmp/out && echo "versionCode $((10000 + ${{ github.run_number }})) from ${{ github.sha }}" > README.txt
+          git init -q -b native-release && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "release AAB ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" native-release
