@@ -628,7 +628,7 @@ class Game(val levels: List<JSONObject>, var fx: Fx = Fx(), val rng: Random = Ra
     /** trySwap: the player swaps two flowers. Returns false if the swap did nothing (the flowers swap back). */
     suspend fun trySwap(r1: Int, c1: Int, r2: Int, c2: Int, forced: Boolean = false): Boolean {
         val a = grid[r1][c1] ?: return false; val b = grid[r2][c2] ?: return false
-        forced?.let { f -> val ok = (f[0][0] == r1 && f[0][1] == c1 && f[1][0] == r2 && f[1][1] == c2) || (f[0][0] == r2 && f[0][1] == c2 && f[1][0] == r1 && f[1][1] == c1)
+        forcedSwap?.let { f -> val ok = (f[0][0] == r1 && f[0][1] == c1 && f[1][0] == r2 && f[1][1] == c2) || (f[0][0] == r2 && f[0][1] == c2 && f[1][0] == r1 && f[1][1] == c1)
             if (!ok) { a.nope = T(); b.nope = T(); fx.sfx("bad"); return false } }
         if (a.frozen || b.frozen) { (if (a.frozen) a else b).nope = T(); fx.sfx("bad"); return false }
         comboLevel = 0; chainCount = 0; unbelievMove = false
@@ -671,14 +671,14 @@ class Game(val levels: List<JSONObject>, var fx: Fx = Fx(), val rng: Random = Ra
     fun roundTitle(): Pair<Int, String>? = TITLES.firstOrNull { roundMaxCascade >= it.first }?.let { it.third to it.second }
 
     // ---------------- Level 1 training (new install, Dec 27) ----------------
-    // The player builds each power-up with one forced swap (it glows, a hand shows it), the game pauses on a note that
-    // says what it does (OK), then the player uses it with one more forced swap. 4 power-ups x 2 moves; the level gets
+    // The player builds each power-up with one forcedSwap swap (it glows, a hand shows it), the game pauses on a note that
+    // says what it does (OK), then the player uses it with one more forcedSwap swap. 4 power-ups x 2 moves; the level gets
     // 8 extra moves. The win check waits until the training is over.
     val TRAIN = listOf("stripe", "wrap", "bee", "bomb")
     var trainStep = -1; private set
     val training get() = trainStep >= 0
     /** the only swap allowed right now (two cells), or null */
-    var forced: List<IntArray>? = null; private set
+    var forcedSwap: List<IntArray>? = null; private set
     private val made = mutableListOf<Pair<String, IntArray>>()
     fun startTraining() { trainStep = 0; moves += 8; made.clear(); trainSetup(); fx.hud() }
     private fun ok(r: Int, c: Int, special: Boolean = false): Boolean { if (r !in 0 until ROWS || c !in 0 until COLS) return false
@@ -709,7 +709,7 @@ class Game(val levels: List<JSONObject>, var fx: Fx = Fx(), val rng: Random = Ra
     private fun spots(): List<IntArray> { val mr = ROWS / 2.0; val mc = COLS / 2.0
         return (0 until ROWS).flatMap { r -> (0 until COLS).map { c -> intArrayOf(r, c) } }.sortedBy { (r, c) -> abs(r - mr) + abs(c - mc) } }
     private fun trainSetup() {
-        val kind = TRAIN[trainStep / 2]; forced = null
+        val kind = TRAIN[trainStep / 2]; forcedSwap = null
         if (trainStep % 2 == 0) {
             val a = board.palette.getOrElse(1) { board.palette[0] }
             val pat = when (kind) {
@@ -718,7 +718,7 @@ class Game(val levels: List<JSONObject>, var fx: Fx = Fx(), val rng: Random = Ra
                 "bee" -> "A:0,0 A:0,1 A:1,0 x:1,1 s:2,1"
                 else -> "A:0,0 A:0,1 x:0,2 A:0,3 A:0,4 s:-1,2" }.split(" ").map { t -> val (k, rc) = t.split(":"); val (dr, dc) = rc.split(","); Triple(dr.toInt(), dc.toInt(), k[0]) }
             for ((r, c) in spots()) { val f = place(r, c, a, pat, emptySet()) { gs -> gs.any { g -> board.decide(g)?.let { kindIs(it, kind) } == true } }
-                if (f != null) { forced = f; break } }
+                if (f != null) { forcedSwap = f; break } }
         } else {
             // use it: the power-up made in the last step (or any of that kind still on the board)
             val m = made.lastOrNull { kindIs(it.first, kind) }?.second?.takeIf { (r, c) -> grid[r][c]?.let { kindIs(it.kind, kind) } == true }
@@ -728,17 +728,17 @@ class Game(val levels: List<JSONObject>, var fx: Fx = Fx(), val rng: Random = Ra
             if (kind == "bomb") {   // swap the Rainbow flower with a flower next to it: every flower of that kind goes
                 val nb = listOf(intArrayOf(r, c + 1), intArrayOf(r, c - 1), intArrayOf(r + 1, c), intArrayOf(r - 1, c)).filter { (y, x) -> ok(y, x) }
                     .maxByOrNull { (y, x) -> val col = grid[y][x]!!.color; var n = 0; board.eachPiece { p, _, _ -> if (p.type == "normal" && p.color == col) n++ }; n }
-                forced = nb?.let { listOf(intArrayOf(r, c), it) }
+                forcedSwap = nb?.let { listOf(intArrayOf(r, c), it) }
             } else { val a = grid[r][c]!!.color
                 // [P][A][x] in a line, 's' next to x: the swap lines up three with the power-up and sets it off
                 val tries = listOf(1, -1).flatMap { d -> listOf(1, -1).flatMap { e -> listOf(
                     listOf(Triple(0, d, 'A'), Triple(0, 2 * d, 'x'), Triple(e, 2 * d, 's')), listOf(Triple(d, 0, 'A'), Triple(2 * d, 0, 'x'), Triple(2 * d, e, 's'))) } }
-                for (pat in tries) { val f = place(r, c, a, pat, setOf(r * COLS + c)) { gs -> gs.any { g -> g.cells.any { it[0] == r && it[1] == c } } }; if (f != null) { forced = f; break } }
+                for (pat in tries) { val f = place(r, c, a, pat, setOf(r * COLS + c)) { gs -> gs.any { g -> g.cells.any { it[0] == r && it[1] == c } } }; if (f != null) { forcedSwap = f; break } }
             }
-            if (forced == null) { trainStep++; if (trainStep < 8) trainSetup() else trainEnd(); return }
+            if (forcedSwap == null) { trainStep++; if (trainStep < 8) trainSetup() else trainEnd(); return }
         }
-        if (forced == null) { trainStep++; if (trainStep < 8) trainSetup() else trainEnd(); return }
-        fx.trainHint(forced, if (trainStep % 2 == 0) kind else "use")
+        if (forcedSwap == null) { trainStep++; if (trainStep < 8) trainSetup() else trainEnd(); return }
+        fx.trainHint(forcedSwap, if (trainStep % 2 == 0) kind else "use")
     }
     private suspend fun trainAfter() {
         val kind = TRAIN[trainStep / 2]
@@ -746,7 +746,7 @@ class Game(val levels: List<JSONObject>, var fx: Fx = Fx(), val rng: Random = Ra
         else trainStep++
         if (trainStep >= 8) trainEnd() else trainSetup()
     }
-    private fun trainEnd() { trainStep = -1; forced = null; made.clear(); fx.trainHint(null, null); fx.trainDone() }
+    private fun trainEnd() { trainStep = -1; forcedSwap = null; made.clear(); fx.trainHint(null, null); fx.trainDone() }
 
     // ---------------- lifelines (boosters) ----------------
     /** Garden trowel: clears the tapped flower (useShovel) */

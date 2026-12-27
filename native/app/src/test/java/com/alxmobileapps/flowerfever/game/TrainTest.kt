@@ -18,7 +18,7 @@ class TrainTest {
             val g = Game(levels, fx, Random(seed)); g.start(0); val m0 = g.moves; g.startTraining()
             assertEquals("8 extra moves", m0 + 8, g.moves)
             var guard = 0; var end = TurnEnd.PLAY_ON
-            while (g.training && guard++ < 20) { val f = g.forced!!
+            while (g.training && guard++ < 20) { val f = g.forcedSwap!!
                 // any other swap is refused
                 assertTrue("forced swap works (seed $seed, step ${g.trainStep})", g.trySwap(f[0][0], f[0][1], f[1][0], f[1][1]))
                 end = g.afterTurn() }
