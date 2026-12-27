@@ -170,7 +170,7 @@ class MapRenderTest {
             val mb = MapScreen(save, 2000, Art(ctx).sprites, gardens, 2f); mb.loadBoard = { cb -> cb(rows to B("FFME0001", "Rosa", 0, 1, 3, 41, 17)) }
             mb.open(393f, 851f, 0); bmp.eraseColor(0); mb.draw(g, 1000L)
             File("build/screens/map_board_btn.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            mb.tap(50f, 45f); bmp.eraseColor(0); mb.draw(g, 1300L)
+            mb.tap(393f - 12f - 40f - 10f - 40f, 34f); bmp.eraseColor(0); mb.draw(g, 1300L)
             File("build/screens/map_board.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) } }
         // where page 1 meets page 0 (levels 25/26)
         save.unlocked = 24; val m2 = MapScreen(save, 2000, Art(ctx).sprites, gardens, 2f); m2.open(393f, 851f, 0); m2.scrollTo(25)
