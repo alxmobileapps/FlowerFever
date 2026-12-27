@@ -404,7 +404,7 @@ class GameScreen(val art: Art, val scene: BoardScene, private val bitmaps: (Stri
         lateinit var ok: Box
         val box = Box { bg = "#fff"; radius = 20f; p(14f, 16f, 14f, 16f); gap = 6f; shadow = "0 10px 28px rgba(0,0,0,.35)"; align = "center"
             box { row = true; gap = 10f; align = "center"; self = "center"
-                box { width = 44f; height = 44f; img = bitmaps("icons/$kind.png") }
+                box { width = 44f; height = 44f; img = bitmaps("icons/${if (kind == "combo") "bomb" else kind}.png") }
                 txt(title) { font = Css.Font(Css.BALOO, 22f, 800); color = "#5a2e44"; lineH = 26f } }
             for ((i, l) in lines.withIndex()) txt(l) { font = Css.Font(Css.NUNITO, 16f, if (i == 0) 700 else 800); color = if (i == 0) "#8a5e6e" else "#7a3a55"; lineH = 21f; textAlign = "center" }
             ok = add(Cards.btn("OK") { }.also { it.self = "stretch"; it.m(6f, 0f, 0f, 0f) }) }
@@ -425,6 +425,9 @@ class GameScreen(val art: Art, val scene: BoardScene, private val bitmaps: (Stri
     private fun drawTraining(ctx: Ctx, t: Long) {
         val C = art.CELL
         teach?.let { tc ->
+            if (tc.r < 0) {   // a tip with no flower to point at: in the middle, everything dimmed
+                dimExcept(ctx, emptyList()); val bw = min(W - 32f, 340f); val (_, bh) = tc.box.measure(bw)
+                tc.box.place((W - bw) / 2, (H - bh) / 2, bw, bh); tc.box.draw(ctx, t); return }
             dimExcept(ctx, listOf(intArrayOf(tc.r, tc.c)))
             // the bubble: under the power-up if it fits, else above; its tail points at the power-up
             val cx = boardX + (tc.c + .5f) * C; val top = boardY + tc.r * C; val bot = top + C
@@ -444,7 +447,7 @@ class GameScreen(val art: Art, val scene: BoardScene, private val bitmaps: (Stri
         val hx = boardX + (f[0][1] + .5f + (f[1][1] - f[0][1]) * e) * C - 6f; val hy = boardY + (f[0][0] + .5f + (f[1][0] - f[0][0]) * e) * C + C * .15f
         Css.text(ctx, "👆", hx, hy, 52f, Css.Font("system", 44f, 400), "#000", "left", "0 3px 4px rgba(0,0,0,.35)")
         // what to do, in a white box under the board
-        val msg = when (scene.trainWhat) { "stripe" -> "Swap to line up 4 flowers: you make a Striped bloom!"; "wrap" -> "Swap to make an L shape: you make a Bouquet!"
+        val msg = when (scene.trainWhat) { "stripe" -> "Swap to line up 4 flowers: you make a Striped bloom!"; "wrap" -> "Swap to make an L or T shape: you make a Bouquet!"
             "bee" -> "Swap to make a 2×2 square: you make a Busy bee!"; "bomb" -> "Swap to line up 5 flowers: you make a Rainbow flower!"
             else -> if (scene.trainWhat == "use" && scene.game.forcedSwap?.let { s -> s.any { (r, c) -> scene.game.board.grid[r][c]?.type == "bomb" } } == true) "Swap the Rainbow flower with the flower next to it!" else "Now use it: swap to match it!" }
         val tf = Css.Font(Css.BALOO, 19f, 800); val bw = min(W - 32f, Css.measure(msg, tf) + 36f)

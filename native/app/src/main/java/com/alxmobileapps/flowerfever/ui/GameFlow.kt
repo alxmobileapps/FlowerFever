@@ -78,7 +78,8 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
             "stripe" -> Triple("Striped bloom", "You matched 4 in a line!", "Match it with 2 more of its colour and it clears a whole row or column.")
             "wrap" -> Triple("Bouquet", "You matched in an L shape!", "Match it and it bursts twice, clearing the flowers all around it.")
             "bee" -> Triple("Busy bee", "You matched a 2×2 square!", "Match it and it flies off to a flower you still need.")
-            else -> Triple("Rainbow flower", "You matched 5 in a line!", "Swap it with any flower to clear every flower of that kind.") }
+            "bomb" -> Triple("Rainbow flower", "You matched 5 in a line!", "Swap it with any flower to clear every flower of that kind.")
+            else -> Triple("Combine power-ups!", "Two power-ups next to each other?", "Swap them together for a much bigger blast, and more points!") }
         v.post { v.sound?.sfx("create"); v.screen.showTeach(kind, r, c, name, listOf(how, what)) { if (cont.isActive) cont.resume(Unit) {} }; v.invalidate() }
     }
     init {
@@ -150,6 +151,7 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
         if (!challenge) { save.addLives(-1); lifeHeld = true }
         host.track("level_start", mapOf("level" to levelIdx + 1, "attempt" to (save.s.optJSONObject("fails")?.optInt(levelIdx.toString()) ?: 0) + 1, "challenge" to challenge))
         v.hide(); v.scene.busy = false; v.scene.lastInput = T()
+        if (game.training) v.scope.launch { v.scene.busy = true; game.trainBegin(); v.scene.busy = false }
         v.scope.launch { delay(550); v.sound?.say("Let's bloom!") }
     }
     private fun outOfLives() {

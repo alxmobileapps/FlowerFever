@@ -118,6 +118,7 @@ class BoardScene(val art: Art, val game: Game) : Fx() {
     override fun hiveCracked(h: Hive) { val cells = if (h.big) listOf(0 to 0, 0 to 1, 1 to 0, 1 to 1).map { (y, x) -> (h.r + y) * game.board.cols + h.c + x } else listOf(h.r * game.board.cols + h.c); cells.forEach { crackT[it] = now() } }
     override fun popup(r: Float, c: Float, points: Int, color: Int) { popups.add(Popup(c + .5f, r + .5f, points.toString(), if (color >= 0) Art.col(color).dark else "#8a2550", now())) }
     // ---- Level 1 training: the forced swap glows and a hand shows it; the note card comes from the game flow ----
+    private var freeSince = 0L
     var forcedHint: List<IntArray>? = null; var trainLit: List<IntArray> = emptyList(); var onTeach: (suspend (String, Int, Int) -> Unit)? = null; var onTrainDone: (() -> Unit)? = null
     var trainWhat: String? = null
     override fun trainHint(cells: List<IntArray>?, what: String?, lit: List<IntArray>?) { forcedHint = cells; trainWhat = what; trainLit = lit ?: emptyList(); hint = null }
@@ -212,7 +213,7 @@ class BoardScene(val art: Art, val game: Game) : Fx() {
         if (pendingSporeEnd > 0 && t >= pendingSporeEnd) { pendingSporeEnd = 0; spores.clear(); sporeShowS = null }
         if (!moving && settleWaiters.isNotEmpty()) { val w = ArrayList(settleWaiters); settleWaiters.clear(); w.forEach { it.complete(Unit) } }
         val fh = forcedHint
-        if (fh != null) { if (busy) hint = null else if (hint !== fh) { hint = fh; hintT = t } }
+        if (fh != null) { if (busy) { hint = null; freeSince = 0L } else { if (freeSince == 0L) freeSince = t; if (hint !== fh && t - freeSince >= 1000) { hint = fh; hintT = t } } }
         else {
         if (!busy && !hintOff && hint == null && t - lastInput > 5000) { hint = b.randomMove() ?: emptyList(); hintT = t; if (hint!!.isNotEmpty()) screen.sfx("hint", 1) }
         if (hint != null && t - hintT > 2000) { hint = null; lastInput = t } }

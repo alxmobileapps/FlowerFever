@@ -96,7 +96,7 @@ class ScreenRenderTest {
         screen.draw(g3, 300000L); File("build/screens/game_4goals.png").outputStream().use { b3.compress(Bitmap.CompressFormat.PNG, 100, it) }
         // Level 1 training: the forced swap glows and the hand shows it (first step: Striped bloom)
         game.start(0); scene.reset(); game.board.eachPiece { p, r, c -> p.falling = false; p.px = c.toFloat(); p.py = r.toFloat() }
-        game.startTraining(); scene.busy = false; scene.hint = scene.forcedHint; scene.hintT = 400000L
+        game.startTraining(); kotlinx.coroutines.runBlocking { game.trainBegin() }; scene.busy = false; scene.hint = scene.forcedHint; scene.hintT = 400000L
         screen.background(0); screen.layout(386f, 836f); screen.hudChanged(0)
         for ((k, at) in listOf("a" to 400200L, "b" to 400900L)) { val b4 = Bitmap.createBitmap(772, 1672, Bitmap.Config.ARGB_8888); val g4 = Ctx(Canvas(b4)); g4.setTransform(2f, 0f, 0f, 2f, 0f, 0f)
             screen.draw(g4, at); File("build/screens/train_$k.png").outputStream().use { b4.compress(Bitmap.CompressFormat.PNG, 100, it) } }
