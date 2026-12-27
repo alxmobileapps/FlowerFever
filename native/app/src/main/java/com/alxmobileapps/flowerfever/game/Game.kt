@@ -716,7 +716,10 @@ class Game(val levels: List<JSONObject>, var fx: Fx = Fx(), rng: Random = Random
         if (step % 2 == 0) {
             for ((a, b) in pairs()) { if (!normal(a[0], a[1]) || !normal(b[0], b[1]) || grid[a[0]][a[1]]!!.color == grid[b[0]][b[1]]!!.color) continue
                 val g = groupsIf(a, b).firstOrNull { g -> g.cells.any { (it[0] == a[0] && it[1] == a[1]) || (it[0] == b[0] && it[1] == b[1]) } && board.decide(g)?.let { kindIs(it, kind) } == true } ?: continue
-                return listOf(a, b) to g.cells.toList() }
+                // light only the flowers that make the power-up: the line(s) or the square, where they are NOW (the one
+                // that will move is lit at its place, not where it goes)
+                val sel = when (kind) { "bee" -> g.squares.flatten(); "wrap" -> g.runs.flatMap { it.cells }; else -> g.runs.filter { it.cells.size >= (if (kind == "bomb") 5 else 4) }.flatMap { it.cells } }
+                return listOf(a, b) to now(sel.ifEmpty { g.cells }, a, b) }
             return null
         }
         val pos = made.lastOrNull { kindIs(it.first, kind) }?.second?.takeIf { (r, c) -> grid[r][c]?.let { kindIs(it.kind, kind) } == true }
@@ -727,9 +730,12 @@ class Game(val levels: List<JSONObject>, var fx: Fx = Fx(), rng: Random = Random
             return listOf(pos, nb) to listOf(pos, nb) }
         for ((a, b) in pairs()) { if (!normal(a[0], a[1]) || !normal(b[0], b[1]) || grid[a[0]][a[1]]!!.color == grid[b[0]][b[1]]!!.color) continue
             val g = groupsIf(a, b).firstOrNull { g -> g.cells.any { it[0] == r && it[1] == c } } ?: continue
-            return listOf(a, b) to (g.cells.toList() + listOf(a, b)).distinctBy { it[0] * COLS + it[1] } }
+            val run = g.runs.firstOrNull { rn -> rn.cells.any { it[0] == r && it[1] == c } }?.cells ?: g.cells
+            return listOf(a, b) to now(run, a, b) }
         return null
     }
+    /** cells after the swap a<->b, given as where those flowers are now */
+    private fun now(cells: List<IntArray>, a: IntArray, b: IntArray) = cells.map { x -> if (x[0] == a[0] && x[1] == a[1]) b else if (x[0] == b[0] && x[1] == b[1]) a else x }.distinctBy { it[0] * COLS + it[1] }
     private suspend fun trainSetup() {
         forcedSwap = null; trainLit = emptyList()
         if (trainStep >= 8) { trainEnd(); return }
