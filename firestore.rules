@@ -29,6 +29,21 @@ service cloud.firestore {
 
       // Water gifts: one document per friend per day (id: <their Player ID>_<YYYYMMDD>), never changed after.
       // Only the garden's owner can read and clear them.
+      // Invites: written by a new player who reached Level 5 (id: their Player ID), only once per phone (see /devices).
+      // Only the inviter can read and clear them (10 diamonds each).
+      match /invites/{iid} {
+        allow create: if request.auth != null
+          && request.resource.data.keys().hasOnly(['from', 'name', 'dev', 'at'])
+          && request.resource.data.from is string && request.resource.data.from != pid && iid == request.resource.data.from
+          && request.resource.data.name is string && request.resource.data.name.size() <= 16
+          && request.resource.data.dev is string
+          && get(/databases/$(database)/documents/profiles/$(request.resource.data.from)).data.uid == request.auth.uid
+          && get(/databases/$(database)/documents/devices/$(request.resource.data.dev)).data.p == request.resource.data.from
+          && get(/databases/$(database)/documents/devices/$(request.resource.data.dev)).data.by == pid;
+        allow read, delete: if request.auth != null
+          && get(/databases/$(database)/documents/profiles/$(pid)).data.uid == request.auth.uid;
+      }
+
       match /water/{wid} {
         allow create: if request.auth != null
           && request.resource.data.keys().hasOnly(['from', 'name', 'day', 'at'])
@@ -72,6 +87,16 @@ service cloud.firestore {
 
     // Block & report: a player reports another player (id: <reporter Player ID>_<reported Player ID>).
     // Only the developer reads them (Firebase console); players can only create their own reports.
+    // One document per phone (a one-way code of the phone, never the raw id): the first invite counted on it.
+    // Created once, never read, changed or deleted by the app, so a phone can only be counted once.
+    match /devices/{dev} {
+      allow create: if request.auth != null && dev.matches('[0-9a-f]{32}')
+        && request.resource.data.keys().hasOnly(['by', 'p', 'at'])
+        && request.resource.data.by is string && request.resource.data.by.matches('FF[A-Z0-9]{6}')
+        && request.resource.data.p is string && request.resource.data.p != request.resource.data.by
+        && get(/databases/$(database)/documents/profiles/$(request.resource.data.p)).data.uid == request.auth.uid;
+    }
+
     match /reports/{rid} {
       allow create: if request.auth != null
         && request.resource.data.keys().hasOnly(['pid', 'name', 'by', 'why', 'at'])
