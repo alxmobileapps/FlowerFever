@@ -20,6 +20,42 @@ import org.json.JSONObject
 const val NAME_MAX = 12
 
 class SocialUi(val v: GameView, val save: Save, val so: Social, val host: Host) {
+    companion object {
+    /** The game on this phone already belongs to this account (saved to it before): keep the best of both (merge), so
+     *  play done offline on this phone is not lost. Otherwise (a new install, or another account's game) and the account
+     *  has progress and is at least as far: the account's game comes back whole — levels, stars, diamonds, garden, Player ID. Only purchases
+     *  made on this phone are kept. Saves from before acctUid existed count as this account's if they were ever saved. */
+    fun restore(local: JSONObject, cloud: JSONObject, uid: String): JSONObject {
+        val linked = if (local.has("acctUid")) local.optString("acctUid") == uid else local.has("acctAt")
+        // a phone that got further on its own (played without signing in) is never set back: best of both instead
+        if (linked || !hasProgress(cloud) || local.optInt("unlocked", 1) > cloud.optInt("unlocked", 1)) return merge(local, cloud)
+        val m = JSONObject(cloud.toString())
+        m.put("noAds", local.optBoolean("noAds") || cloud.optBoolean("noAds")); m.put("starterBought", local.optBoolean("starterBought") || cloud.optBoolean("starterBought"))
+        m.put("savedAt", maxOf(local.optLong("savedAt"), cloud.optLong("savedAt"))); m.put("acctUid", uid)
+        return m
+    }
+    fun hasProgress(x: JSONObject) = x.optInt("unlocked", 1) > 1 || (x.optJSONObject("stars")?.length() ?: 0) > 0 || (x.optJSONObject("farm")?.optInt("xp") ?: 0) > 0
+    /** mergeSaves of the current game */
+    fun merge(a: JSONObject, b: JSONObject): JSONObject {
+        val m = JSONObject(a.toString()); for (k in b.keys()) m.put(k, b.get(k))
+        m.put("unlocked", maxOf(a.optInt("unlocked", 1), b.optInt("unlocked", 1)))
+        for (k in listOf("stars", "best", "title", "rewarded", "planted")) { val o = JSONObject((a.optJSONObject(k) ?: JSONObject()).toString()); val bo = b.optJSONObject(k) ?: JSONObject()
+            for (i in bo.keys()) { val v = bo.get(i); o.put(i, if (v is Number) maxOf(o.optDouble(i, 0.0), v.toDouble()).let { d -> if (d == Math.floor(d)) d.toLong() else d } else (o.opt(i) ?: v)) }; m.put(k, o) }
+        fun prog(x: JSONObject): Int { val f = x.optJSONObject("farm"); return (x.optJSONObject("stars")?.length() ?: 0) + (f?.optInt("xp") ?: 0) + (if (f != null && f.has("coins") && f.optInt("coins") != 100) 1 else 0) }
+        val newer = if (prog(a) == 0 && prog(b) > 0) b else if (prog(b) == 0 && prog(a) > 0) a else if (a.optLong("savedAt") >= b.optLong("savedAt")) a else b
+        m.put("gems", newer.optInt("gems")); m.put("savedAt", maxOf(a.optLong("savedAt"), b.optLong("savedAt")))
+        val fa = a.optJSONObject("farm"); val fb = b.optJSONObject("farm"); val xa = fa?.optInt("xp") ?: 0; val xb = fb?.optInt("xp") ?: 0
+        val farm = if (fa == null) fb else if (fb == null) fa else if (xa != xb) (if (xa > xb) fa else fb) else if (newer === a) fa else fb; if (farm != null) m.put("farm", farm)
+        m.put("noAds", a.optBoolean("noAds") || b.optBoolean("noAds")); m.put("starterBought", a.optBoolean("starterBought") || b.optBoolean("starterBought"))
+        m.put("freeLife", maxOf(a.optInt("freeLife"), b.optInt("freeLife")))
+        val fr = org.json.JSONArray(); val seen = HashSet<String>(); val bf = b.optJSONArray("friends"); val af = a.optJSONArray("friends")
+        if (bf != null) for (i in 0 until bf.length()) bf.optJSONObject(i)?.let { fr.put(it); seen.add(it.optString("p")) }
+        if (af != null) for (i in 0 until af.length()) af.optJSONObject(i)?.let { if (seen.add(it.optString("p"))) fr.put(it) }
+        if (fr.length() > 0) m.put("friends", org.json.JSONArray().also { o -> for (i in 0 until minOf(60, fr.length())) o.put(fr.get(i)) })
+        return m
+    }
+
+    }
     interface Host {
         /** a real text box over the card at [r]; [style] "code" (Player ID) or "name" */
         fun field(r: RectF, text: String, max: Int, hint: String, style: String, onChange: (String) -> Unit, onEnter: () -> Unit)
@@ -225,30 +261,12 @@ class SocialUi(val v: GameView, val save: Save, val so: Social, val host: Host) 
         try {
             val cloud = try { Fb.loadCloud() } catch (e: Exception) { ready = false; so.scope.launch { kotlinx.coroutines.delay(30000); sync() }; return false }
             ready = true
-            if (cloud != null) { save.replaceAll(merge(s, cloud)); save.writeNow(); onRestored?.invoke(); so.topBackfill(3000) }   // the restored Player ID's best scores go to the Top 3 lists
+            val uid = Fb.user?.uid ?: return false
+            if (cloud != null) { save.replaceAll(restore(s, cloud, uid)); save.writeNow(); onRestored?.invoke(); so.topBackfill(3000) }   // the restored Player ID's best scores go to the Top 3 lists
+            if (s.optString("acctUid") != uid) { s.put("acctUid", uid); save.writeNow() }
             saveNow(); return cloud != null
         } finally { busy = false }
     }
-    /** mergeSaves of the current game */
-    fun merge(a: JSONObject, b: JSONObject): JSONObject {
-        val m = JSONObject(a.toString()); for (k in b.keys()) m.put(k, b.get(k))
-        m.put("unlocked", maxOf(a.optInt("unlocked", 1), b.optInt("unlocked", 1)))
-        for (k in listOf("stars", "best", "title", "rewarded", "planted")) { val o = JSONObject((a.optJSONObject(k) ?: JSONObject()).toString()); val bo = b.optJSONObject(k) ?: JSONObject()
-            for (i in bo.keys()) { val v = bo.get(i); o.put(i, if (v is Number) maxOf(o.optDouble(i, 0.0), v.toDouble()).let { d -> if (d == Math.floor(d)) d.toLong() else d } else (o.opt(i) ?: v)) }; m.put(k, o) }
-        fun prog(x: JSONObject): Int { val f = x.optJSONObject("farm"); return (x.optJSONObject("stars")?.length() ?: 0) + (f?.optInt("xp") ?: 0) + (if (f != null && f.has("coins") && f.optInt("coins") != 100) 1 else 0) }
-        val newer = if (prog(a) == 0 && prog(b) > 0) b else if (prog(b) == 0 && prog(a) > 0) a else if (a.optLong("savedAt") >= b.optLong("savedAt")) a else b
-        m.put("gems", newer.optInt("gems")); m.put("savedAt", maxOf(a.optLong("savedAt"), b.optLong("savedAt")))
-        val fa = a.optJSONObject("farm"); val fb = b.optJSONObject("farm"); val xa = fa?.optInt("xp") ?: 0; val xb = fb?.optInt("xp") ?: 0
-        val farm = if (fa == null) fb else if (fb == null) fa else if (xa != xb) (if (xa > xb) fa else fb) else if (newer === a) fa else fb; if (farm != null) m.put("farm", farm)
-        m.put("noAds", a.optBoolean("noAds") || b.optBoolean("noAds")); m.put("starterBought", a.optBoolean("starterBought") || b.optBoolean("starterBought"))
-        m.put("freeLife", maxOf(a.optInt("freeLife"), b.optInt("freeLife")))
-        val fr = org.json.JSONArray(); val seen = HashSet<String>(); val bf = b.optJSONArray("friends"); val af = a.optJSONArray("friends")
-        if (bf != null) for (i in 0 until bf.length()) bf.optJSONObject(i)?.let { fr.put(it); seen.add(it.optString("p")) }
-        if (af != null) for (i in 0 until af.length()) af.optJSONObject(i)?.let { if (seen.add(it.optString("p"))) fr.put(it) }
-        if (fr.length() > 0) m.put("friends", org.json.JSONArray().also { o -> for (i in 0 until minOf(60, fr.length())) o.put(fr.get(i)) })
-        return m
-    }
-
     // ---------- Profile ----------
     fun profile(back: () -> Unit) {
         val st = s.optJSONObject("stars") ?: JSONObject(); val stars = st.keys().asSequence().sumOf { st.optInt(it) }; val cleared = st.length(); val av = s.optString("avatar", "0").toIntOrNull() ?: 0

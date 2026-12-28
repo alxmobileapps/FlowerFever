@@ -58,7 +58,7 @@ class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String)
         root = Box {
             width = 911 * U; align = "center"
             // logo
-            box { height = 180 * U; m(0f, 0f, 14 * U, 0f); width = 911 * U; paintExtra = { ctx, r, t -> drawLogo(ctx, r, t) } }
+            box { height = 144 * U; m(0f, 0f, 14 * U, 0f); width = 911 * U; paintExtra = { ctx, r, t -> drawLogo(ctx, r, t) } }   // 80% of the first logo (Dec 28: so the last button is not cut)
             // pills
             box { row = true; gap = 25 * U; m(8 * U, 0f, 0f, 0f)
                 add(pill(274 * U, "start") { box { width = 100 * U; height = 100 * U; radius = 50 * U; bg = "rgb(253, 232, 238)"; shadow = "rgb(255, 255, 255) 0px 0px 0px ${5 * U}px"; p(11 * U); img = bmp("art/sprite_src_${save.s.optInt("avatar", 0)}.webp"); imgFit = "contain" }
@@ -176,7 +176,7 @@ class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String)
 
     // ---------- logo: "Flower ✿ Fever" ----------
     private fun drawLogo(ctx: Ctx, r: RectF, t: Long) {
-        val fs = 130 * u; val lh = fs * 1.25f; val f = Css.Font("Pacifico", fs, 400); val em = fs
+        val fs = 104 * u; val lh = fs * 1.25f; val f = Css.Font("Pacifico", fs, 400); val em = fs
         val w1 = Css.measure("Flower", f); val rb = .6f * em; val w2 = Css.measure("Fever", f); val gapL = .05f * em; val gapR = .03f * em
         val total = w1 + gapL + rb + gapR + w2; var x = r.centerX() - total / 2; val top = r.bottom - lh
         val sh = "0 0 ${.041f * em}px #fff,0 0 ${.081f * em}px #ff3fae,0 0 ${.135f * em}px #ff3fae," + listOf(".068 0", "-.068 0", "0 .068", "0 -.068", ".054 .054", "-.054 .054", ".054 -.054", "-.054 -.054", ".041 .081", "-.041 .081", ".081 .041", "-.081 .041", "0 .095").joinToString(",") { val (a, b) = it.split(" "); "${a.toFloat() * em}px ${b.toFloat() * em}px 0 #5a0718" } + ",0 0 ${.14f * em}px rgba(255,79,191,.75),0 0 ${.26f * em}px rgba(255,46,166,.4)"

@@ -151,6 +151,14 @@ class HomeRenderTest {
             val h2 = HomeScreen(s2, 2000, { n -> try { ctx.assets.open(n).use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } }, gardens)
             h2.build(393f, 851f); h2.stopIntro(); h2.drag(0f); bmp.eraseColor(0); h2.draw(g, 1000L); h2.draw(g, 1200L)
             File("build/screens/home_training.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        // the user's phone (Dec 28): 1189 x 2576 px at 3x, Level 526, weekly challenge done → the last button must fit
+        run { val s3 = com.alxmobileapps.flowerfever.game.Save(ctx); s3.unlocked = 526; s3.s.put("nick", "Old-but-Gold"); s3.s.put("weekly", s3.weekKey()); s3.s.put("daily", s3.todayKey())
+            val h3 = HomeScreen(s3, 2000, { n -> try { ctx.assets.open(n).use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } }, gardens)
+            h3.build(396.33f, 858.67f); h3.stopIntro(); h3.drag(0f)
+            val b3 = Bitmap.createBitmap(1189, 2576, Bitmap.Config.ARGB_8888); val g3 = Ctx(Canvas(b3)); g3.setTransform(3f, 0f, 0f, 3f, 0f, 0f)
+            h3.draw(g3, 1000L); h3.draw(g3, 1200L)
+            File("build/screens/home_tall.png").outputStream().use { b3.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            File("build/screens/home_tall.txt").writeText("root bottom ${h3.root.frame.bottom} of 858.67\n") }
         // long names get smaller letters inside the pill (12 = the new limit; 16 = a name made in the live apps)
         for ((k, n) in listOf("12" to "HariNgSabaw1", "16" to "WWWWWWWWWWWWWWWW")) {
             save.s.put("nick", n); h.build(393f, 851f); h.stopIntro(); h.drag(0f); bmp.eraseColor(0); h.draw(g, 1000L); h.draw(g, 1200L)
