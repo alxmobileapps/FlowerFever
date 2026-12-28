@@ -158,7 +158,11 @@ class HomeRenderTest {
             val b3 = Bitmap.createBitmap(1189, 2576, Bitmap.Config.ARGB_8888); val g3 = Ctx(Canvas(b3)); g3.setTransform(3f, 0f, 0f, 3f, 0f, 0f)
             h3.draw(g3, 1000L); h3.draw(g3, 1200L)
             File("build/screens/home_tall.png").outputStream().use { b3.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            File("build/screens/home_tall.txt").writeText("root bottom ${h3.root.frame.bottom} of 858.67\n") }
+            val tall = h3.root.frame.bottom
+            h3.build(396.33f, 760f); h3.stopIntro(); h3.drag(0f); b3.eraseColor(0); h3.draw(g3, 1000L); h3.draw(g3, 1200L)   // a shorter screen: Home shrinks to fit
+            File("build/screens/home_short.png").outputStream().use { b3.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            File("build/screens/home_tall.txt").writeText("root bottom $tall of 858.67; short screen: ${h3.root.frame.bottom} of 760\n")
+            org.junit.Assert.assertTrue(h3.root.frame.bottom <= 760f) }
         // long names get smaller letters inside the pill (12 = the new limit; 16 = a name made in the live apps)
         for ((k, n) in listOf("12" to "HariNgSabaw1", "16" to "WWWWWWWWWWWWWWWW")) {
             save.s.put("nick", n); h.build(393f, 851f); h.stopIntro(); h.drag(0f); bmp.eraseColor(0); h.draw(g, 1000L); h.draw(g, 1200L)

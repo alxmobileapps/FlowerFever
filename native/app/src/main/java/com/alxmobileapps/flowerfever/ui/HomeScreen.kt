@@ -48,8 +48,9 @@ class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String)
     private val WHITE_BTN = "rgb(255, 255, 255)"
     private fun btnShadow() = "rgb(243, 214, 226) 0px ${-4 * u}px 0px 0px inset, rgb(240, 191, 210) 0px ${9 * u}px 0px 0px"
 
+    private var squeeze = 1f
     fun build(w: Float, h: Float, navb: Float = 0f) {
-        W = w; H = h; u = min(min(W / 911f, (H - navb) / 1940f), .56f)
+        W = w; H = h; u = min(min(W / 911f, (H - navb) / 1940f), .56f) * squeeze
         val next = min(save.unlocked - 1, levelsCount - 1); val gi = next / 50
         val full = save.nightOpen(); NP = if (full) 8 else 4; KX = if (full) 1f else 17124f / 8580f
         val b0 = next / 5 * 5; val left = b0 + 5 - next; val finale = (b0 + 5) % 25 == 0
@@ -137,6 +138,8 @@ class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String)
             add(navRow("ui/friends.webp", "Friends' Gardens", friendsBadge.ifEmpty { null }, "#8a5ad8", true, playingNow.ifEmpty { null }) { actions?.friends() }.also { r -> if (friendsBadge.isNotEmpty()) r.kids.lastOrNull { it.text == friendsBadge }?.let { it.bg = "#d8eefc"; it.color = "#1d5f8a" } })
         }
         val (_, rh) = root.measure(911 * U)
+        // a phone whose letters run wider (a line wraps) can make Home taller than the screen: shrink it just enough
+        if (rh > H - navb - 4 && squeeze == 1f) { squeeze = (H - navb - 4) / rh; try { build(w, h, navb) } finally { squeeze = 1f }; return }
         root.place((W - 911 * U) / 2, max(0f, (H - rh) / 2), 911 * U, rh)   // in the middle when the screen is taller than Home
         root.find("map")?.let { map.set(it.frame) }
         layoutMap(gi)
