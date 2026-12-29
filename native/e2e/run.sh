@@ -1,28 +1,22 @@
 #!/bin/bash
-# Emulator test on Android 16 (API 36, the level Google Play now requires):
-# - a swipe up from the bottom edge must not press a Home button; a normal tap on "Friends' Gardens" still opens it
-# - the Back button (now delivered through OnBackInvokedDispatcher) closes the open screen, and at Home sends the app to the background
-# - no crash (billing 8, ads) in the log
+# Speed on phone vs tablet screens (Dec 30: "almost unplayable on an Android tablet", Honor/Huawei MatePad).
+# The same emulator is set to each screen size; Level 3 plays by itself for 50 s; the app logs its drawing times (FFPERF)
+# and Android's frame stats (gfxinfo) are saved per size.
 set -x
 OUT=/tmp/e2e; mkdir -p $OUT
 PKG=com.alxmobileapps.flowerfever.nativedev
-adb shell getprop ro.build.version.sdk > $OUT/sdk.txt
 adb install -r -g /tmp/apk.apk
-adb logcat -c
-adb shell am start -n $PKG/com.alxmobileapps.flowerfever.game.MainActivity
-shot() { sleep "$2"; adb exec-out screencap -p > $OUT/$1.png; }
-shot 01_home 40
-read W H < <(adb shell wm size | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p' | tail -1)
-adb shell input swipe $((W/2)) $((H-3)) $((W/2)) $((H*80/100)) 250
-shot 02_after_edge_swipe 3
-adb shell input tap $((W/2)) $((H*94/100))
-shot 03_after_tap 3
-adb shell input keyevent KEYCODE_BACK
-shot 04_after_back_from_gardens 3
-adb shell input keyevent KEYCODE_BACK
-sleep 3
-adb shell dumpsys activity activities | grep -E "topResumedActivity|ResumedActivity" > $OUT/05_after_back_at_home.txt
-adb shell am start -n $PKG/com.alxmobileapps.flowerfever.game.MainActivity
-shot 06_reopened 4
-adb logcat -d | grep -E "FATAL|AndroidRuntime|Billing|BillingClient" > $OUT/log.txt
+run() { name=$1; size=$2; dens=$3
+  adb shell wm size $size; adb shell wm density $dens; sleep 3
+  adb shell am force-stop $PKG; adb logcat -c; adb shell dumpsys gfxinfo $PKG reset > /dev/null
+  adb shell am start -n $PKG/com.alxmobileapps.flowerfever.game.MainActivity --ei bench 2
+  sleep 25; adb exec-out screencap -p > $OUT/${name}.png; adb shell dumpsys gfxinfo $PKG reset > /dev/null; sleep 40
+  adb logcat -d -s FFPERF:I > $OUT/${name}_perf.txt
+  adb shell dumpsys gfxinfo $PKG > $OUT/${name}_gfx_full.txt
+  grep -E "Total frames|Janky|percentile|Number|GPU" $OUT/${name}_gfx_full.txt | head -20 > $OUT/${name}_gfx.txt
+}
+run phone 1080x2340 420
+run matepad 1200x2000 240
+run tablet 1600x2560 320
+adb shell wm size reset; adb shell wm density reset
 true
