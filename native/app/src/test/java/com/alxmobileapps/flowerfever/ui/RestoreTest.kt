@@ -20,6 +20,7 @@ class RestoreTest {
         assertEquals(5000, m.optJSONObject("farm")!!.optInt("xp"))
         assertEquals(2, m.optJSONObject("stars")!!.optInt("1")); assertEquals(9000, m.optInt("best").let { m.optJSONObject("best")!!.optInt("0") })
         assertTrue(m.optBoolean("noAds"))                                                       // a purchase on this phone is kept
+        assertTrue(m.optBoolean("trained"))
         assertEquals("uidA", m.optString("acctUid"))
     }
     @Test fun sameAccountPhoneKeepsBestOfBoth() {

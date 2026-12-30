@@ -31,6 +31,7 @@ class SocialUi(val v: GameView, val save: Save, val so: Social, val host: Host) 
         if (linked || !hasProgress(cloud) || local.optInt("unlocked", 1) > cloud.optInt("unlocked", 1)) return merge(local, cloud)
         val m = JSONObject(cloud.toString())
         m.put("noAds", local.optBoolean("noAds") || cloud.optBoolean("noAds")); m.put("starterBought", local.optBoolean("starterBought") || cloud.optBoolean("starterBought"))
+        if (local.optBoolean("trained") || cloud.optBoolean("trained")) m.put("trained", true)   // the Level 1 training was already done on this phone
         m.put("savedAt", maxOf(local.optLong("savedAt"), cloud.optLong("savedAt"))); m.put("acctUid", uid)
         return m
     }
