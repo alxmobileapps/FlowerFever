@@ -34,6 +34,11 @@ class SocialUi(val v: GameView, val save: Save, val so: Social, val host: Host) 
         m.put("savedAt", maxOf(local.optLong("savedAt"), cloud.optLong("savedAt"))); m.put("acctUid", uid)
         return m
     }
+    /** what stays on the phone after signing out: purchases (they belong to the store account) and "training done";
+     *  settings live in Save.kv and stay too. Everything else starts again like a new install, with a new Player ID. */
+    fun freshAfterSignOut(old: JSONObject): JSONObject = JSONObject().apply {
+        for (k in listOf("noAds", "starterBought", "trained")) if (old.has(k)) put(k, old.get(k))
+    }
     fun hasProgress(x: JSONObject) = x.optInt("unlocked", 1) > 1 || (x.optJSONObject("stars")?.length() ?: 0) > 0 || (x.optJSONObject("farm")?.optInt("xp") ?: 0) > 0
     /** mergeSaves of the current game */
     fun merge(a: JSONObject, b: JSONObject): JSONObject {
@@ -240,8 +245,18 @@ class SocialUi(val v: GameView, val save: Save, val so: Social, val host: Host) 
                     add(Cards.p(if (had) "Your progress is back: Level ${s.optInt("unlocked", 1)}, ${save.gems} diamonds." else "Your progress now saves to your Google account. Sign in on any phone to keep playing."))
                     add(Cards.btns { add(Cards.btn("OK") { after() }) }) }) } }
     }
-    private fun signOutAsk(again: () -> Unit) = show(Cards.card { add(Cards.ribbon("Google account")); add(Cards.h2("Sign out?")); add(Cards.p("Your progress stays on this phone. It stops saving to your Google account until you sign in again."))
-        add(Cards.btns { add(Cards.btn("Sign out") { so.scope.launch { saveNow(); ready = false; Fb.signOut(); again() } }); add(Cards.btn("Cancel", "alt") { again() }) }) })
+    /** Signing out removes the game from this phone (Dec 30, user's rule): otherwise the next account signed in on this
+     *  phone would take it over. It is saved to the account first; if that fails nothing is signed out or removed. */
+    private fun signOutAsk(again: () -> Unit) = show(Cards.card { add(Cards.ribbon("Google account")); add(Cards.h2("Sign out?")); add(Cards.p("Your progress is saved to your Google account and will be removed from this phone. Sign in again to get it back."))
+        add(Cards.btns { add(Cards.btn("Sign out") { so.scope.launch {
+            while (writing) kotlinx.coroutines.delay(100)
+            val ok = ready && Fb.user != null && try { Fb.saveCloud(copyOf()) } catch (e: Exception) { false }
+            if (!ok) { show(Cards.card { add(Cards.ribbon("Google account")); add(Cards.h2("Can't reach your account")); add(Cards.p("Connect to the internet and try again. Nothing was removed."))
+                add(Cards.btns { add(Cards.btn("OK") { again() }) }) }); return@launch }
+            ready = false; Fb.signOut()
+            save.replace(freshAfterSignOut(s)); save.writeNow()
+            (v.context as? android.app.Activity)?.recreate() ?: again()
+        } }); add(Cards.btn("Cancel", "alt") { again() }) }) })
     private fun deleteAsk(again: () -> Unit) = show(Cards.card { add(Cards.ribbon("Google account")); add(Cards.h2("Delete your account?")); add(Cards.p("This deletes your Flower Fever account and the progress saved in the cloud. Your game stays on this phone. This can't be undone."))
         add(Cards.btns { add(Cards.btn("Delete") { so.scope.launch { so.forget(); Fb.deleteData(); s.remove("acctAt"); save.persist(); again() } }); add(Cards.btn("Cancel", "alt") { again() }) }) })
 

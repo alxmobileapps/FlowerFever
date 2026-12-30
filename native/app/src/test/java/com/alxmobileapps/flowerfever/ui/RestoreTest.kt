@@ -36,6 +36,14 @@ class RestoreTest {
         val m = SocialUi.restore(phone, account, "uidA")
         assertEquals(600, m.optInt("unlocked"))
     }
+    @Test fun signOutLeavesOnlyPurchasesAndTraining() {
+        val m = SocialUi.freshAfterSignOut(JSONObject(account.toString()).put("noAds", true).put("trained", true))
+        assertFalse(m.has("pid")); assertFalse(m.has("unlocked")); assertFalse(m.has("gems")); assertFalse(m.has("farm")); assertFalse(m.has("acctAt"))
+        assertTrue(m.optBoolean("noAds")); assertTrue(m.optBoolean("trained"))
+        // and the next account signed in on this phone gets its own game back, not this one
+        val other = JSONObject("""{"pid":"FFOTHER1","unlocked":40,"gems":30,"stars":{"0":1}}""")
+        assertEquals("FFOTHER1", SocialUi.restore(m.put("unlocked", 1), other, "uidB").optString("pid"))
+    }
     @Test fun emptyAccountTakesThePhoneGame() {
         val m = SocialUi.restore(fresh(), JSONObject("""{"unlocked":1}"""), "uidA")
         assertEquals("FFNEW001", m.optString("pid")); assertEquals(3, m.optInt("unlocked"))
