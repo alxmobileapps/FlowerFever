@@ -1,0 +1,18 @@
+--------- beginning of main
+I/FFPERF  ( 2233): frames=5 gaps>25ms=4 draw>8ms=4 avg=1512.31 max=7427.6 update=0.20 cover=6.92 rays=0.01 glow=0.02 board=123.45 praise=0.00 hud=499.83 party=0.00 flies=0.00 btns=0.00 pops=0 busy=true
+I/FFPERF  ( 2233): frames=17 gaps>25ms=17 draw>8ms=17 avg=61.57 max=102.0 update=0.30 cover=0.37 rays=0.00 glow=0.03 board=9.05 praise=0.00 hud=50.14 party=0.96 flies=0.03 btns=0.00 pops=0 busy=true
+I/FFPERF  ( 2233): frames=13 gaps>25ms=13 draw>8ms=13 avg=81.77 max=251.2 update=0.27 cover=0.08 rays=0.00 glow=0.20 board=20.18 praise=16.58 hud=36.56 party=7.13 flies=0.04 btns=0.00 pops=0 busy=true
+I/FFPERF  ( 2233): frames=5 gaps>25ms=5 draw>8ms=5 avg=95.50 max=158.5 update=0.46 cover=0.10 rays=3.73 glow=0.03 board=41.14 praise=0.34 hud=30.28 party=17.13 flies=1.72 btns=0.00 pops=0 busy=true
+I/FFPERF  ( 2233): frames=11 gaps>25ms=11 draw>8ms=11 avg=96.52 max=154.5 update=1.89 cover=0.41 rays=0.00 glow=0.02 board=32.60 praise=0.00 hud=43.50 party=18.03 flies=0.02 btns=0.00 pops=0 busy=true
+I/FFPERF  ( 2233): frames=15 gaps>25ms=15 draw>8ms=15 avg=89.35 max=166.1 update=0.67 cover=0.08 rays=0.00 glow=0.16 board=32.50 praise=0.00 hud=33.70 party=21.86 flies=0.17 btns=0.00 pops=0 busy=true
+I/FFPERF  ( 2233): frames=14 gaps>25ms=14 draw>8ms=14 avg=101.53 max=190.6 update=0.28 cover=0.07 rays=0.00 glow=0.02 board=29.00 praise=0.00 hud=42.16 party=29.91 flies=0.04 btns=0.00 pops=0 busy=true
+I/FFPERF  ( 2233): frames=15 gaps>25ms=15 draw>8ms=15 avg=100.32 max=132.7 update=0.71 cover=0.10 rays=0.00 glow=0.02 board=26.91 praise=0.00 hud=41.71 party=30.78 flies=0.04 btns=0.00 pops=0 busy=true
+I/FFPERF  ( 2233): frames=15 gaps>25ms=15 draw>8ms=15 avg=76.86 max=151.0 update=0.32 cover=1.23 rays=0.00 glow=0.03 board=21.44 praise=0.00 hud=35.88 party=17.39 flies=0.00 btns=0.00 pops=0 busy=true
+I/FFPERF  ( 2233): frames=16 gaps>25ms=16 draw>8ms=16 avg=77.63 max=113.0 update=0.62 cover=0.10 rays=0.00 glow=0.02 board=24.46 praise=0.00 hud=30.47 party=20.57 flies=1.34 btns=0.00 pops=0 busy=false
+I/FFPERF  ( 2233): frames=12 gaps>25ms=12 draw>8ms=12 avg=109.18 max=169.3 update=1.70 cover=0.26 rays=0.00 glow=0.64 board=32.82 praise=8.82 hud=36.29 party=28.56 flies=0.05 btns=0.00 pops=0 busy=false
+I/FFPERF  ( 2233): frames=11 gaps>25ms=11 draw>8ms=11 avg=77.72 max=145.9 update=0.30 cover=0.38 rays=0.00 glow=0.02 board=21.61 praise=0.35 hud=33.51 party=21.35 flies=0.03 btns=0.00 pops=0 busy=true
+I/FFPERF  ( 2233): frames=7 gaps>25ms=7 draw>8ms=7 avg=127.98 max=169.7 update=0.50 cover=0.16 rays=0.00 glow=0.70 board=42.45 praise=0.00 hud=56.27 party=27.73 flies=0.07 btns=0.00 pops=0 busy=true
+I/FFPERF  ( 2233): frames=12 gaps>25ms=12 draw>8ms=12 avg=109.11 max=157.9 update=5.71 cover=0.06 rays=0.00 glow=2.33 board=37.59 praise=0.00 hud=37.77 party=25.51 flies=0.04 btns=0.01 pops=0 busy=true
+I/FFPERF  ( 2233): frames=11 gaps>25ms=11 draw>8ms=11 avg=110.14 max=174.3 update=0.68 cover=0.09 rays=2.01 glow=2.35 board=39.11 praise=0.00 hud=42.98 party=22.57 flies=0.01 btns=0.00 pops=24 busy=true
+I/FFPERF  ( 2233): frames=7 gaps>25ms=7 draw>8ms=7 avg=169.94 max=240.1 update=1.73 cover=0.23 rays=7.13 glow=1.55 board=68.60 praise=0.00 hud=41.26 party=48.37 flies=1.01 btns=0.00 pops=24 busy=true
+I/FFPERF  ( 2233): frames=10 gaps>25ms=10 draw>8ms=10 avg=155.36 max=228.1 update=2.33 cover=1.98 rays=6.99 glow=0.60 board=53.28 praise=0.00 hud=51.04 party=38.97 flies=0.02 btns=0.00 pops=60 busy=true
