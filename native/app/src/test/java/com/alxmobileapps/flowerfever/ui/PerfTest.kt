@@ -43,6 +43,13 @@ class PerfTest {
             out.append("%-10s avg=%sms max=%.1f update=%s ".format(name, ms(tot), mx / 1e6, ms(upd)) + names.indices.joinToString(" ") { "${names[it]}=${ms(screen.perf[it])}" } + "\n")
         }
         File("build/screens").mkdirs()
+        // a tablet first (MatePad-like: 1600 x 2560 px at 2x = 800 x 1280 dp), then the phone
+        run { val tb = Bitmap.createBitmap(1600, 2560, Bitmap.Config.ARGB_8888); val tg = Ctx(Canvas(tb)); art.DPR = 2f; screen.layout(800f, 1280f); screen.hudChanged(0)
+            fun trun(name: String, setup: () -> Unit) { setup(); screen.perf.fill(0); var tot = 0L; repeat(30) { val t = scene.now(); val a = System.nanoTime(); scene.update(t, 16f); tg.setTransform(2f, 0f, 0f, 2f, 0f, 0f); screen.draw(tg, t); tot += System.nanoTime() - a; Thread.sleep(16) }
+                out.append("TABLET %-10s avg=%.1fms ".format(name, tot / 1e6 / 30) + names.indices.joinToString(" ") { "${names[it]}=${"%.1f".format(screen.perf[it] / 1e6 / 30)}" } + "\n") }
+            trun("idle") {}; trun("stripewrap") { val c = 4; val r = 4; for (d in -1..1) { scene.beam('h', r + d, 1, 1); scene.beam('v', c + d, 2, 1) }; scene.shake(10) }
+            File("build/screens/perf_tablet.png").outputStream().use { tb.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            art.DPR = 2.8f; screen.layout(386f, 836f); screen.hudChanged(0) }
         run("idle") {}
         run("praise") { screen.showPraise("Gorgeous!", false, scene.now()) }
         run("bigpraise") { screen.showPraise("Magnificent!", true, scene.now()) }

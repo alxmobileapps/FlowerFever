@@ -136,7 +136,7 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
         }
         if (!started) return
         val pf0 = if (screen.perfOn) System.nanoTime() else 0L
-        val t = scene.now(); val dt = min(40L, t - last).toFloat().coerceAtLeast(0f); last = t
+        val t = scene.now(); val dt = min(100L, t - last).toFloat().coerceAtLeast(0f); last = t
         if (scene.showerTurbo) repeat(30) { scene.gameOff += 40; scene.update(t, 40f) } else scene.update(t, if (scene.fastFwd) dt * scene.SHOWER_FAST_SPEED else dt)
         val pfU = if (screen.perfOn) System.nanoTime() - pf0 else 0L
         val d = art.DPR

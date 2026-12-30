@@ -42,7 +42,7 @@ class BoardView(context: Context, val art: Art, levels: List<org.json.JSONObject
 
     override fun onDraw(canvas: Canvas) {
         if (runCatching { game.board }.isFailure) return
-        val t = scene.now(); val dt = min(40L, t - last).toFloat().coerceAtLeast(0f); last = t
+        val t = scene.now(); val dt = min(100L, t - last).toFloat().coerceAtLeast(0f); last = t
         if (scene.showerTurbo) repeat(30) { scene.gameOff += 40; scene.update(t, 40f) } else scene.update(t, if (scene.fastFwd) dt * scene.SHOWER_FAST_SPEED else dt)
         c2.reset(canvas); val d = art.DPR
         c2.setTransform(d, 0f, 0f, d, ox * d, oy * d)

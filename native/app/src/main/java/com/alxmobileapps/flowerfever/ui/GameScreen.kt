@@ -378,7 +378,7 @@ class GameScreen(val art: Art, val scene: BoardScene, private val bitmaps: (Stri
         ctx.restore()
     }
     fun draw(ctx: Ctx, t: Long) {
-        val dt = if (lastT == 0L) 16f else min(40L, t - lastT).toFloat(); lastT = t
+        val dt = if (lastT == 0L) 16f else min(100L, t - lastT).toFloat(); lastT = t
         var p0 = if (perfOn) System.nanoTime() else 0L
         fun mark(i: Int) { if (perfOn) { val n = System.nanoTime(); perf[i] += n - p0; p0 = n } }
         drawCover(ctx, bg); mark(0)

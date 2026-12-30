@@ -70,7 +70,7 @@ class MapScreen(val save: Save, val levelsCount: Int, val sprites: Map<String, B
     fun drag(dy: Float) { vel = 0f; scroll = (scroll - dy).coerceIn(0f, maxScroll) }
     private var lastT = 0L
     fun draw(ctx: Ctx, t: Long) {
-        val dt = if (lastT == 0L) 16f else min(40L, t - lastT).toFloat(); lastT = t
+        val dt = if (lastT == 0L) 16f else min(100L, t - lastT).toFloat(); lastT = t
         if (abs(vel) > .01f) { scroll = (scroll - vel * dt).coerceIn(0f, maxScroll); vel *= .95f.pow(dt / 16f) }
         ctx.fillStyle = "rgb(251, 243, 228)"; ctx.fillRect(0, -200, W, H + 400)
         drawHeader(ctx)
