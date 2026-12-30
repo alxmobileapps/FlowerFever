@@ -99,7 +99,7 @@ class HomeScreen(val save: Save, val levelsCount: Int, private val bmp: (String)
                 val lives = save.lives()
                 paintExtra = { ctx, r, _ ->
                     // a new install plays Level 1 as a training
-                    val train = next == 0 && save.unlocked <= 1 && save.stars(0) <= 0 && !save.s.optBoolean("trained")
+                    val train = next == 0 && save.unlocked <= 1 && save.stars(0) <= 0 && !(save.s.optBoolean("trained") || save.s.optInt("trained") != 0)
                     val label = if (train) "Play Level 1 (Training)" else "Play Level ${next + 1}"
                     val room = r.width() - 2 * 30 * U - 108 * U - 200 * U   // the play icon on the left, the lives on the right
                     var fsz = 68 * U; while (fsz > 36 * U && Css.measure(label, Css.Font(Css.BALOO, fsz, 800)) > room) fsz -= 2 * U

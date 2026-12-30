@@ -103,7 +103,7 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
         levelIdx = i; challenge = asChallenge; lifeHeld = false; continued = 0; roundCounted = false; lifePaidUses = 0; adLifeUsed = false; switchUsed = false
         v.startLevel(i, asChallenge); v.sound?.pick(i)
         // a new install plays Level 1 as a training: build each power-up, read what it does, use it
-        if (i == 0 && !asChallenge && save.unlocked <= 1 && save.stars(0) <= 0 && !save.s.optBoolean("trained")) game.startTraining()
+        if (i == 0 && !asChallenge && save.unlocked <= 1 && save.stars(0) <= 0 && !(save.s.optBoolean("trained") || save.s.optInt("trained") != 0)) game.startTraining()
         v.scene.busy = true; showStart()
     }
     private fun mmss(ms: Long): String { val m = ms / 60000; val s = (ms / 1000) % 60; return "$m:${s.toString().padStart(2, '0')}" }
