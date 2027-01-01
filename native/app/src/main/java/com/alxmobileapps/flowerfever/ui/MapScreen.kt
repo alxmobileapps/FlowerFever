@@ -138,7 +138,7 @@ class MapScreen(val save: Save, val levelsCount: Int, val sprites: Map<String, B
         val c = Box { maxW = 360f; bg = "#fff8f1"; radius = 24f; p(18f, 14f, 12f, 14f); shadow = "0 10px 30px rgba(0,0,0,.3)"; align = "center"
             txt("🏆 Leaderboard") { font = Css.Font(Css.BALOO, 24f, 800); color = "#6b2147"; lineH = 28f; textAlign = "center" }
             txt("Players at Level 100 and up · Medals = 1st, 2nd, 3rd places in level Top 3") { font = Css.Font(Css.NUNITO, 13f, 700); color = soft; lineH = 17f; textAlign = "center"; m(2f, 0f, 10f, 0f) }
-            fun row(rank: String, name: String, g: String, sv: String, b: String, lv: String, head: Boolean = false, me: Boolean = false, p: String = "") = box { row = true;
+            fun Box.row(rank: String, name: String, g: String, sv: String, b: String, lv: String, head: Boolean = false, me: Boolean = false, p: String = "") = box { row = true;
                 // tapping another player's row (the whole row, so it is easy to hit) opens their garden
                 if (!head && !me && p.isNotEmpty()) onTap = { card = null; onVisitPlayer?.invoke(Player(p, name, 0, 0, 0L, isFriend(p))) }; align = "center"; self = "stretch"; gap = 4f
                 p(7f, 8f, 7f, 8f); m(0f, 0f, 5f, 0f); radius = 12f; if (me) bg = "#fde3ee" else if (!head) bg = "#fff"
