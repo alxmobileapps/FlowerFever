@@ -66,8 +66,9 @@ class MapScreen(val save: Save, val levelsCount: Int, val sprites: Map<String, B
         pics[pg] = b; return b
     }
 
-    fun fling(v: Float) { vel = v }
-    fun drag(dy: Float) { vel = 0f; scroll = (scroll - dy).coerceIn(0f, maxScroll) }
+    fun fling(v: Float) { if (card == null) vel = v }
+    private var boardList: Box? = null; private var boardScrollTo = -1
+    fun drag(dy: Float) { vel = 0f; if (card != null) { boardList?.scrollBy(dy); return }; scroll = (scroll - dy).coerceIn(0f, maxScroll) }
     private var lastT = 0L
     fun draw(ctx: Ctx, t: Long) {
         val dt = if (lastT == 0L) 16f else min(100L, t - lastT).toFloat(); lastT = t
@@ -126,6 +127,7 @@ class MapScreen(val save: Save, val levelsCount: Int, val sprites: Map<String, B
         return if (m < 10) " · 🟢 Playing now" else if (m < 60) " · played ${max(1, Math.round(m).toInt())} min ago" else if (m < 1440) " · played ${Math.round(m / 60)} h ago" else if (m < 2880) " · played yesterday" else "" }
     /** Leaderboard: gold, silver and bronze levels (1st, 2nd, 3rd in a level's Top 3), ranked like the Olympics, and max level */
     private fun boardCard(d: Pair<List<com.alxmobileapps.flowerfever.social.Social.BoardRow>, com.alxmobileapps.flowerfever.social.Social.BoardRow?>?, offline: Boolean = false) {
+        boardList = null
         val ink = "#5a2e44"; val soft = "#8a5e6e"; val cw = min(360f, scene.width() - 24f)
         val nameW = cw - 28f - 16f - 26f - 3 * 38f - 50f - 5 * 4f
         /** a long name gets smaller letters (down to 12), past that it ends in "…" — names never wrap */
@@ -135,7 +137,7 @@ class MapScreen(val save: Save, val levelsCount: Int, val sprites: Map<String, B
             return (if (t == n) t else t.trimEnd() + "…") to fs }
         val c = Box { maxW = 360f; bg = "#fff8f1"; radius = 24f; p(18f, 14f, 12f, 14f); shadow = "0 10px 30px rgba(0,0,0,.3)"; align = "center"
             txt("🏆 Leaderboard") { font = Css.Font(Css.BALOO, 24f, 800); color = "#6b2147"; lineH = 28f; textAlign = "center" }
-            txt("Medals = 1st, 2nd, 3rd places in level Top 3") { font = Css.Font(Css.NUNITO, 13f, 700); color = soft; lineH = 17f; textAlign = "center"; m(2f, 0f, 10f, 0f) }
+            txt("Players at Level 100 and up · Medals = 1st, 2nd, 3rd places in level Top 3") { font = Css.Font(Css.NUNITO, 13f, 700); color = soft; lineH = 17f; textAlign = "center"; m(2f, 0f, 10f, 0f) }
             fun row(rank: String, name: String, g: String, sv: String, b: String, lv: String, head: Boolean = false, me: Boolean = false, p: String = "") = box { row = true;
                 // tapping another player's row (the whole row, so it is easy to hit) opens their garden
                 if (!head && !me && p.isNotEmpty()) onTap = { card = null; onVisitPlayer?.invoke(Player(p, name, 0, 0, 0L, isFriend(p))) }; align = "center"; self = "stretch"; gap = 4f
@@ -149,16 +151,22 @@ class MapScreen(val save: Save, val levelsCount: Int, val sprites: Map<String, B
             when {
                 d == null -> txt("Loading…") { font = Css.Font(Css.NUNITO, 16f, 800); color = soft; lineH = 22f; m(16f, 0f, 16f, 0f) }
                 offline -> txt("No connection. Try again later.") { font = Css.Font(Css.NUNITO, 16f, 800); color = soft; lineH = 22f; textAlign = "center"; m(16f, 0f, 16f, 0f) }
-                d.first.isEmpty() -> txt("No medals yet. Get into a level's Top 3 to be the first!") { font = Css.Font(Css.NUNITO, 16f, 800); color = soft; lineH = 22f; textAlign = "center"; m(16f, 0f, 16f, 0f) }
                 else -> { val mine = save.s.optString("pid")
-                    row("#", "Player", "🥇", "🥈", "🥉", "Max Lv", head = true)
-                    for (r in d.first) row("${r.rank}", r.n, "${r.g}", "${r.s}", "${r.b}", if (r.lv > 0) "${r.lv}" else "–", me = r.p == mine, p = r.p)
-                    d.second?.let { r -> txt("⋯") { font = Css.Font(Css.NUNITO, 16f, 800); color = soft; lineH = 14f; textAlign = "center"; m(0f, 0f, 5f, 0f) }
-                        row("${r.rank}", r.n, "${r.g}", "${r.s}", "${r.b}", if (r.lv > 0) "${r.lv}" else "–", me = true) } }
+                    if (d.first.isEmpty()) txt("No players at Level 100 yet. Be the first!") { font = Css.Font(Css.NUNITO, 16f, 800); color = soft; lineH = 22f; textAlign = "center"; m(16f, 0f, 16f, 0f) }
+                    else { row("#", "Player", "🥇", "🥈", "🥉", "Max Lv", head = true)
+                        // everyone at Level 100 and up: the list scrolls (MapScreen.drag moves it while this card is open)
+                        val list = box { self = "stretch"; maxH = max(160f, scene.height() * .5f)
+                            for (r in d.first) row("${r.rank}", r.n, "${r.g}", "${r.s}", "${r.b}", if (r.lv > 0) "${r.lv}" else "–", me = r.p == mine, p = r.p) }
+                        boardList = list
+                        if (d.second == null) d.first.indexOfFirst { it.p == mine }.takeIf { it > 4 }?.let { boardScrollTo = it } }
+                    d.second?.let { r -> txt("Reach Level 100 to join the Leaderboard") { font = Css.Font(Css.NUNITO, 14f, 800); color = "#c2185b"; lineH = 18f; textAlign = "center"; m(8f, 0f, 0f, 0f) }
+                        txt("You are at Level ${r.lv}") { font = Css.Font(Css.NUNITO, 13f, 700); color = soft; lineH = 17f; textAlign = "center"; m(2f, 0f, 0f, 0f) } } }
             }
             add(Cards.btn("Close", "alt") { card = null }.also { it.self = "stretch"; it.m(12f, 0f, 0f, 0f) })
         }
         c.width = cw; val (_, h) = c.measure(cw); c.place(scene.centerX() - cw / 2, scene.centerY() - h / 2, cw, h); card = c
+        // open with this player's own row in view
+        boardList?.let { l -> if (boardScrollTo > 0 && l.kids.size > boardScrollTo) { l.scrollBy(-(l.kids[boardScrollTo].frame.top - l.frame.top - l.frame.height() / 2)) }; boardScrollTo = -1 }
     }
     private fun playerCard(pl: Player, reported: Boolean = false) {
         val fr = isFriend(pl.p); val name = if (fr) pl.name else pl.name.trim().split(Regex("\\s+")).firstOrNull() ?: ""

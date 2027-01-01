@@ -50,10 +50,10 @@ object Farm {
     /** id, name, Garden Level, price, max owned, what it does, kind of moving */
     class Pet(val k: String, val n: String, val lv: Int, val price: Int, val max: Int, val what: String, val kind: String)
     val PETS = listOf(Pet("bee", "Honeybee", 1, 120, 3, "+5% coins from every flower you pick", "bee"), Pet("monarch", "Monarch butterfly", 2, 400, 2, "Flowers grow 5% faster", "flutter"),
-        Pet("ladybug", "Ladybug", 3, 150, 2, "Crawls happily around the garden", "walk"), Pet("bluefly", "Blue butterfly", 5, 700, 2, "Flowers grow 5% faster", "flutter"),
-        Pet("dragonfly", "Dragonfly", 7, 500, 2, "Zips over your flower beds", "dart"), Pet("firefly", "Fireflies", 9, 700, 1, "Little lights that glow all day", "glow"),
-        Pet("songbird", "Bluebird", 11, 1000, 1, "Hops about and sings in your garden", "bird"), Pet("hummingbird", "Hummingbird", 13, 1300, 1, "Visits your flowers", "hover"),
-        Pet("bunny", "Bunny", 15, 1800, 1, "Hops around the lawn", "hop"))
+        Pet("ladybug", "Ladybug", 3, 150, 2, "Flowers stay fresh 1 hour longer", "walk"), Pet("bluefly", "Blue butterfly", 5, 700, 2, "Flowers grow 5% faster", "flutter"),
+        Pet("dragonfly", "Dragonfly", 7, 500, 2, "+5% Garden XP from every flower you pick", "dart"), Pet("firefly", "Fireflies", 9, 700, 1, "Flowers stay fresh 2 hours longer", "glow"),
+        Pet("songbird", "Bluebird", 11, 1000, 1, "+10% coins from every flower you pick", "bird"), Pet("hummingbird", "Hummingbird", 13, 1300, 1, "Flowers grow 10% faster", "hover"),
+        Pet("bunny", "Bunny", 15, 1800, 1, "Flowers stay fresh 3 hours longer", "hop"))
     val PET_SIZE = mapOf("bee" to 9f, "monarch" to 10f, "bluefly" to 10f, "ladybug" to 6.5f, "dragonfly" to 12f, "firefly" to 5.5f, "songbird" to 11f, "hummingbird" to 11f, "bunny" to 12f)
     val RARITY_ORDER = mapOf("Common" to 0, "Uncommon" to 1, "Rare" to 2, "Epic" to 3, "Legendary" to 4)
     val PLANT_XP = mapOf("Common" to 1, "Uncommon" to 2, "Rare" to 4, "Epic" to 6, "Legendary" to 10)
@@ -95,7 +95,7 @@ object Farm {
 
     // ---------- the save ----------
     fun farm(save: Save): JSONObject {
-        val f = save.farm()
+        val f = save.farm(); cur = f
         if (HOUSES.none { it.k == f.optString("house") }) { f.put("house", "h1"); f.put("houses", JSONArray().put("h1")) }
         val beds = f.optJSONArray("beds") ?: JSONArray().also { f.put("beds", it) }
         for (i in BEDS.indices) { val s = beds.optJSONObject(i) ?: JSONObject().put("open", 0).also { beds.put(i, it) }
@@ -109,16 +109,20 @@ object Farm {
     class Level(val lv: Int, val xp: Int, val need: Int)
     fun level(xp0: Int): Level { var xp = xp0; var lv = 1; var need = 15; while (xp >= need) { xp -= need; lv++; need = 10 + 5 * lv }; return Level(lv, xp, need) }
     fun chaptersDone(save: Save, chapters: Int): Int { var n = 0; for (c in 0 until chapters) if (save.stars(c * 25 + 24) > 0) n++; return n }
-    fun plotState(p: JSONObject?, now: Long = System.currentTimeMillis()): String { if (p == null) return "empty"; val left = p.optLong("at") + p.optDouble("ms").toLong() - now
-        return if (left <= 0) "ready" else if (1 - left.toDouble() / p.optDouble("ms") < .5) "sprout" else "bud" }
+    /** the garden of the current game (set by farm()): wilting needs its animals and wiltFrom */
+    var cur: JSONObject? = null
+    fun plotState(p: JSONObject?, now: Long = System.currentTimeMillis(), f: JSONObject? = cur): String { if (p == null) return "empty"; val left = p.optLong("at") + p.optDouble("ms").toLong() - now
+        return if (left <= 0) (if (f != null && now >= Care.wiltAt(p, f)) "wilted" else "ready") else if (1 - left.toDouble() / p.optDouble("ms") < .5) "sprout" else "bud" }
     fun plotImg(p: JSONObject?, st: String) = if (st == "empty" || p == null) null else if (st == "sprout") "art/farm_img_sprout.webp" else if (st == "bud") "art/farm_img_bud.webp" else brImg(p.optString("b"))
     fun fmtLeft(ms: Long): String { val s = max(0L, ceil(ms / 1000.0).toLong()); val h = s / 3600; val m = (s / 60) % 60; return if (h > 0) "${h}h ${m}m" else if (m > 0) "${m}m ${s % 60}s" else "${s}s" }
     fun sellXP(sd: Seed) = if (sd.t != null) sd.xp else mapOf("Common" to 1, "Uncommon" to 2, "Rare" to 4, "Epic" to 5, "Legendary" to 7)[sd.r] ?: 1
     fun buyXP(price: Int) = ceil(price / 100.0).toInt()
     fun petCount(f: JSONObject, id: String) = f.optJSONObject("pets")?.optInt(id, 0) ?: 0
     fun petPrice(p: Pet, n: Int) = jsRound(p.price * (1 + n * .5) / 10) * 10
-    fun beeBonus(f: JSONObject) = 1 + .05 * petCount(f, "bee")
-    fun growMul(f: JSONObject) = 1 - .05 * (petCount(f, "monarch") + petCount(f, "bluefly"))
+    // only the animals in the garden now help (Care: animals that left are away)
+    fun beeBonus(f: JSONObject) = 1 + .05 * Care.here(f, "bee") + .10 * Care.here(f, "songbird")
+    fun growMul(f: JSONObject) = 1 - .05 * (Care.here(f, "monarch") + Care.here(f, "bluefly")) - .10 * Care.here(f, "hummingbird")
+    fun pickXP(sd: Seed, f: JSONObject) = max(1, jsRound(sellXP(sd) * (1 + .05 * Care.here(f, "dragonfly"))))
     fun sellLeft(f: JSONObject, today: String): Int { val s = f.optJSONObject("sold"); return if (s != null && s.optString("d") == today) max(0, SELL_DAY - s.optInt("n")) else SELL_DAY }
     fun plots(s: JSONObject): JSONArray = s.getJSONArray("plots")
     fun plot(s: JSONObject, i: Int): JSONObject? = plots(s).optJSONObject(i)

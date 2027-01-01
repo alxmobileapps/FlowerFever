@@ -51,6 +51,8 @@ object Fb {
     suspend fun del(ref: String) { needUid(); db.document(ref).delete().await() }
     suspend fun list(ref: String): List<Pair<String, JSONObject>> { needUid(); return db.collection(ref).get().await().documents.mapNotNull { s -> s.data?.let { s.id to cleanName(fromMap(it))!! } } }
     /** the players who played most recently, newest first */
+    /** public profiles at or above a Max Level (the Leaderboard: Level 100 and up) */
+    suspend fun profilesFrom(lv: Int, n: Long = 500): List<Pair<String, JSONObject>> { needUid(); return db.collection("profiles").whereGreaterThanOrEqualTo("lv", lv).limit(n).get().await().documents.mapNotNull { s -> s.data?.let { s.id to cleanName(fromMap(it))!! } } }
     suspend fun recent(n: Long): List<Pair<String, JSONObject>> { needUid(); return db.collection("profiles").orderBy("at", Query.Direction.DESCENDING).limit(n).get().await().documents.mapNotNull { s -> s.data?.let { s.id to cleanName(fromMap(it))!! } } }
     /** live count of a collection's documents; returns a stop function */
     suspend fun watch(ref: String, cb: (Int) -> Unit): () -> Unit { needUid(); val r: ListenerRegistration = db.collection(ref).addSnapshotListener { s, e -> if (e == null && s != null) cb(s.documents.count { it.data != null }) }; return { r.remove() } }

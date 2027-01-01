@@ -15,7 +15,7 @@ class Pets(val g: GardenScreen) {
     private val SEQ = intArrayOf(0, 1, 2, 1)
     fun respawn() {
         list.clear()
-        for (p in Farm.PETS) repeat(Farm.petCount(g.f, p.k) * (if (p.k == "firefly") 5 else 1)) {
+        for (p in Farm.PETS) repeat(Care.here(g.f, p.k) * (if (p.k == "firefly") 5 else 1)) {
             val ground = p.kind in listOf("walk", "bird", "hop")
             val q = P(p.k, p.kind, ground, 10 + Random.nextFloat() * 80, if (ground) 70 + Random.nextFloat() * 22 else 15 + Random.nextFloat() * 60, Random.nextFloat() * 9); newTarget(q); list.add(q) }
     }

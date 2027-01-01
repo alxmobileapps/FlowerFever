@@ -31,7 +31,7 @@ class Bouquets(val g: GardenScreen) {
 
     fun pickPlot(i: Int, at: RectF) {
         val s = g.holder(); val p = Farm.plot(s, i) ?: return; if (Farm.plotState(p) != "ready") return
-        val id = p.optString("b"); val sd = Farm.SEEDS[id] ?: return; val xp = Farm.sellXP(sd); val wb = if (sd.t == "water") 1 else 0
+        val id = p.optString("b"); val sd = Farm.SEEDS[id] ?: return; val xp = Farm.pickXP(sd, f); val wb = if (sd.t == "water") 1 else 0
         Farm.plots(s).put(i, JSONObject.NULL); inv.put(id, inv.optInt(id) + 1); val wGot = g.save.addWater(wb); g.persist(); g.sound?.sfx("pick")
         g.floatAt(at, "🧺 +1${if (wGot > 0) " 💧+$wGot" else ""}\n+$xp XP")
         val reopen = g.area?.takeIf { g.sheet != null && Farm.plots(f.getJSONObject("areas").getJSONObject(it)).length() > 1 }
@@ -40,7 +40,7 @@ class Bouquets(val g: GardenScreen) {
     fun pickAll(at: RectF) {
         var n = 0; var xp = 0; var w = 0
         for (s in g.bedsAndAreas()) if (s.optInt("open") == 1) { val pl = Farm.plots(s); for (i in 0 until pl.length()) { val p = pl.optJSONObject(i); if (p != null && Farm.plotState(p) == "ready") { val id = p.optString("b"); val sd = Farm.SEEDS[id] ?: continue
-            inv.put(id, inv.optInt(id) + 1); xp += Farm.sellXP(sd); if (sd.t == "water") w++; pl.put(i, JSONObject.NULL); n++ } } }
+            inv.put(id, inv.optInt(id) + 1); xp += Farm.pickXP(sd, f); if (sd.t == "water") w++; pl.put(i, JSONObject.NULL); n++ } } }
         if (n == 0) return
         w = g.save.addWater(w); g.persist(); g.sound?.sfx("create"); g.floatAt(at, "🧺 +$n${if (w > 0) " 💧+$w" else ""}\n+$xp XP"); g.render(); g.gainXP(xp)
     }
@@ -162,8 +162,8 @@ class Bouquets(val g: GardenScreen) {
             btns(col = true) { btn("🌱 Plant") { val again = plantPlan(bq); if (again.plan.isEmpty()) { plantAll(no); return@btn }
                     for ((s, i, id) in again.plan) { val sd = Farm.SEEDS[id]!!; if (Farm.plot(s, i) != null) continue; addCoins(-sd.cost); addWaterRaw(-sd.w)
                         Farm.plots(s).put(i, JSONObject().put("b", id).put("at", System.currentTimeMillis()).put("ms", Farm.jsRound(sd.min * 60000 * Farm.growMul(f)))) }
-                    persist(); sound?.sfx("dirt"); render()
-                    g.sheetShow { h3("🌱 Planted ${again.plan.size} seed${if (again.plan.size > 1) "s" else ""}!"); p("They are growing in your garden. Come back when they bloom."); whyBox("Not planted:", again.why); btns { btn("OK") { closeSheet() } } } }
+                    val back = Care.planted(f); persist(); sound?.sfx("dirt"); render()
+                    g.sheetShow { h3("🌱 Planted ${again.plan.size} seed${if (again.plan.size > 1) "s" else ""}!"); p("They are growing in your garden. Come back when they bloom."); if (back.isNotEmpty()) p(Care.backText(back)); whyBox("Not planted:", again.why); btns { btn("OK") { closeSheet() } } } }
                 btn("Back", "alt") { stickerTap(no) } } } }
     }
     fun makeBouquet(bq: Bq) {

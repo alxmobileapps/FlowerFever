@@ -188,12 +188,14 @@ class MapRenderTest {
         run { fun B(p: String, n: String, g: Int, sv: Int, b: Int, lv: Int, r: Int) = com.alxmobileapps.flowerfever.social.Social.BoardRow(p, n, g, sv, b, lv, r)
             save.s.put("pid", "FFME0001")
             val rows = listOf(B("FFAA0001", "Lola Rosa", 12, 4, 2, 310, 1), B("FFAA0002", "HariNgSabaw1", 9, 7, 1, 254, 2), B("FFAA0003", "Ben", 9, 7, 1, 198, 2),
-                B("FFAA0004", "WWWWWWWWWWWWWWWW", 5, 2, 8, 120, 4), B("FFAA0005", "Mila", 2, 0, 0, 77, 5))
+                B("FFAA0004", "WWWWWWWWWWWWWWWW", 5, 2, 8, 120, 4)) + (5..24).map { B("FFBB00%02d".format(it), "Player $it", maxOf(0, 6 - it / 4), it % 3, 1, 300 - it * 8, it) }
             val mb = MapScreen(save, 2000, Art(ctx).sprites, gardens, 2f); mb.loadBoard = { cb -> cb(rows to B("FFME0001", "Rosa", 0, 1, 3, 41, 17)) }
             mb.open(393f, 851f, 0); bmp.eraseColor(0); mb.draw(g, 1000L)
             File("build/screens/map_board_btn.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
             mb.tap(393f - 12f - 40f - 10f - 40f, 34f); bmp.eraseColor(0); mb.draw(g, 1300L)
-            File("build/screens/map_board.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+            File("build/screens/map_board.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            mb.drag(-400f); bmp.eraseColor(0); mb.draw(g, 1500L)   // the list scrolls
+            File("build/screens/map_board_scrolled.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) } }
         // where page 1 meets page 0 (levels 25/26)
         save.unlocked = 24; val m2 = MapScreen(save, 2000, Art(ctx).sprites, gardens, 2f); m2.open(393f, 851f, 0); m2.scrollTo(25)
         val b2 = Bitmap.createBitmap(786, 1702, Bitmap.Config.ARGB_8888); val g2 = Ctx(Canvas(b2)); g2.setTransform(2f, 0f, 0f, 2f, 0f, 0f); m2.draw(g2, 1000L)

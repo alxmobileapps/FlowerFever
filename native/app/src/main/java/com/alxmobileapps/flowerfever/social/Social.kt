@@ -367,22 +367,25 @@ class Social(val save: Save, val levelsCount: Int) {
         s.put("topUp", 1); s.put("topUpP", me); save.persist()
     } }
     // ---------- leaderboard: medals from every level's Top 3, ranked like the Olympics ----------
+    val BOARD_MIN = 100
     class BoardRow(val p: String, val n: String, val g: Int, val s: Int, val b: Int, var lv: Int = 0, var rank: Int = 0)
-    /** every player's gold/silver/bronze levels (1st/2nd/3rd in a level's Top 3), sorted gold, then silver, then bronze;
-     *  ties share a rank. Max level from the public profiles of the first [n] and this player. Chapters are cached 10 min. */
-    suspend fun board(n: Int = 10): Pair<List<BoardRow>, BoardRow?> = coroutineScope {
-        val chs = (0 until (levelsCount + 24) / 25).map { ch -> async { try { topChapter(ch) } catch (_: Exception) { null } } }.awaitAll()
-        val med = HashMap<String, IntArray>(); val names = HashMap<String, String>()
-        for (d in chs) { d ?: continue
-            for (k in d.keys()) { topClean(d.opt(k)).forEachIndexed { i, t -> med.getOrPut(t.p) { IntArray(3) }[i]++; names[t.p] = t.n } } }
-        val rows = med.map { (p, m) -> BoardRow(p, if (p == pid) s.optString("nick", names[p] ?: "Player").take(16) else names[p] ?: "Player", m[0], m[1], m[2]) }
-            .sortedWith(compareByDescending<BoardRow> { it.g }.thenByDescending { it.s }.thenByDescending { it.b })
+    /** The Leaderboard (Jan 2027): every player at Max Level 100 or more, with their gold/silver/bronze levels (1st/2nd/3rd
+     *  in a level's Top 3), sorted gold, then silver, then bronze (ties share a rank; Max Level breaks the order, not the
+     *  rank). The second value is this player's own row when they are not on it yet (below Level 100). */
+    suspend fun board(): Pair<List<BoardRow>, BoardRow?> = coroutineScope {
+        val chs = (0 until (levelsCount + 24) / 25).map { ch -> async { try { topChapter(ch) } catch (_: Exception) { null } } }
+        val profs = async { Fb.profilesFrom(BOARD_MIN) }
+        val med = HashMap<String, IntArray>()
+        for (d in chs.awaitAll()) { d ?: continue; for (k in d.keys()) topClean(d.opt(k)).forEachIndexed { i, t -> med.getOrPut(t.p) { IntArray(3) }[i]++ } }
+        val blocked = s.optJSONArray("blocked")?.let { b -> (0 until b.length()).map { b.optString(it) }.toSet() } ?: emptySet()
+        val rows = profs.await().filter { (p, o) -> p != pid && p !in blocked && !(o.optBoolean("hide") && !isFriend(p)) }
+            .map { (p, o) -> val m = med[p] ?: IntArray(3); BoardRow(p, o.optString("name", "Player").take(16), m[0], m[1], m[2], o.optDouble("lv", 0.0).toInt()) }.toMutableList()
+        val myLv = s.optInt("unlocked", 1); val mm = med[pid] ?: IntArray(3)
+        val mine = BoardRow(pid, s.optString("nick", "Player").take(16), mm[0], mm[1], mm[2], myLv)
+        if (myLv >= BOARD_MIN) rows.add(mine)
+        rows.sortWith(compareByDescending<BoardRow> { it.g }.thenByDescending { it.s }.thenByDescending { it.b }.thenByDescending { it.lv })
         rows.forEachIndexed { i, r -> val prev = rows.getOrNull(i - 1); r.rank = if (prev != null && prev.g == r.g && prev.s == r.s && prev.b == r.b) prev.rank else i + 1 }
-        val top = rows.take(n); val me = rows.find { it.p == pid }?.takeIf { m -> top.none { it.p == m.p } }
-        (top + listOfNotNull(me)).map { r -> async {
-            if (r.p == pid) r.lv = s.optInt("unlocked", 1)
-            else r.lv = try { (Fb.get("profiles/" + r.p)?.optDouble("lv", 0.0) ?: 0.0).toInt() } catch (_: Exception) { 0 } } }.awaitAll()
-        top to me
+        rows to (if (myLv >= BOARD_MIN) null else mine)
     }
     /** a friend's public garden, as a farm the garden screen can draw (farmFromPublic) */
     fun farmFromPublic(o: JSONObject): JSONObject {

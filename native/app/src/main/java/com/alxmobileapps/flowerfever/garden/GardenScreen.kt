@@ -43,6 +43,7 @@ class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitma
     fun open(w: Float, h: Float) {
         W = w; H = h; render()
         if (visit != null) return
+        val ev = Care.tick(f); if (ev.isNotEmpty()) { persist(); sheetShow { h3(if (ev.all { it.gone }) "😢 Animals left for good" else "😢 Your animals are leaving"); p(Care.eventText(ev)); btns { btn("OK") { closeSheet() } } }; return }
         if (!f.has("lvSeen") || f.optInt("lvSeen") == 0) { f.put("lvSeen", lv()); persist() } else if (lv() > f.optInt("lvSeen")) levelUp(f.optInt("lvSeen"))
         if (f.optInt("seen") == 0) { f.put("seen", 1); persist()
             sheetShow { h3("🌷 Welcome to your garden!"); p("Win levels to earn $COIN ${b("flower coins")} and 💧 water."); p("Here are $COIN${b(100)} and 💧${b(5)} to start!"); btns { btn("Let's plant!", id = "x") { closeSheet() } } }
@@ -165,7 +166,7 @@ class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitma
                 if (st == "empty") { val f1 = Css.Font(Css.BALOO, 30f, 900); val f2 = Css.Font(Css.BALOO, 14f, 800); val w = max(Css.measure("＋", f1), Css.measure("Plant", f2)) + 28f; val h = 30f + 15.4f + 11f
                     Css.box(ctx, c[0] + c[2] / 2 - w / 2, c[1] + c[3] / 2 - h / 2, w, h, 10f, "rgba(255,255,255,.93)", "0 2px 6px rgba(0,0,0,.25)")
                     Css.text(ctx, "＋", c[0] + c[2] / 2, c[1] + c[3] / 2 - h / 2 + 6f, 30f, f1, "#3d8a2e", "center"); Css.text(ctx, "Plant", c[0] + c[2] / 2, c[1] + c[3] / 2 - h / 2 + 36f, 15.4f, f2, "#5a3a22", "center")
-                } else if (st != "ready") { val tx = Farm.fmtLeft(p!!.optLong("at") + p.optDouble("ms").toLong() - nowMs); val ff = Css.Font(Css.BALOO, 15f, 800); val w = Css.measure(tx, ff) + 16f; val h = 15f * 1.15f + 8f
+                } else if (st != "ready") { val tx = if (st == "wilted") "🥀 Wilted" else Farm.fmtLeft(p!!.optLong("at") + p.optDouble("ms").toLong() - nowMs); val ff = Css.Font(Css.BALOO, 15f, 800); val w = Css.measure(tx, ff) + 16f; val h = 15f * 1.15f + 8f
                     Css.box(ctx, c[0] + c[2] / 2 - w / 2, c[1] + c[3] * .94f - h, w, h, 10f, "rgba(255,255,255,.93)", "0 2px 6px rgba(0,0,0,.25)"); Css.text(ctx, tx, c[0] + c[2] / 2, c[1] + c[3] * .94f - h + 4f, 15f * 1.15f, ff, "#2f6a26", "center") } }
             pets.draw(ctx, sw, sh, t, ground = true)
         }
@@ -191,8 +192,9 @@ class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitma
         val (l, wf, bt, mh) = when (st) { "sprout" -> listOf(.12f, .76f, .14f, .80f); "bud" -> listOf(.08f, .84f, .10f, 1f); else -> listOf(.04f, .92f, .08f, 1.18f) }
         val bw = cw * wf; val bh = min(bw * b.height / b.width, ch * mh); val s = min(bw / b.width, bh / b.height); val dw = b.width * s; val dh = b.height * s
         val bx = cw * l + (bw - dw) / 2; val by = ch * (1 - bt) - dh
+        if (st == "wilted") { ctx.translate(cw * l + bw / 2, ch * (1 - bt)); ctx.rotate(Math.toRadians(-14.0).toFloat()); ctx.scale(1f, .82f); ctx.translate(-(cw * l + bw / 2), -(ch * (1 - bt))); ctx.cssFilter(.65f, .72f) }
         if (st == "ready") { val k = sway(t); ctx.translate(cw * l + bw / 2, ch * (1 - bt)); ctx.rotate(Math.toRadians(1.2 * k).toFloat()); ctx.scale(1 + .02f * k, 1 + .02f * k); ctx.translate(-(cw * l + bw / 2), -(ch * (1 - bt))) }
-        ctx.drawImage(b, bx, by, dw, dh)
+        ctx.drawImage(b, bx, by, dw, dh); if (st == "wilted") ctx.filter = null
         ctx.restore()
     }
     private fun drawArea(ctx: Ctx, c: FloatArray, p: JSONObject, st: String, kind: String, t: Long) {
@@ -347,8 +349,8 @@ class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitma
         sheetShow { h3(a.n)
             val slots = (0 until Farm.plots(s).length()).map { i -> val p = Farm.plot(s, i); val st = Farm.plotState(p); val sd = p?.let { Farm.SEEDS[it.optString("b")] }
                 Box { align = "center"; gap = 3f; p(10f, 6f, 10f, 6f); radius = 16f; bg = "#fff6ea"; shadow = "0 0 0 2px #f0d9b8"
-                    if (p != null && sd != null) { add(Box { width = 72f; height = 72f; img = bmp(Farm.plotImg(p, st)); imgFit = "contain" }); txt(sd.n) { font = Css.Font(Css.BALOO, 14f, 800); color = "#5a3a20"; lineH = 16.8f; textAlign = "center" }
-                        txt(if (st == "ready") "🌸 Ready to pick" else "⏳ " + Farm.fmtLeft(p.optLong("at") + p.optDouble("ms").toLong() - System.currentTimeMillis())) { font = Css.Font(Css.NUNITO, 12f, 700); color = "#8a6a50"; lineH = 14.4f } }
+                    if (p != null && sd != null) { add(Box { width = 72f; height = 72f; img = bmp(Farm.plotImg(p, st)); imgFit = "contain"; if (st == "wilted") { grey = .55f; opacity = .8f } }); txt(sd.n) { font = Css.Font(Css.BALOO, 14f, 800); color = "#5a3a20"; lineH = 16.8f; textAlign = "center" }
+                        txt(if (st == "ready") "🌸 Ready to pick" else if (st == "wilted") "🥀 Wilted" else "⏳ " + Farm.fmtLeft(p.optLong("at") + p.optDouble("ms").toLong() - System.currentTimeMillis())) { font = Css.Font(Css.NUNITO, 12f, 700); color = "#8a6a50"; lineH = 14.4f } }
                     else { txt("＋") { font = Css.Font(Css.BALOO, 40f, 800); color = "#e8467e"; lineH = 72f; height = 72f }; txt("Plant") { font = Css.Font(Css.BALOO, 14f, 800); color = "#5a3a20"; lineH = 16.8f } }
                     val me = this; onTap = { tapPlot(i, me) } } }
             grid(2, slots, 10f); btns { btn("Close", "alt") { closeSheet() } } } }
@@ -363,6 +365,8 @@ class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitma
         when (st) {
             "empty" -> picker(i)
             "ready" -> bq.pickPlot(i, btnBox.frame)
+            "wilted" -> { p!!; sheetShow { pic(Farm.plotImg(p, st)!!, grey = true); h3("🥀 ${sd?.n ?: "This flower"} wilted"); p("It was not picked within ${Care.freshMs(f) / Care.HOUR} hours of blooming, so it can't be picked anymore.")
+                btns(col = true) { btn("Remove wilted flower") { Farm.plots(s).put(i, JSONObject.NULL); persist(); closeSheet(); sound?.sfx("dirt"); render() }; btn("Keep it for now", "alt") { closeSheet() } } } }
             else -> { p!!; sd!!
                 val left = p.optLong("at") + p.optDouble("ms").toLong() - System.currentTimeMillis(); val gem = max(1, ceil(left / 3600000.0).toInt())
                 sheetShow { pic(Farm.plotImg(p, st)!!); h3("${sd.n} is growing"); p("⏳ ${b(Farm.fmtLeft(left))} left", big = true)
@@ -402,12 +406,13 @@ class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitma
             add(RichBox(v, Css.Font(Css.BALOO, if (xp) 15f else 20f, 800), Css.Font(Css.BALOO, if (xp) 15f else 20f, 800), "#5a3a22", lh = (if (xp) 15f else 20f) * 1.3f)) }
         sheetShow { pic(Farm.brImg(k)); rare(sd.r); h3("Plant ${sd.n}?")
             grid(2, listOf(stat("Seeds", "$COIN${sd.cost}${if (sd.w > 0) " + 💧${sd.w}" else ""}"), stat("Grows in", Farm.fmtLeft((sd.min * 60000 * Farm.growMul(f)).toLong()).removeSuffix(" 0s")),
-                stat("You earn", "$COIN${Farm.jsRound(sd.gain * Farm.beeBonus(f))}"), stat("Garden XP", "+${Farm.sellXP(sd)} when picked", true)), 8f).also { it.p(0f); it.m(10f, 0f, 10f, 0f) }
+                stat("You earn", "$COIN${Farm.jsRound(sd.gain * Farm.beeBonus(f))}"), stat("Garden XP", "+${Farm.pickXP(sd, f)} when picked", true)), 8f).also { it.p(0f); it.m(10f, 0f, 10f, 0f) }
             btns { btn("🌱 Plant", id = "sPlant") {
                     if (coins < sd.cost) { short(sd.cost); return@btn }
                     if (sd.w > water) { sheetShow { h3("Not enough 💧"); p("${sd.n} needs 💧${b(sd.w)} to plant and you have 💧${b(water)}.\nWin puzzle levels with 3 stars to get water."); btns(col = true) { btn("▶ Play a level") { closeSheet(); close() }; btn("OK", "alt") { closeSheet() } } }; return@btn }
                     addCoins(-sd.cost); addWaterRaw(-sd.w); Farm.plots(s).put(i, JSONObject().put("b", k).put("at", System.currentTimeMillis()).put("ms", Farm.jsRound(sd.min * 60000 * Farm.growMul(f))))
-                    persist(); closeSheet(); sound?.sfx("dirt"); render() }
+                    val back = Care.planted(f); persist(); closeSheet(); sound?.sfx("dirt"); render()
+                    if (back.isNotEmpty()) sheetShow { h3("🐝 Welcome back!"); p(Care.backText(back)); btns { btn("OK") { closeSheet() } } } }
                 btn("Back", "alt") { picker(i) } } }
     }
     fun short(need: Int) { val gems = ceil((need - coins).toDouble() / Farm.FC_PER_GEM).toInt()
@@ -451,7 +456,8 @@ class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitma
                     box { row = true; align = "center"; gap = 10f; bg = "#fff"; radius = 14f; p(8f, 10f, 8f, 10f); shadow = "inset 0 -3px 0 #efe0c6"; if (lock) opacity = .6f
                         box { width = 46f; height = 46f; radius = 12f; p(5f); bg = "radial-gradient(circle,#eaf7dc,#d4ecc0)"; add(Box { img = bmp("art/farm_pet_${pt.k}_0.webp"); imgFit = "contain"; width = 36f; height = 36f; if (lock) grey = 1f }) }
                         box { grow = 1f; txt(pt.n) { font = Css.Font(Css.BALOO, 15f, 800); color = "#5a3a22"; lineH = 18f }; txt(pt.what) { font = Css.Font(Css.NUNITO, 10.83f, 700); color = "#8a6a50"; lineH = 13.5f }
-                            if (n > 0) txt("You have $n" + if (pt.max > 1) " of ${pt.max}" else "") { font = Css.Font(Css.NUNITO, 12f, 700); color = "#3d8a2e"; lineH = 14.4f } }
+                            if (n > 0) txt("You have $n" + if (pt.max > 1) " of ${pt.max}" else "") { font = Css.Font(Css.NUNITO, 12f, 700); color = "#3d8a2e"; lineH = 14.4f }
+                            val aw = Care.awayCount(f, pt.k); if (aw > 0) txt("$aw left your garden · plant something to bring ${if (aw > 1) "them" else "it"} back") { font = Css.Font(Css.NUNITO, 11f, 700); color = "#c0392b"; lineH = 13.5f } }
                         add(RichBox(if (full) "✓ Owned" else if (lock) "🔒 Lv ${pt.lv}" else "$COIN$price", Css.Font(Css.BALOO, 15f, 800), Css.Font(Css.BALOO, 15f, 800), if (full) "#3d8a2e" else "#5a3a22", lh = 15f))
                         onTap = { petTap(pt) } } } })
             btns { btn("Close", "alt") { closeSheet() } } }

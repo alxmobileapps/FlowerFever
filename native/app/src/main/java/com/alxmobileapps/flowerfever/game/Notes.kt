@@ -24,8 +24,11 @@ object Notes {
             list.add(Triple(1, "Your daily gift is ready 🎁" to "Day ${streak % 7 + 1}: free diamonds are waiting in your garden.", t.timeInMillis)) }
         val n = save.lives(); if (n < save.MAX_LIVES) list.add(Triple(2, "Your lives are full ❤" to "Come back and keep your garden blooming!", System.currentTimeMillis() + save.nextLifeMs() + (save.MAX_LIVES - n - 1) * save.LIFE_MS))
         list.add(Triple(3, "Your flowers miss you 🌷" to "A new level is waiting. Tap to play!", System.currentTimeMillis() + 3 * 86400000L))
+        // garden (Jan 2027): flowers ready / about to wilt, animals getting restless / leaving / last chance (ids 5..49)
+        try { val f = save.farm(); com.alxmobileapps.flowerfever.garden.Care.tick(f); save.persist()
+            for (n in com.alxmobileapps.flowerfever.garden.Care.notes(f)) list.add(Triple(n.id, n.title to n.body, n.at)) } catch (_: Exception) {}
         val am = act.getSystemService(AlarmManager::class.java)
-        for (id in 1..3) am.cancel(pi(act, id, "", ""))
+        for (id in (1..3) + (5..49)) am.cancel(pi(act, id, "", ""))
         for ((id, tb, at) in list) am.set(AlarmManager.RTC_WAKEUP, at, pi(act, id, tb.first, tb.second))
         valentine(act, save)
     }
