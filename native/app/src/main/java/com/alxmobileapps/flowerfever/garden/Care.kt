@@ -53,13 +53,16 @@ object Care {
         f.put("away", JSONArray()); f.put("leftN", 0); f.put("lastPlant", now); return back
     }
 
-    fun backText(back: List<String>) = back.distinct().joinToString(", ") { petName(it) } + (if (back.size > 1) " came back to your garden! 🐝" else " came back to your garden! 🐝")
+    private val PLURAL = mapOf("bee" to "Honeybees", "monarch" to "Monarch butterflies", "ladybug" to "Ladybugs", "bluefly" to "Blue butterflies", "dragonfly" to "Dragonflies")
+    /** "2 Honeybees, Ladybug" */
+    fun names(ks: List<String>) = ks.groupingBy { it }.eachCount().entries.joinToString(", ") { (k, n) -> if (n > 1) "$n ${PLURAL[k] ?: petName(k)}" else petName(k) }
+    fun backText(back: List<String>) = "Your ${names(back)} came back to your garden! 🐝"
     /** the message when the garden opens after animals left or went for good */
     fun eventText(ev: List<Event>): String {
-        val left = ev.filter { !it.gone }.map { petName(it.k) }; val gone = ev.filter { it.gone }.map { petName(it.k) }
+        val left = ev.filter { !it.gone }.map { it.k }; val gone = ev.filter { it.gone }.map { it.k }
         val sb = StringBuilder()
-        if (left.isNotEmpty()) sb.append("Your ${left.joinToString(", ")} left because nothing new was planted. Plant something within $BACK_DAYS days to bring ${if (left.size > 1) "them" else "it"} back.")
-        if (gone.isNotEmpty()) { if (sb.isNotEmpty()) sb.append("\n\n"); sb.append("Your ${gone.joinToString(", ")} left for good.") }
+        if (left.isNotEmpty()) sb.append("Your ${names(left)} left because nothing new was planted. Plant something within $BACK_DAYS days to bring ${if (left.size > 1) "them" else "it"} back.")
+        if (gone.isNotEmpty()) { if (sb.isNotEmpty()) sb.append("\n\n"); sb.append("Your ${names(gone)} left for good.") }
         return sb.toString()
     }
     fun petName(k: String) = Farm.PETS.firstOrNull { it.k == k }?.n ?: k

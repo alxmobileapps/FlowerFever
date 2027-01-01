@@ -35,6 +35,7 @@ class CareTest {
         assertEquals(listOf("bee", "bee"), ev.map { it.k }); assertEquals(0, Care.here(f, "bee")); assertEquals(1, Care.here(f, "ladybug"))
         assertEquals(1.0, Farm.beeBonus(f), 1e-9)              // away animals don't help
         assertEquals(listOf("ladybug"), Care.tick(f, T0 + 10 * D + H).map { it.k })
+        assertTrue(Care.eventText(ev).startsWith("Your 2 Honeybees left"))
     }
     @Test fun plantingWithinAWeekBringsThemBack() {
         val f = farm(); Care.tick(f, T0 + 9 * D + H)
