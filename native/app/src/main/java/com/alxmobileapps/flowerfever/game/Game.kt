@@ -641,6 +641,8 @@ class Game(val levels: List<JSONObject>, var fx: Fx = Fx(), rng: Random = Random
         grid[r1][c1] = b; grid[r2][c2] = a; a.r = r2; a.c = c2; b.r = r1; b.c = c1
         fx.moveTween(a, r2, c2, 160); fx.moveTween(b, r1, c1, 160); fx.sfx("swap"); fx.settle()
         val ka = a.kind; val kb = b.kind
+        // Free swap lifeline (Jan 2027, the user's rule): a Rainbow flower only changes place, its power does not go off
+        if (forced && (ka == "bomb" || kb == "bomb")) { startMove(); useMove(true); if (board.findGroups().isNotEmpty()) resolve(listOf(intArrayOf(r2, c2), intArrayOf(r1, c1))); return true }
         startMove(ka, kb)
         if (ka == "bomb" || kb == "bomb" || (ka != "normal" && kb != "normal")) {
             useMove(forced); if (ka != "normal" && kb != "normal") countGoal("combo", r2, c2); doCombo(a, b, intArrayOf(r2, c2)); resolve(null)

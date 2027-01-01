@@ -89,7 +89,7 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
         v.onMenu = { if (!v.overlay.open && !v.scene.busy) showPause() }
         v.onLifeline = { openLifeline() }
         v.onGoals = { showGoals() }
-        v.onBoosterDone = { lifelineCredit(false); v.screen.lifeImage = null }
+        v.onBoosterDone = { m -> if (m == "magic") takeMagicPay(); lifelineCredit(false); v.screen.lifeImage = null }
         v.onSwitchPaid = { switchPaid() }
     }
 
@@ -190,7 +190,7 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
     private fun lifeImg(k: String) = asset(if (k == "shovel" || k == "swap") "icons/life_$k.webp" else "icons/life_$k.png")
     fun openLifeline() {
         if (v.scene.busy || v.overlay.open) return
-        if (v.boosterMode != null) { v.boosterMode = null; v.screen.lifeImage = null; return }
+        if (v.boosterMode != null) { v.boosterMode = null; v.screen.lifeImage = null; magicPay = null; return }
         v.scene.busy = true
         val freeNow = (levelIdx < LIFE_FREE_LEVELS && !challenge) || lifelineCredit() || save.freeLives() > 0
         val price = if (lifelineCredit()) "Your lifeline is already paid for 🎁" else if (levelIdx < LIFE_FREE_LEVELS && !challenge) "🎁 Free in your first $LIFE_FREE_LEVELS levels" else if (save.freeLives() > 0) "🎁 You have ${save.freeLives()} free lifeline${if (save.freeLives() > 1) "s" else ""}" else "This use: 💎 ${lifePrice()} diamonds" + (if (save.gems < lifePrice() && !adLifeUsed && save.adLeft("lifeline") > 0) ", or watch an ad" else "")
@@ -215,7 +215,12 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
         }) }
         render()
     }
+    /** Instant power-up (Jan 2027, the user's rule): the diamonds or the free lifeline are taken only when a flower really
+     *  becomes a power-up — tapping a flower that already is one does nothing and costs nothing. */
+    private var magicPay: String? = null
+    private fun takeMagicPay() { when (magicPay) { "gem" -> { save.addGems(-minOf(save.gems, lifePrice())); lifePaidUses++ }; "free" -> { save.s.put("freeLife", maxOf(0, save.freeLives() - 1)); save.persist() } }; magicPay = null }
     private fun useBooster(m: String) {
+        magicPay = null
         val starterFree = levelIdx < LIFE_FREE_LEVELS && !challenge
         val activate = { v.hide(); v.scene.busy = false; v.scene.lastInput = T(); v.boosterMode = m; v.screen.lifeImage = lifeImg(m) }
         if (lifelineCredit() || starterFree) { activate(); return }
@@ -225,7 +230,7 @@ class GameFlow(val v: GameView, val save: Save, val host: Host) {
             add(Cards.ribbon(BOOST_NAME[m]!!)); add(gemBal()); add(Cards.h2("Use your lifeline?")); add(Cards.p(BOOST_DESC[m]!!))
             if (free == 0 && gems < lifePrice()) add(Cards.p(if (gems > 0) "You need ${lifePrice()} diamonds." else "You're out of diamonds."))
             add(Cards.btns {
-                val pay = { how: String -> when (how) { "gem" -> { save.addGems(-lifePrice()); lifePaidUses++ }; "free" -> { save.s.put("freeLife", save.freeLives() - 1); save.persist() } }; lifelineCredit(true); activate() }
+                val pay = { how: String -> if (m == "magic") { magicPay = how; activate() } else { when (how) { "gem" -> { save.addGems(-lifePrice()); lifePaidUses++ }; "free" -> { save.s.put("freeLife", save.freeLives() - 1); save.persist() } }; lifelineCredit(true); activate() } }
                 if (free > 0) add(Cards.btn("🎁 Use a free lifeline ($free left)") { pay("free") })
                 else if (gems >= lifePrice()) add(Cards.btn("💎 Use ${lifePrice()} diamonds") { pay("gem") })
                 else { add(Cards.btn("💎 Get diamonds") { host.gemShop(lifePrice()) { ok -> if (ok && save.gems >= lifePrice()) pay("gem") else { v.hide(); v.scene.busy = false } } })
