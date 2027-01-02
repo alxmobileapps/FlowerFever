@@ -149,19 +149,12 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
         c2.reset(canvas)
         c2.setTransform(d, 0f, 0f, d, 0f, insetTop.toFloat())
         if (overlay.open && overlay.backdrop != null) overlay.draw(c2, t) else { screen.draw(c2, t); if (overlay.open) overlay.draw(c2, t) }
-        if (screen.perfOn) { perfFrame(System.nanoTime() - pf0, pfU); if (com.alxmobileapps.flowerfever.BuildConfig.DEBUG) perfDraw(canvas) }
+        if (screen.perfOn) { perfFrame(System.nanoTime() - pf0, pfU) }
         postInvalidateOnAnimation()
     }
     // test copy only: every 2 s, how long a frame took to draw (ms) and where the time went
     private var pfN = 0; private var pfTot = 0L; private var pfUpd = 0L; private var pfMax = 0L; private var pfSlow = 0; private var pfLast = 0L; private var pfGap = 0; private var pfAt = 0L
     private fun perfLog(line: String) { android.util.Log.i("FFPERF", line); try { java.io.File(context.filesDir, "perf.txt").appendText(line + "\n") } catch (_: Exception) {} }
-    private var pfShow = ""; private val pfPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-    private fun perfDraw(canvas: Canvas) {
-        if (pfShow.isEmpty()) return; val d = resources.displayMetrics.density
-        pfPaint.textSize = 11 * d; pfPaint.color = 0xCC000000.toInt(); val w = pfPaint.measureText(pfShow)
-        canvas.drawRect(0f, insetTop.toFloat(), w + 12 * d, insetTop + 18 * d, pfPaint)
-        pfPaint.color = 0xFFFFFF66.toInt(); canvas.drawText(pfShow, 6 * d, insetTop + 13 * d, pfPaint)
-    }
     private fun perfFrame(tot: Long, upd: Long) {
         val now = System.nanoTime(); if (pfLast != 0L && now - pfLast > 25_000_000L) pfGap++; pfLast = now
         pfN++; pfTot += tot; pfUpd += upd; pfMax = max(pfMax, tot); if (tot > 8_000_000L) pfSlow++
@@ -169,10 +162,6 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
         if (now - pfAt > 2_000_000_000L) {
             val p = screen.perf; val n = pfN.toDouble(); fun ms(v: Long) = "%.2f".format(v / 1e6 / n)
             perfLog("frames=$pfN gaps>25ms=$pfGap draw>8ms=$pfSlow avg=${ms(pfTot)} max=${"%.1f".format(pfMax / 1e6)} update=${ms(pfUpd)} cover=${ms(p[0])} rays=${ms(p[1])} glow=${ms(p[2])} board=${ms(p[3])} praise=${ms(p[4])} hud=${ms(p[5])} party=${ms(p[6])} flies=${ms(p[7])} btns=${ms(p[8])} pops=${screen.pops.size} busy=${scene.busy}")
-            // test copy: the same numbers on screen, so a phone or tablet test shows where the time goes
-            val names = arrayOf("cover", "rays", "glow", "board", "praise", "hud", "party", "flies", "btns")
-            val top = p.indices.sortedByDescending { p[it] }.take(3).joinToString(" ") { "${names[it]} ${ms(p[it])}" }
-            pfShow = "${"%.0f".format(pfN / ((now - pfAt) / 1e9))} fps · draw ${ms(pfTot)} ms · $top · ${width}x$height ${if (isHardwareAccelerated) "GPU" else "CPU!"}"
             pfN = 0; pfTot = 0; pfUpd = 0; pfMax = 0; pfSlow = 0; pfGap = 0; pfAt = now; p.fill(0)
         }
     }

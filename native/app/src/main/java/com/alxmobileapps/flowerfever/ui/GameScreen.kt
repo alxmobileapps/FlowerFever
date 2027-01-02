@@ -412,12 +412,13 @@ class GameScreen(val art: Art, val scene: BoardScene, private val bitmaps: (Stri
     }
     fun teachTap(px: Float, py: Float): Boolean { val tc = teach ?: return false; if (tc.ok.frame.contains(px, py)) { teach = null; tc.done() }; return true }
     private fun dimExcept(ctx: Ctx, lit: List<IntArray>) {
-        val C = art.CELL; val b = scene.game.board; val bx = boardX; val by = boardY; val bw = b.cols * C; val bh = b.rows * C; val big = 4000f
+        val C = art.CELL; val b = scene.game.board; val bx = boardX; val by = boardY; val big = 400f
         val on = lit.map { it[0] * b.cols + it[1] }.toSet()
-        ctx.save(); ctx.fillStyle = "rgba(40,15,30,.6)"
-        ctx.fillRect(-big, -big, W + 2 * big, by + big); ctx.fillRect(-big, by + bh, W + 2 * big, big)
-        ctx.fillRect(-big, by, bx + big, bh); ctx.fillRect(bx + bw, by, big, bh)
-        for (r in 0 until b.rows) for (c in 0 until b.cols) if (r * b.cols + c !in on) ctx.fillRect(bx + c * C, by + r * C, C, C)
+        ctx.save()
+        // one even veil with round holes: separate rectangles left thin lines between them, and square holes lit the board's corners
+        val veil = android.graphics.Path(); veil.fillType = android.graphics.Path.FillType.EVEN_ODD; veil.addRect(-big, -big, W + big, H + big, android.graphics.Path.Direction.CW)
+        for (r in 0 until b.rows) for (c in 0 until b.cols) if (r * b.cols + c in on) { val x = bx + c * C; val y = by + r * C; veil.addRoundRect(android.graphics.RectF(x + 1.5f, y + 1.5f, x + C - 1.5f, y + C - 1.5f), 10f, 10f, android.graphics.Path.Direction.CW) }
+        ctx.fillPath(veil, 0x99280F1E.toInt())
         ctx.strokeStyle = "#ffd23a"; ctx.lineWidth = 3f
         for (cl in lit) { Css.roundRect(ctx, bx + cl[1] * C + 1.5f, by + cl[0] * C + 1.5f, C - 3f, C - 3f, 10f); ctx.stroke() }
         ctx.restore()
