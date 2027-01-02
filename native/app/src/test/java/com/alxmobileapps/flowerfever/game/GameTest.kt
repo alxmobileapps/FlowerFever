@@ -23,8 +23,16 @@ class GameTest {
         end to g
     }
 
+    @Test fun noGoalIsListedTwice() { for (l in Levels2.raw()) { val ks = l.second; assertEquals("level ${l.first} lists a goal twice", ks.size, ks.toSet().size) } }
+
+    private object Levels2 { fun raw(): List<Pair<Int, List<String>>> { val a = org.json.JSONArray(java.io.File("src/main/assets/levels.json").readText())
+        return (0 until a.length()).map { i -> val o = a.getJSONObject(i); val g = o.getJSONArray("goals"); o.getInt("n") to (0 until g.length()).map { j -> val x = g.getJSONObject(j); "${x.getString("k")} ${x.opt("c")} ${x.opt("t")}" } } } }
+
+    @Test fun level611StartsWithARainbowFlower() { for (seed in 1..5) { val g = Game(levels, Fx(), Random(seed)); runBlocking { g.start(610) }
+        var n = 0; g.board.eachPiece { p, _, _ -> if (p.type == "bomb") n++ }; assertEquals(1, n); assertNotNull(g.board.findMove()) } }
+
     @Test fun levelsPlayToTheEnd() {
-        for (i in listOf(0, 1, 4, 9, 24, 36, 88, 120, 250, 499, 750, 999, 1000, 1500, 1999)) for (seed in 1..3) {
+        for (i in listOf(0, 1, 4, 9, 24, 36, 88, 120, 250, 499, 610, 611, 750, 999, 1000, 1500, 1999)) for (seed in 1..3) {
             val (end, g) = play(i, seed)
             assertTrue("level ${i + 1} seed $seed ended (${end})", end == TurnEnd.WON || end == TurnEnd.LOST)
             assertTrue(g.score > 0)

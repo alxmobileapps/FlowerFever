@@ -180,7 +180,7 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
     private var ovDownY = 0f; private var ovLastY = 0f; private var ovDrag = false
     private fun overlayTouch(e: MotionEvent, py: Float, px: Float) {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { ovDownY = py; ovLastY = py; ovDrag = false }
+            MotionEvent.ACTION_DOWN -> { ovDownY = py; ovLastY = py; ovDrag = false; overlay.down(px, py) }
             MotionEvent.ACTION_MOVE -> { if (abs(py - ovDownY) > 8) ovDrag = true; if (ovDrag) { overlay.drag(py - ovLastY); invalidate() }; ovLastY = py }
             MotionEvent.ACTION_UP -> if (!ovDrag) overlay.tap(px, py)
         }

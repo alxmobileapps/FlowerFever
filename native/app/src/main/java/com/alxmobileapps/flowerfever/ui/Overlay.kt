@@ -44,7 +44,14 @@ class Overlay {
     fun owns(r: android.graphics.RectF) = card?.frame?.contains(r.centerX(), r.centerY()) == true
     /** a card taller than the screen scrolls (the page scroll of the current game) */
     var scroll = 0f; private var maxScroll = 0f
-    fun drag(dy: Float) { scroll = (scroll - dy / fit).coerceIn(0f, maxScroll) }
+    /** the list inside the card (the friends list) that the finger went down on: a swipe there moves the list, not the card */
+    private var list: Box? = null
+    fun down(x: Float, y: Float) { list = null; val c = card ?: return; if (top != null) return
+        val cx = c.frame.centerX(); val cy = c.frame.centerY(); list = c.scroller(cx + (x - cx) / fit, cy + (y + lift - cy) / fit + scroll) }
+    fun drag(dy: Float) {
+        list?.let { l -> val was = l.scrollY; l.scrollBy(dy / fit); if (l.scrollY != was) return }   // at the end of the list the card itself moves
+        scroll = (scroll - dy / fit).coerceIn(0f, maxScroll)
+    }
     private var placedAt = 0L
     fun draw(ctx: Ctx, t: Long) {
         val c = card ?: return

@@ -87,8 +87,9 @@ class SocialUi(val v: GameView, val save: Save, val so: Social, val host: Host) 
     private fun inputBox(h: Float) = Box { height = h; radius = 14f; bg = "#fff"; border = 2f; borderColor = "#f3b6cc" }
 
     // ---------- Friends ----------
-    fun friends(back: () -> Unit) {
-        so.ensure(); val again = { friends(back) }; val fr = so.friends(); var typed = ""
+    /** [at]: how far the list was scrolled, so watering or gifting someone further down does not jump back to the top */
+    fun friends(at: Float = 0f, back: () -> Unit) {
+        var list: Box? = null; so.ensure(); val again = { friends(list?.scrollY ?: 0f, back) }; val fr = so.friends(); var typed = ""
         lateinit var input: Box; lateinit var msg: Box
         fun go() { val p = Social.pidParse(typed); if (p.isEmpty()) { msg.text = "A Player ID looks like FF-ABC234."; v.overlay.place(); return }
             if (p == so.pid) { msg.text = "That's your own ID 🙂"; v.overlay.place(); return }; msg.text = "Opening garden…"; v.overlay.place(); host.visit(p, again, false) { m -> msg.text = m; v.overlay.place() } }
@@ -110,7 +111,7 @@ class SocialUi(val v: GameView, val save: Save, val so: Social, val host: Host) 
                 input = inputBox(52f).also { it.grow = 1f; it.m(6f, 0f, 6f, 0f) }; add(input)
                 add(Cards.btn("Visit") { go() }.also { it.font = Css.Font(Css.BALOO, 18f, 800); it.lineH = 18f; it.p(13f, 16f, 10f, 16f) }) }
             msg = add(Box { text = ""; font = Css.Font(Css.NUNITO, 13.8f, 700); color = "rgb(138, 94, 110)"; lineH = 20f; textAlign = "center"; opacity = .85f })
-            box { gap = 8f; m(8f, 0f, 4f, 0f); maxH = maxOf(160f, v.overlay.H - 520f)
+            box { gap = 8f; m(8f, 0f, 4f, 0f); maxH = maxOf(160f, v.overlay.H - 520f); scrollY = at; list = this
                 if (fr.length() == 0) txt("Share your Player ID with family and friends, then visit each other's gardens and water them every day 💧 You can also send them 🎁 flower coins.") { font = Css.Font(Css.NUNITO, 15f, 700); color = "#8a5e6e"; lineH = 21f; bg = "#fff"; radius = 16f; p(14f); textAlign = "center" }
                 for (i in 0 until fr.length()) { val x = fr.optJSONObject(i) ?: continue; val p = x.optString("p"); val nm = x.optString("n").ifEmpty { pidShow(p) }
                     box { row = true; align = "center"; gap = 6f; bg = "#fff"; radius = 16f; p(6f, 8f, 6f, 8f); shadow = "inset 0 -2px 0 #f3d6e2"
@@ -123,7 +124,7 @@ class SocialUi(val v: GameView, val save: Save, val so: Social, val host: Host) 
                         fun sq(e: String, g: String, sh: String, tap: () -> Unit) = Box { width = 46f; height = 46f; radius = 14f; bg = g; shadow = sh; text = e; font = Css.Font("system", 24f, 400); lineH = 46f; textAlign = "center"; onTap = tap }
                         fun done(e: String) = Box { width = 44f; text = e; font = Css.Font(Css.NUNITO, 14f, 800); color = "#3a9a3e"; lineH = 14f; textAlign = "center" }
                         if (so.wateredToday(p)) add(done("✓💧")) else add(sq("💧", "linear-gradient(180deg,#8fd3ff,#4aa8e8)", "0 4px 0 #2f7fbf") { so.scope.launch { val r = so.water(p, nm)
-                            if (r.ok) { v.sound?.sfx("create"); friends(back) } else { msg.text = r.msg; v.overlay.place() } } })
+                            if (r.ok) { v.sound?.sfx("create"); again() } else { msg.text = r.msg; v.overlay.place() } } })
                         if (so.giftedToday(p)) add(done("✓🎁")) else add(sq("🎁", "linear-gradient(180deg,#ffd77a,#f3a72a)", "0 4px 0 #c27a12") { giftAsk(p, nm, again) })
                         txt("✕") { font = Css.Font("system", 18f, 400); color = "#c9a3b5"; lineH = 22f; p(6f); onTap = { remove(p, nm, again) } } }
                     so.flOpenAsk(x)?.let { a -> val fid = a.optString("f"); val sd = Farm.SEEDS[fid]
@@ -298,7 +299,7 @@ class SocialUi(val v: GameView, val save: Save, val so: Social, val host: Host) 
             box { gap = 8f; m(0f, 0f, 14f, 0f); box { row = true; gap = 8f; add(stat(cleared, "Levels cleared")); add(stat(stars, "Stars")) }; box { row = true; gap = 8f; add(stat(Farm.level(Farm.farm(save).optInt("xp")).lv, "Garden Level")); add(stat(save.gems, "Diamonds")) } }
             so.ensure()
             add(cloudbox { txt("🌷 Player ID") { font = Css.Font(Css.NUNITO, 15f, 800); color = INK2; lineH = 18f }; add(code(so.pid)); add(nameLine { nick(again) })
-                box { row = true; self = "stretch"; m(6f, 0f, 0f, 0f); add(Cards.btn("👥 Friends' gardens", "alt") { friends(again) }.also { it.grow = 1f; it.font = Css.Font(Css.BALOO, 16f, 800); it.lineH = 16f; it.p(11f, 8f, 9f, 8f) }) } })
+                box { row = true; self = "stretch"; m(6f, 0f, 0f, 0f); add(Cards.btn("👥 Friends' gardens", "alt") { friends(back = again) }.also { it.grow = 1f; it.font = Css.Font(Css.BALOO, 16f, 800); it.lineH = 16f; it.p(11f, 8f, 9f, 8f) }) } })
             // new players: who invited you (counts once they reach Level 5)
             if (s.optInt("unlocked", 1) <= Social.INVITE_LEVEL + 1) {
                 val by = s.optString("refBy")
