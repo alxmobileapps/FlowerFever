@@ -32,6 +32,8 @@ open class Box(init: Box.() -> Unit = {}) {
     var id = ""
     /** a scrolling box (overflow:auto with max-height): its height is capped at [maxH] and its content scrolls */
     var maxH: Float? = null; var scrollY = 0f; var contentH = 0f
+    /** a row that scrolls sideways (overflow-x:auto): its children keep their natural widths */
+    var hscroll = false; var scrollX = 0f; var contentW = 0f
     /** an image box with no size of its own: fills the width, height = width x aspect */
     var aspect: Float? = null
     /** CSS filter grayscale(1) brightness() on the picture */
@@ -80,7 +82,7 @@ open class Box(init: Box.() -> Unit = {}) {
         val w = max(minW, min(maxW, width ?: (cw + pad[1] + pad[3])))
         var h = max(minH, height ?: (ch + pad[0] + pad[2]))
         maxH?.let { h = min(h, it) }
-        return w to h
+        return (if (hscroll) min(w, availW) else w) to h
     }
     /** CSS min-content: the narrowest this box can get without breaking a word */
     fun minContent(): Float {
@@ -98,7 +100,7 @@ open class Box(init: Box.() -> Unit = {}) {
         val nat = FloatArray(flow.size) { if (flow[it].grow > 0f && flow[it].width == null) flow[it].minW else flow[it].measure(Float.MAX_VALUE / 4).first }   // flex: 1 = basis 0
         val used = nat.sum() + flow.sumOf { (it.margin[1] + it.margin[3]).toDouble() }.toFloat() + gap * max(0, flow.size - 1)
         val over = used - avail
-        if (over > .5f) { val shrinkable = flow.indices.filter { flow[it].width == null }; val tot = shrinkable.sumOf { nat[it].toDouble() }.toFloat()
+        if (over > .5f && !hscroll) { val shrinkable = flow.indices.filter { flow[it].width == null }; val tot = shrinkable.sumOf { nat[it].toDouble() }.toFloat()
             if (tot > 0) for (i in shrinkable) nat[i] = max(max(flow[i].minW, flow[i].minContent()), nat[i] - over * nat[i] / tot) }
         return nat
     }
@@ -119,7 +121,7 @@ open class Box(init: Box.() -> Unit = {}) {
             val totalGrow = flow.sumOf { it.grow.toDouble() }.toFloat(); val free = iw - used
             val ws = flow.mapIndexed { i, k -> sizes[i].first + if (totalGrow > 0 && free > 0) free * k.grow / totalGrow else 0f }
             used = ws.sum() + flow.sumOf { (it.margin[1] + it.margin[3]).toDouble() }.toFloat() + gap * max(0, flow.size - 1)
-            val rest = max(0f, iw - used)
+            val rest = max(0f, iw - used); if (hscroll) { contentW = used; scrollX = scrollX.coerceIn(0f, max(0f, used - iw)) }
             var cx = ix + when (justify) { "center" -> rest / 2; "end" -> rest; else -> 0f }
             val between = if (justify == "between" && flow.size > 1) rest / (flow.size - 1) else 0f
             flow.forEachIndexed { i, k ->
@@ -169,6 +171,7 @@ open class Box(init: Box.() -> Unit = {}) {
         paintExtra?.invoke(ctx, frame, t)
         text?.let { drawText(ctx, it) }
         if (maxH != null) { ctx.save(); ctx.beginPath(); ctx.rect(frame.left - 4f, frame.top, frame.width() + 8f, frame.height()); ctx.clip(); ctx.translate(0f, -scrollY); for (k in kids) k.draw(ctx, t); ctx.restore() }
+        else if (hscroll) { ctx.save(); ctx.beginPath(); ctx.rect(frame.left, frame.top - 2f, frame.width(), frame.height() + 8f); ctx.clip(); ctx.translate(-scrollX, 0f); for (k in kids) k.draw(ctx, t); ctx.restore() }
         else for (k in kids) k.draw(ctx, t)
         ctx.restore()
     }
@@ -190,10 +193,20 @@ open class Box(init: Box.() -> Unit = {}) {
         return if (maxH != null && contentH > frame.height() + .5f) this else null
     }
     fun scrollBy(dy: Float) { scrollY = (scrollY - dy).coerceIn(0f, max(0f, contentH - frame.height())) }
+    /** the sideways-scrolling row under (x,y) */
+    fun hscroller(x: Float, y: Float): Box? {
+        if (!visible) return null
+        if (hscroll) return if (frame.contains(x, y) && contentW > frame.width() - pad[1] - pad[3] + .5f) this else null
+        val yy = if (maxH != null) { if (!frame.contains(x, y)) return null; y + scrollY } else y
+        for (k in kids.reversed()) k.hscroller(x, yy)?.let { return it }
+        return null
+    }
+    fun scrollXBy(dx: Float) { scrollX = (scrollX - dx).coerceIn(0f, max(0f, contentW - (frame.width() - pad[1] - pad[3]))) }
     /** the deepest box with a tap action under (x,y) */
     fun hit(x: Float, y: Float): Box? {
         if (!visible) return null
         if (maxH != null) { if (!frame.contains(x, y)) return null; for (k in kids.reversed()) k.hit(x, y + scrollY)?.let { return it }; return if (onTap != null) this else null }
+        if (hscroll) { if (!frame.contains(x, y)) return null; for (k in kids.reversed()) k.hit(x + scrollX, y)?.let { return it }; return if (onTap != null) this else null }
         for (k in kids.reversed()) k.hit(x, y)?.let { return it }
         return if (onTap != null && frame.contains(x, y)) this else null
     }

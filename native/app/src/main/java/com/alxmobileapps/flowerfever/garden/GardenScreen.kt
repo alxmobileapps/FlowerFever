@@ -20,6 +20,8 @@ class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitma
     interface Host { fun play(); fun home(); fun gems(need: Int, done: (Boolean) -> Unit); fun share(png: Bitmap, file: String, text: String, done: (Boolean) -> Unit) { done(false) }; fun savePic(png: Bitmap, file: String, done: (Boolean) -> Unit) { done(false) }
         /** a real text box over the screen at [r] (css px); null text hides it */
         fun field(r: android.graphics.RectF, text: String, max: Int, hint: String, onChange: (String) -> Unit) {}
+        /** the one-line search box: no keyboard until it is tapped */
+        fun findField(r: android.graphics.RectF, text: String, hint: String, onChange: (String) -> Unit) {}
         fun hideField() {} }
     var W = 393f; var H = 851f
     val f: JSONObject = visit?.farm ?: Farm.farm(save)
@@ -245,9 +247,9 @@ class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitma
                 btn(if (can) "Not now" else "OK", "alt") { closeSheet() } } }
     }
     private fun sig(): String { val sb = StringBuilder(); val nowMs = System.currentTimeMillis(); for (s in bedsAndAreas()) { for (i in 0 until Farm.plots(s).length()) sb.append(Farm.plotState(Farm.plot(s, i), nowMs)[0]); sb.append('|') }; return sb.toString() }
-    private var dragBox: Box? = null
-    fun down(x: Float, y: Float) { dragBox = sheet?.scroller(x, y) }
-    fun drag(dy: Float) { dragBox?.scrollBy(dy) }
+    private var dragBox: Box? = null; private var dragRow: Box? = null
+    fun down(x: Float, y: Float) { dragRow = sheet?.hscroller(x, y); dragBox = if (dragRow == null) sheet?.scroller(x, y) else null }
+    fun drag(dx: Float, dy: Float) { dragRow?.scrollXBy(dx); dragBox?.scrollBy(dy) }
     fun tap(x: Float, y: Float) {
         tut?.let { if (it.blocks(x, y)) return }
         val c = sheet
@@ -265,6 +267,8 @@ class GardenScreen(val save: Save, val sound: Sound?, val img: (String) -> Bitma
         if (area != null) card.find("sMove")?.visible = false
     }
     fun closeSheet() { sheet = null; host.hideField() }
+    /** lays the open sheet out again in the same place (its content changed, its size did not) */
+    fun relayout() { sheet?.let { val r = android.graphics.RectF(it.frame); it.place(r.left, r.top, r.width(), r.height()) } }
     fun Box.h3(s: String) = add(Box { text = s; font = Css.Font(Css.BALOO, 23f, 800); color = H3; lineH = 23f * 1.15f; textAlign = "center"; m(4f, 0f, 8f, 0f) })
     fun Box.p(s: String, big: Boolean = false, col: String = INK) = add(RichBox(s, if (big) Css.Font(Css.NUNITO, 20f, 700) else BODY, if (big) Css.Font(Css.NUNITO, 20f, 900) else BODYB, col, lh = (if (big) 20f else 16f) * 1.4f).also { it.m(6f, 0f, 6f, 0f) })
     fun Box.sub(s: String) = add(RichBox(s, BODY, BODYB, "#8a6a50", lh = 22.4f))

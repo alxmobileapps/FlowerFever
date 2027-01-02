@@ -251,5 +251,12 @@ class GardenRenderTest {
         g.closeSheet(); g.view = -1; g.render(); g.now = 3000L; g.houseSheet(); shot(g, "garden_house")
         g.closeSheet(); g.now = 3000L; g.storeSheet(); shot(g, "garden_store")
         g.closeSheet(); g.now = 3000L; g.bq.albumSheet(); shot(g, "garden_album")
+        g.now = 3000L; g.bq.albumSheet(6); shot(g, "garden_album_festive")
+        g.now = 3000L; g.bq.searchSheet(true); shot(g, "garden_find")
+        fun tapText(t: String) { fun f(b: Box): Box? { if (b.text == t) return b; for (k in b.kids) f(k)?.let { return it }; return null }; val b = f(g.sheet!!) ?: error("no $t"); var o: Box? = b; if (b.onTap == null) { fun up(p: Box): Box? { if (b in p.kids) return p; for (k in p.kids) up(k)?.let { return it }; return null }; o = up(g.sheet!!) }; o!!.onTap!!() }
+        tapText("Grandma"); tapText("Birthday"); shot(g, "garden_find_grandma")
+        tapText("Hundred Years"); shot(g, "garden_find_card")
+        tapText("Back"); shot(g, "garden_find_back")
+        g.bq.bouquetCard(com.alxmobileapps.flowerfever.garden.Bouquets.BQ.first { it.n == "Star Lantern" }); shot(g, "garden_bouquet_card")
     }
 }

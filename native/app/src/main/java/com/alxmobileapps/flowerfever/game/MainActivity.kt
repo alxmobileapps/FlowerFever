@@ -79,7 +79,7 @@ class MainActivity : Activity() {
         com.alxmobileapps.flowerfever.garden.Farm.load(assets); com.alxmobileapps.flowerfever.garden.Bouquets.load(assets)
         social = com.alxmobileapps.flowerfever.social.Social(save, Levels.all.size)
         flow.social = social; flow.visitTop = { pid, back -> visitFriend(pid, back, true) }
-        social.keptNeed = { id -> var n = 0; val stk = com.alxmobileapps.flowerfever.garden.Farm.farm(save).optJSONObject("stk"); for (b in com.alxmobileapps.flowerfever.garden.Bouquets.BQ) if ((stk?.optInt(b.no.toString()) ?: 0) == 0) for ((q, k) in b.ing) if (k == id) n = maxOf(n, q); n }
+        social.keptNeed = { id -> com.alxmobileapps.flowerfever.garden.Bouquets.needOf(com.alxmobileapps.flowerfever.garden.Farm.farm(save))[id] ?: 0 }
         socialUi.onRestored = { if (view.homeOpen && !view.overlay.open) showHome() }
         newsTick()
         view.postDelayed({ checkUpdate() }, 1500)
@@ -183,6 +183,7 @@ class MainActivity : Activity() {
                 override fun home() { view.closeGarden(); showHome() }
                 override fun gems(need: Int, done: (Boolean) -> Unit) = menus.gems({ ok -> view.hide(); done(ok) }, need)
                 override fun field(r: android.graphics.RectF, text: String, max: Int, hint: String, onChange: (String) -> Unit) = showField(r, text, max, hint, onChange)
+                override fun findField(r: android.graphics.RectF, text: String, hint: String, onChange: (String) -> Unit) = showField(r, text, 30, hint, onChange, "find")
                 override fun hideField() = this@MainActivity.hideField()
                 override fun share(png: android.graphics.Bitmap, file: String, text: String, done: (Boolean) -> Unit) = sharePic(png, file, text, done)
                 override fun savePic(png: android.graphics.Bitmap, file: String, done: (Boolean) -> Unit) = savePicture(png, file, done)
@@ -227,6 +228,8 @@ class MainActivity : Activity() {
                     filters = arrayOf(android.text.InputFilter.LengthFilter(max), android.text.InputFilter.AllCaps()); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS }
                 "name" -> { typeface = Cs.face(Cs.BALOO, 800); textSize = 22f * fs; gravity = android.view.Gravity.CENTER; isSingleLine = true
                     filters = arrayOf(android.text.InputFilter.LengthFilter(max)); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_VARIATION_PERSON_NAME }
+                "find" -> { typeface = Cs.face(Cs.NUNITO, 700); textSize = 18f * fs; isSingleLine = true; setPadding(0, 0, 0, 0)
+                    filters = arrayOf(android.text.InputFilter.LengthFilter(max)); inputType = InputType.TYPE_CLASS_TEXT }
                 else -> { typeface = Cs.face(Cs.NUNITO, 700); textSize = 18f * fs; filters = arrayOf(android.text.InputFilter.LengthFilter(max)); maxLines = 2; setLineSpacing(0f, 1.35f)
                     inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES }
             }
@@ -237,12 +240,13 @@ class MainActivity : Activity() {
         }
         val lp = android.widget.FrameLayout.LayoutParams((r.width() * d).toInt(), (r.height() * d).toInt()); lp.leftMargin = (r.left * d).toInt(); lp.topMargin = (r.top * d).toInt() + view.insetTop
         e.includeFontPadding = false; e.minHeight = 0; e.minimumHeight = 0
-        if (style != "msg") e.gravity = android.view.Gravity.CENTER   // one line, in the middle of the box
+        if (style == "find") e.gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
+        else if (style != "msg") e.gravity = android.view.Gravity.CENTER   // one line, in the middle of the box
         frame.addView(e, lp); field = e; fieldR = r0
         com.alxmobileapps.flowerfever.ui.Box.watch = r0; com.alxmobileapps.flowerfever.ui.Box.watchSeen = android.os.SystemClock.uptimeMillis(); view.postDelayed(fieldTick, 500)
         // like the web: only the name window and the bouquet message open the keyboard by themselves. A Player ID box waits
         // for a tap — a keyboard popping up on its own covered "Back" and the tap typed a letter instead (Dec 27 video)
-        if (style0 != "code") e.postDelayed({ e.requestFocus(); (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(e, 0) }, 300)
+        if (style0 != "code" && style0 != "find") e.postDelayed({ e.requestFocus(); (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(e, 0) }, 300)
         else { e.clearFocus(); view.isFocusableInTouchMode = true; view.requestFocus() }
     }
     private val fieldTick: Runnable = object : Runnable { override fun run() {

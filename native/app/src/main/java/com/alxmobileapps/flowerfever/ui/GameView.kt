@@ -51,7 +51,7 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
     var garden: com.alxmobileapps.flowerfever.garden.GardenScreen? = null
     fun openGarden(g: com.alxmobileapps.flowerfever.garden.GardenScreen) { garden = g; overlay.hide(); val d = resources.displayMetrics.density; overlay.W = width / d; overlay.H = (height - insetTop - insetBottom) / d; g.open(width / d, (height - insetTop - insetBottom) / d); invalidate() }
     fun closeGarden() { garden = null }
-    private var gDownY = 0f; private var gLastY = 0f; private var gDrag = false
+    private var gDownX = 0f; private var gLastX = 0f; private var gDownY = 0f; private var gLastY = 0f; private var gDrag = false
     private var mapLastY = 0f; private var mapDownY = 0f; private var mapDownX = 0f; private var mapDrag = false; private var mapT = 0L; private var mapV = 0f
     private var needBackdrop = false
 
@@ -212,8 +212,8 @@ class GameView(context: Context, levels: List<JSONObject>, val sound: Sound?) : 
             val d = resources.displayMetrics.density; val px = e.x / d; val py = (e.y - insetTop) / d
             if (overlay.open) { overlayTouch(e, py, px); return true }
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { gDownY = py; gLastY = py; gDrag = false; gd.down(px, py) }
-                MotionEvent.ACTION_MOVE -> { if (abs(py - gDownY) > 8) gDrag = true; if (gDrag) gd.drag(py - gLastY); gLastY = py }
+                MotionEvent.ACTION_DOWN -> { gDownY = py; gLastY = py; gDownX = px; gLastX = px; gDrag = false; gd.down(px, py) }
+                MotionEvent.ACTION_MOVE -> { if (abs(py - gDownY) > 8 || abs(px - gDownX) > 8) gDrag = true; if (gDrag) gd.drag(px - gLastX, py - gLastY); gLastY = py; gLastX = px }
                 MotionEvent.ACTION_UP -> if (!gDrag) gd.tap(px, py)
             }
             return true

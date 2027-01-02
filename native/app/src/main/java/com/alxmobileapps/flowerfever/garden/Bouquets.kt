@@ -12,19 +12,32 @@ import kotlin.math.*
 
 /** The basket (picked flowers) and the bouquet sticker album (BOUQUETS_PATCH of the current game). */
 class Bouquets(val g: GardenScreen) {
-    class Bq(val no: Int, val album: Int, val n: String, val occ: String, val ing: List<Pair<Int, String>>, val img: String)
-    companion object { var BQ: List<Bq> = emptyList(); var BQA: List<String> = emptyList()
-        fun load(am: android.content.res.AssetManager) { if (BQ.isNotEmpty()) return
+    class Bq(val no: Int, val album: Int, val n: String, val occ: String, val ing: List<Pair<Int, String>>, val img: String, val mean: String, val tags: String, val fl: String)
+    companion object { var BQ: List<Bq> = emptyList(); var BQA: List<String> = emptyList(); private var am0: android.content.res.AssetManager? = null
+        lateinit var finder: BouquetSearch; private set
+        private val pics = LinkedHashMap<String, android.graphics.Bitmap>()
+        /** a bouquet picture; only the last 36 used stay in memory */
+        fun bqPic(path: String): android.graphics.Bitmap? { pics.remove(path)?.let { pics[path] = it; return it }
+            val b = try { am0?.open(path)?.use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } ?: return null
+            pics[path] = b; if (pics.size > 36) pics.remove(pics.keys.first()); return b }
+        /** the flowers the basket keeps: for the first album that is not finished and for the last bouquet the player looked up */
+        fun needOf(f: JSONObject): Map<String, Int> { val stk = f.optJSONObject("stk"); fun made(b: Bq) = (stk?.optInt(b.no.toString()) ?: 0) > 0
+            val open = BQ.filter { !made(it) }; val first = open.minOfOrNull { it.album } ?: return emptyMap(); val last = f.optInt("bqLast")
+            val n = HashMap<String, Int>(); for (b in open) if (b.album == first || b.no == last) for ((q, id) in b.ing) n[id] = max(n[id] ?: 0, q); return n }
+        fun load(am: android.content.res.AssetManager) { am0 = am; if (BQ.isNotEmpty()) return
             val o = JSONObject(am.open("bouquets/bouquets.json").bufferedReader().readText()); val a = o.getJSONArray("bouquets")
-            BQ = (0 until a.length()).map { val q = a.getJSONObject(it); val ing = q.getJSONArray("ing"); Bq(q.getInt("no"), q.getInt("album"), q.getString("n"), q.getString("occ"), (0 until ing.length()).map { j -> ing.getJSONArray(j).getInt(0) to ing.getJSONArray(j).getString(1) }, q.getString("img")) }
-            val al = o.getJSONArray("albums"); BQA = (0 until al.length()).map { al.getJSONObject(it).getString("n") } } }
+            BQ = (0 until a.length()).map { val q = a.getJSONObject(it); val ing = q.getJSONArray("ing"); Bq(q.getInt("no"), q.getInt("album"), q.getString("n"), q.getString("occ"), (0 until ing.length()).map { j -> ing.getJSONArray(j).getInt(0) to ing.getJSONArray(j).getString(1) }, q.getString("img"), q.optString("m"), q.optString("tags"), q.optString("fl")) }
+            val al = o.getJSONArray("albums"); BQA = (0 until al.length()).map { al.getJSONObject(it).getString("n") }
+            val w = o.optJSONObject("alias") ?: JSONObject(); finder = BouquetSearch(BQ.map { BouquetSearch.Item(it.no, it.n, it.occ, it.tags.split(" "), it.fl) }, w.keys().asSequence().associateWith { w.getString(it).split(" ") }) } }
+    /** diamonds, water, coins for a finished album: the 3 first albums, then the same for each newer one and a big one for Master Florist */
     private val ALBUM_GIFT = listOf(intArrayOf(5, 5, 300), intArrayOf(10, 10, 1000), intArrayOf(25, 20, 3000))
+    private fun giftOf(a: Int) = ALBUM_GIFT.getOrNull(a) ?: if (BQA.getOrNull(a) == "Master Florist") intArrayOf(25, 10, 1000) else intArrayOf(5, 10, 1000)
     private val PLACE = mapOf("ground" to "🌱 Bed", "water" to "💧 Pond", "hanging" to "🌿 Pergola", "tree" to "🌳 Tree")
     private val f get() = g.f
     private fun obj(k: String) = f.optJSONObject(k) ?: JSONObject().also { f.put(k, it) }
     val inv get() = obj("inv"); val stk get() = obj("stk"); val albDone get() = obj("albDone")
     fun invCount() = inv.keys().asSequence().filter { Farm.SEEDS.containsKey(it) }.sumOf { inv.optInt(it) }
-    fun needFor(): Map<String, Int> { val n = HashMap<String, Int>(); for (b in BQ) if (stk.optInt(b.no.toString()) == 0) for ((q, id) in b.ing) n[id] = max(n[id] ?: 0, q); return n }
+    fun needFor(): Map<String, Int> = needOf(f)
     fun canMake(b: Bq) = stk.optInt(b.no.toString()) == 0 && b.ing.all { (q, id) -> inv.optInt(id) >= q }
     fun anyMake() = BQ.any { canMake(it) }
     fun sellPrice(id: String) = Farm.jsRound(Farm.SEEDS[id]!!.gain * Farm.beeBonus(f))
@@ -85,22 +98,24 @@ class Bouquets(val g: GardenScreen) {
                 add(pgBtn("◀", albPage > 0) { albumSheet(albPage - 1) })
                 box { grow = 1f; align = "center"; txt(BQA.getOrElse(albPage) { "" }) { font = Css.Font(Css.BALOO, 23f, 800); color = "#5a2e44"; lineH = 26.45f; textAlign = "center" }; txt("💐 $done / ${list.size}") { font = Css.Font(Css.NUNITO, 16f, 900); color = "#8a6a50"; lineH = 20f } }
                 add(pgBtn("▶", albPage < BQA.size - 1) { albumSheet(albPage + 1) }) }
+            add(Box { row = true; align = "center"; justify = "center"; m(8f, 0f, 0f, 0f); p(12f, 14f, 10f, 14f); radius = 16f; bg = "#fff"; shadow = "0 0 0 2px #f0c2d4"; txt("🔍 Find a bouquet") { font = Css.Font(Css.BALOO, 18f, 800); color = "#b8245c"; lineH = 20f }; onTap = { searchSheet(true) } })
             grid(3, list.map { bq -> val made = stk.optInt(bq.no.toString()) > 0; val ok = canMake(bq)
                 Box { align = "center"; gap = 3f; p(6f, 4f, 5f, 4f); radius = 16f; bg = if (made) "#fff" else "#fff6ea"; shadow = if (ok) "0 0 0 3px #ffb81f,0 0 14px rgba(255,184,31,.7)" else "0 0 0 2px #f0d9b8"
-                    add(Box { img = g.img(bq.img); imgFit = "contain"; aspect = 1f; if (!made && !ok) { opacity = .45f; grey = 1.15f } })
+                    add(Box { img = bqPic(bq.img); imgFit = "contain"; aspect = 1f; if (!made && !ok) { opacity = .45f; grey = 1.15f } })
                     if (!made) box { row = true; wrap = true; justify = "center"; gap = 2f
                         for ((q, id) in bq.ing) { val have = inv.optInt(id); box { align = "center"; if (have < q) opacity = .55f
                             add(Box { width = 20f; height = 20f; img = g.img(Farm.brImg(id)); imgFit = "contain" })
                             txt("${min(have, q)}/$q") { font = Css.Font(Css.NUNITO, 10f, 900); color = if (have >= q) "#2f8a3e" else "#6b4a2e"; lineH = 10f } } } }
                     if (ok) txt("Make") { font = Css.Font(Css.BALOO, 15f, 800); color = "#fff"; lineH = 15f; bg = "linear-gradient(180deg,#ff8ab4,#e8467e)"; radius = 999f; p(7f, 12f, 7f, 12f); shadow = "0 3px 0 #b8325f"; absAt(t = 30f) }
-                    onTap = { stickerTap(bq.no) } } }, 8f, g.H * .56f).also { it.p(3f) }
+                    onTap = { backTo = null; stickerTap(bq.no) } } }, 8f, g.H * .5f).also { it.p(3f) }
             btns { btn("Close", "alt") { closeSheet() } } } }
     }
     fun stickerTap(no: Int) {
         val bq = BQ.find { it.no == no } ?: return
-        if (canMake(bq)) { makeBouquet(bq); return }
+        if (canMake(bq) && backTo == null) { makeBouquet(bq); return }
         if (stk.optInt(no.toString()) > 0) { bouquetCard(bq); return }
-        g.sheetShow { with(g) { add(Box { width = 150f; height = 150f; self = "center"; img = g.img(bq.img); imgFit = "contain"; opacity = .5f; grey = 1f }); h3(bq.n); sub(bq.occ)
+        val ok = canMake(bq); if (f.optInt("bqLast") != no) { f.put("bqLast", no); g.persist() }
+        g.sheetShow { with(g) { add(Box { width = 150f; height = 150f; self = "center"; img = bqPic(bq.img); imgFit = "contain"; if (!ok) { opacity = .5f; grey = 1f } }); h3(bq.n); sub(bq.occ); meaning(bq)
             box { gap = 6f; m(10f, 0f, 10f, 0f)
                 for ((q, id) in bq.ing) { val h = inv.optInt(id); val sd = Farm.SEEDS[id] ?: continue
                     box { row = true; align = "center"; gap = 8f; bg = "#fff6ea"; radius = 12f; p(4f, 10f, 4f, 4f)
@@ -112,7 +127,53 @@ class Bouquets(val g: GardenScreen) {
                             if (asked) txt("🙏 Asked") { font = Css.Font(Css.BALOO, 14f, 800); color = "#2f8a3e"; lineH = 14f; radius = 12f; p(8f, 10f, 8f, 10f); bg = "#e9f6ea" }
                             else txt("🙏 Ask") { font = Css.Font(Css.BALOO, 14f, 800); color = "#fff"; lineH = 14f; radius = 12f; p(8f, 10f, 8f, 10f); bg = "linear-gradient(180deg,#ff8fb8,#e8467e)"; shadow = "0 3px 0 #b8325f"; onTap = { ask(id, no) } } } } } }
             askNote?.let { add(RichBox(it, Css.Font(Css.NUNITO, 14f, 700), Css.Font(Css.NUNITO, 14f, 900), "#8a5e6e", lh = 19.6f).also { r -> r.m(4f, 0f, 0f, 0f) }) }
-            btns(col = true) { if (plantNeed(bq).isNotEmpty()) btn("🌱 Plant all I need") { plantAll(no) }; btn("Back", "alt") { albumSheet() } } } }
+            btns(col = true) { if (ok) btn("💐 Make") { makeBouquet(bq) } else if (plantNeed(bq).isNotEmpty()) btn("🌱 Plant all I need") { plantAll(no) }; btn("Back", "alt") { goBack() } } } }
+    }
+    /** where "Back" goes: the search, when the bouquet was opened from there */
+    private var backTo: (() -> Unit)? = null
+    private fun goBack() { backTo?.invoke() ?: albumSheet() }
+    private fun Box.meaning(bq: Bq) { if (bq.mean.isEmpty()) return
+        box { bg = "#fdeef4"; radius = 14f; p(9f, 12f, 9f, 12f); m(8f, 0f, 2f, 0f)
+            txt("Meaning") { font = Css.Font(Css.NUNITO, 14f, 900); color = "#d8346c"; lineH = 17f; textAlign = "center" }
+            txt(bq.mean) { font = Css.Font(Css.NUNITO, 18f, 700); color = "#5a2e44"; lineH = 24f; textAlign = "center" } } }
+
+    // ---------- Find a bouquet: type who it is for, or tap a person and an occasion ----------
+    private val WHO = listOf("Mom", "Dad", "Wife", "Husband", "Grandma", "Grandpa", "Friend", "Sister", "Brother", "Child", "Teacher", "Coworker", "Neighbor")
+    private val OCC = listOf("Birthday", "Thank You", "Love", "Anniversary", "Get Well", "Congrats", "Sorry", "Sympathy", "Wedding", "New Baby", "Good Luck", "Christmas", "Miss You")
+    private var sText = ""; private var sWho = ""; private var sOcc = ""; private var sY = 0f; private var whoX = 0f; private var occX = 0f
+    fun searchSheet(fresh: Boolean = false) {
+        g.area = null; if (fresh) { sText = ""; sWho = ""; sOcc = ""; sY = 0f; whoX = 0f; occX = 0f }
+        lateinit var slot: Box; lateinit var list: Box; lateinit var clear: Box; val chips = ArrayList<Triple<Box, String, Boolean>>(); val rows = ArrayList<Box>()
+        val cw = min(440f, g.W - 24f) - 36f; val tile = (cw - 6f - 9f) / 2; val listH = (g.H * .9f - 400f).coerceIn(230f, g.H * .55f)
+        fun paint() { for ((c, s, who) in chips) { val on = s == (if (who) sWho else sOcc); c.bg = if (on) "#d83a75" else "#fde3ee"; c.color = if (on) "#fff" else "#b8245c" }; clear.visible = (sText + sWho + sOcc).isNotBlank() }
+        fun cell(no: Int): Box? { val q = BQ.find { it.no == no } ?: return null; val done = stk.optInt(no.toString()) > 0
+            return Box { align = "center"; p(6f, 5f, 8f, 5f); radius = 16f; bg = "#fff"; shadow = if (canMake(q)) "0 0 0 3px #ffb81f" else "0 0 0 2px #f5c2d6"
+                // the picture is loaded only when it is on the screen
+                add(Box { width = min(130f, tile - 10f); height = width; paintExtra = { ctx, r, _ -> if (r.bottom > list.frame.top + list.scrollY && r.top < list.frame.bottom + list.scrollY) bqPic(q.img)?.let { ctx.drawImage(it, r.left, r.top, r.width(), r.height()) } } })
+                if (done) txt("✓") { font = Css.Font(Css.BALOO, 15f, 800); color = "#fff"; lineH = 24f; width = 24f; textAlign = "center"; bg = "#2f8a3e"; radius = 12f; absAt(r = 6f, t = 6f) }
+                txt(q.n) { font = Css.Font(Css.BALOO, 16f, 800); color = "#5a2e44"; lineH = 18f; textAlign = "center"; m(3f, 0f, 1f, 0f) }
+                txt(q.occ) { font = Css.Font(Css.NUNITO, 14f, 700); color = "#8a6a50"; lineH = 17f; textAlign = "center" }
+                onTap = { sY = list.scrollY; whoX = rows[0].scrollX; occX = rows[1].scrollX; backTo = { searchSheet() }; stickerTap(no) } } }
+        fun fill() { list.kids.clear(); val q = sText.ifBlank { "$sWho $sOcc".trim() }
+            fun Box.note(s: String) = txt(s) { font = Css.Font(Css.NUNITO, 18f, 700); color = "#8a5e6e"; lineH = 25f; textAlign = "center"; m(24f, 0f, 0f, 0f) }
+            fun Box.tiles(nos: List<Int>) = nos.mapNotNull { cell(it) }.chunked(2).forEach { r -> box { row = true; gap = 9f; align = "stretch"; r.forEach { add(it.also { k -> k.grow = 1f; k.minW = 0f }) }; if (r.size == 1) box { grow = 1f } } }
+            if (q.isBlank()) list.note("Type a name like “Mom”,\nor tap the buttons.")
+            else { val res = finder.find(q); list.tiles(res.exact.take(40))
+                if (res.also.isNotEmpty()) { list.txt(if (res.exact.isEmpty()) "Close matches" else "You may also like") { font = Css.Font(Css.NUNITO, 15f, 900); color = "#8a6a50"; lineH = 20f; m(4f, 0f, 0f, 0f) }; list.tiles(res.also) }
+                if (list.kids.isEmpty()) list.note("No bouquet found.\nTry a button above.") } }
+        g.sheetShow { with(g) { h3("🔍 Find a bouquet")
+            box { row = true; align = "center"; height = 54f; radius = 16f; bg = "#fff"; border = 2f; borderColor = "#f0c2d4"; p(0f, 5f, 0f, 14f)
+                slot = add(Box { grow = 1f; height = 50f })
+                clear = add(Box { width = 44f; height = 44f; text = "✕"; font = Css.Font("system", 20f, 400); color = "#b8325f"; lineH = 44f; textAlign = "center"; onTap = { searchSheet(true) } }) }
+            for (who in listOf(true, false)) { txt(if (who) "For" else "Occasion") { font = Css.Font(Css.NUNITO, 15f, 900); color = "#8a6a50"; lineH = 18f; m(9f, 0f, 5f, 0f) }
+                rows.add(box { row = true; gap = 7f; hscroll = true; scrollX = if (who) whoX else occX
+                    for (s in if (who) WHO else OCC) chips.add(Triple(txt(s) { font = Css.Font(Css.BALOO, 17f, 800); lineH = 22f; p(13f, 16f, 9f, 16f); radius = 999f; textAlign = "center"
+                        onTap = { if (who) sWho = if (sWho == s) "" else s else sOcc = if (sOcc == s) "" else s; val had = sText.isNotEmpty(); sText = ""; sY = 0f
+                            if (had) { whoX = rows[0].scrollX; occX = rows[1].scrollX; searchSheet() } else { paint(); fill(); list.scrollY = 0f; g.relayout() } } }, s, who)) }) }
+            box { height = listH; m(9f, 0f, 0f, 0f); list = add(Box { maxH = listH; gap = 9f; p(3f) }) }
+            btns { btn("Back", "alt") { backTo = null; albumSheet() } } } }
+        fill(); paint(); list.scrollY = sY; g.relayout()
+        g.host.findField(slot.frame, sText, "Who is it for?") { v -> if (v != sText) { sText = v; if (v.isNotBlank()) { sWho = ""; sOcc = "" }; sY = 0f; paint(); fill(); list.scrollY = 0f; g.relayout() } }
     }
     private var askNote: String? = null
     private fun ask(id: String, no: Int) {
@@ -170,8 +231,8 @@ class Bouquets(val g: GardenScreen) {
         for ((q, id) in bq.ing) inv.put(id, inv.optInt(id) - q); stk.put(bq.no.toString(), 1); val w = g.save.addWater(1); g.persist(); g.sound?.sfx("win")
         val full = BQ.filter { it.album == bq.album }.all { stk.optInt(it.no.toString()) > 0 } && albDone.optInt(bq.album.toString()) == 0
         g.render()
-        g.sheetShow { with(g) { add(Box { width = 150f; height = 150f; self = "center"; img = g.img(bq.img); imgFit = "contain" }); h3(bq.n); p("💐 +5 XP" + if (w > 0) " · 💧+$w" else "", big = true)
-            btns { btn("Lovely!") { if (full) albumGift(bq.album) else albumSheet(bq.album) } } } }
+        g.sheetShow { with(g) { add(Box { width = 150f; height = 150f; self = "center"; img = bqPic(bq.img); imgFit = "contain" }); h3(bq.n); p("💐 +5 XP" + if (w > 0) " · 💧+$w" else "", big = true)
+            btns { btn("Lovely!") { if (full) albumGift(bq.album) else if (backTo != null) bouquetCard(bq) else albumSheet(bq.album) } } } }
         g.gainXP(5)
     }
     // ---------- Valentine month: one free bouquet a year, picked from the whole album (all of February) ----------
@@ -195,13 +256,13 @@ class Bouquets(val g: GardenScreen) {
                 box { grow = 1f; align = "center"; txt(BQA.getOrElse(page) { "" }) { font = Css.Font(Css.BALOO, 20f, 800); color = "#5a2e44"; lineH = 24f; textAlign = "center" } }
                 add(pgBtn("▶", page < BQA.size - 1) { valentineSheet(page + 1) }) }
             grid(3, list.map { bq -> Box { align = "center"; gap = 3f; p(6f, 4f, 6f, 4f); radius = 16f; bg = "#fff"; shadow = "0 0 0 2px #ffc2d6"
-                add(Box { img = g.img(bq.img); imgFit = "contain"; aspect = 1f })
+                add(Box { img = bqPic(bq.img); imgFit = "contain"; aspect = 1f })
                 txt(bq.n) { font = Css.Font(Css.NUNITO, 11f, 800); color = "#6b2147"; lineH = 13f; textAlign = "center" }
                 onTap = { valentinePick(bq, page) } } }, 8f, g.H * .5f).also { it.p(3f) }
             btns { btn("Later", "alt") { closeSheet() } } } }
     }
     private fun valentinePick(bq: Bq, page: Int) {
-        g.sheetShow { with(g) { add(Box { width = 170f; height = 170f; self = "center"; img = g.img(bq.img); imgFit = "contain" }); h3(bq.n); sub(bq.occ)
+        g.sheetShow { with(g) { add(Box { width = 170f; height = 170f; self = "center"; img = bqPic(bq.img); imgFit = "contain" }); h3(bq.n); sub(bq.occ)
             p("This is your free Valentine bouquet. You can pick only one.")
             btns(col = true) {
                 btn("💝 Pick this one") { if (f.optInt("valYear") == year()) { valentineSheet(); return@btn }
@@ -210,7 +271,7 @@ class Bouquets(val g: GardenScreen) {
                 btn("Back", "alt") { valentineSheet(page) } } } }
     }
     fun albumGift(a: Int) {
-        val gift = ALBUM_GIFT.getOrElse(a) { intArrayOf(0, 0, 0) }; albDone.put(a.toString(), 1); val w = g.save.addWater(gift[1]); g.addCoins(gift[2]); g.persist(); if (gift[0] > 0) g.save.addGems(gift[0]); g.sound?.sfx("win"); g.render()
+        val gift = giftOf(a); albDone.put(a.toString(), 1); val w = g.save.addWater(gift[1]); g.addCoins(gift[2]); g.persist(); if (gift[0] > 0) g.save.addGems(gift[0]); g.sound?.sfx("win"); g.render()
         g.sheetShow { with(g) { h3("🎉 ${BQA.getOrElse(a) { "" }}"); p("Album complete!"); p("$GEM${b("+${gift[0]}")} · " + (if (w > 0) "💧${b("+$w")} · " else "") + "$COIN${b("+${gift[2]}")}", big = true); btns { btn("Thank you!") { closeSheet() } } } }
     }
     private val MSG_COST = 10; private val MSG_FREE_MS = 5 * 60 * 1000L; private val MSG_MAX = 80
@@ -220,13 +281,13 @@ class Bouquets(val g: GardenScreen) {
     fun bouquetCard(bq: Bq) {
         val today = todayStr(); val bonus = f.optString("shareDay") != today; val m = msgOf(bq)
         g.sheetShow { with(g) {
-            add(Box { width = 210f; height = 210f; self = "center"; img = if (m.isNotEmpty()) card(bq) else g.img(bq.img); imgFit = "contain"; if (m.isNotEmpty()) { radius = 16f; bg = "#fff6fa" } }); h3(bq.n); sub(if (m.isNotEmpty()) "“$m”" else bq.occ)
+            add(Box { width = 210f; height = 210f; self = "center"; img = if (m.isNotEmpty()) card(bq) else bqPic(bq.img); imgFit = "contain"; if (m.isNotEmpty()) { radius = 16f; bg = "#fff6fa" } }); h3(bq.n); sub(if (m.isNotEmpty()) "“$m”" else bq.occ); meaning(bq)
             btns(col = true) {
                 btn("📤 Share" + if (bonus) " · $GEM+1" else "") { g.host.share(card(bq), file(bq), "${bq.n} 💐 ${bq.occ} — made in Flower Fever") { ok ->
                     if (ok && f.optString("shareDay") != todayStr()) { f.put("shareDay", todayStr()); persist(); g.save.addGems(1); sound?.sfx("create"); bouquetCard(bq) } } }
                 btn(if (m.isNotEmpty()) "✏️ Change message" else if (valMsgFree(bq)) "✏️ Add a message · free 💝" else "✏️ Add a message · $GEM$MSG_COST", "alt") { messageSheet(bq) }
                 btn("⬇ Save", "alt") { g.host.savePic(card(bq), file(bq)) { } }
-                btn("Back", "alt") { albumSheet() } } } }
+                btn("Back", "alt") { goBack() } } } }
     }
     fun messageSheet(bq: Bq) {
         val cur = bmsg.optJSONObject(bq.no.toString()); val promo = valMsgFree(bq); val free = promo || (cur != null && System.currentTimeMillis() - cur.optLong("at") < MSG_FREE_MS)
@@ -257,7 +318,7 @@ class Bouquets(val g: GardenScreen) {
         c.fillStyle = c.createLinearGradient(0, 0, 0, S).also { it.addColorStop(0, "#fff6fa"); it.addColorStop(1, "#fde3ee") }; c.fillRect(0, 0, S, S)
         val big = msg.isEmpty()
         c.fillStyle = "rgba(255,255,255,.75)"; c.circle(S / 2f, if (big) 430f else 330f, if (big) 380f else 300f); c.fill()
-        g.img(bq.img)?.let { c.save(); c.shadowColor = "rgba(90,30,60,.22)"; c.shadowBlur = 30f; c.shadowOffsetY = 12f; if (big) c.drawImage(it, S / 2f - 360, 70, 720, 720) else c.drawImage(it, S / 2f - 290, 40, 580, 580); c.restore() }
+        bqPic(bq.img)?.let { c.save(); c.shadowColor = "rgba(90,30,60,.22)"; c.shadowBlur = 30f; c.shadowOffsetY = 12f; if (big) c.drawImage(it, S / 2f - 360, 70, 720, 720) else c.drawImage(it, S / 2f - 290, 40, 580, 580); c.restore() }
         c.textAlign = "center"; c.fillStyle = "#5a2e44"; c.font(Css.face(Css.BALOO, 800), if (big) 76f else 58f); c.fillText(bq.n, S / 2f, if (big) 880f else 680f)
         if (big) { c.fillStyle = "#a0607e"; c.font(Css.face(Css.NUNITO, 700), 44f); c.fillText(bq.occ, S / 2f, 950f) }
         else {
